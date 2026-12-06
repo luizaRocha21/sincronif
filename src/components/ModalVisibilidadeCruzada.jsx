@@ -1,0 +1,507 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  Clock,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Users,
+  X,
+} from "lucide-react";
+import { obterTokenAutenticacao } from "../services/api.js";
+
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:8080"
+).replace(/\/+$/, "");
+
+function formatarDataBr(dataIso) {
+  if (!dataIso) {
+    return "--/--/----";
+  }
+  const partes = String(dataIso).split("-");
+  if (partes.length !== 3) {
+    return String(dataIso);
+  }
+  return `${partes[2]}/${partes[1]}/${partes[0]}`;
+}
+
+/**
+ * Modal de Visibilidade Cruzada (RF14): lista filtrada dos estudantes vinculados
+ * às turmas/ofertas de um docente impactados por um evento da Camada 2/2B,
+ * utilizando projeção minimizada conforme a LGPD (sem cidade, transporte ou NAPNE).
+ */
+export default function ModalVisibilidadeCruzada({
+  aberto = false,
+  evento = null,
+  eventoId = null,
+  docenteId = null,
+  token = null,
+  onFechar,
+}) {
+  const idEventoResolvido = evento?.id ?? eventoId ?? null;
+
+  const [docenteSelecionadoId, setDocenteSelecionadoId] = useState(
+    docenteId ? String(docenteId) : ""
+  );
+  const [docentes, setDocentes] = useState([]);
+  const [dadosImpacto, setDadosImpacto] = useState(null);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState("");
+
+  // Filtros locais
+  const [termoBusca, setTermoBusca] = useState("");
+  const [filtroSobreposicao, setFiltroSobreposicao] = useState("TODOS");
+  const [filtroOfertaId, setFiltroOfertaId] = useState("TODAS");
+
+  useEffect(() => {
+    if (docenteId) {
+      setDocenteSelecionadoId(String(docenteId));
+    }
+  }, [docenteId]);
+
+  // Fechamento acessível via tecla Escape
+  useEffect(() => {
+    if (!aberto) {
+      return undefined;
+    }
+    function handleKeyDown(event) {
+      if (event.key === "Escape" && onFechar) {
+        onFechar();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [aberto, onFechar]);
+
+  // Carrega lista de docentes caso docenteId não tenha sido informado via prop
+  useEffect(() => {
+    if (!aberto || docenteId) {
+      return;
+    }
+    let ativo = true;
+
+    async function carregarDocentes() {
+      const headers = { Accept: "application/json" };
+      const jwt = token || obterTokenAutenticacao();
+      if (jwt) {
+        headers.Authorization = `Bearer ${jwt}`;
+      }
+      try {
+        const res = await fetch(`${API_BASE_URL}/docentes/findall?size=100`, {
+          method: "GET",
+          headers,
+        });
+        if (!res.ok) {
+          return;
+        }
+        const data = await res.json();
+        const lista = Array.isArray(data?.content) ? data.content : [];
+        if (ativo) {
+          setDocentes(lista);
+          if (!docenteSelecionadoId && lista.length > 0) {
+            setDocenteSelecionadoId(String(lista[0].id));
+          }
+        }
+      } catch {
+        // Falha silenciosa; o usuário ainda pode informar ou tentar recarregar
+      }
+    }
+
+    carregarDocentes();
+    return () => {
+      ativo = false;
+    };
+  }, [aberto, docenteId, docenteSelecionadoId, token]);
+
+  const carregarAlunosImpactados = useCallback(async () => {
+    if (!aberto || !idEventoResolvido || !docenteSelecionadoId) {
+      return;
+    }
+    setCarregando(true);
+    setErro("");
+
+    const headers = { Accept: "application/json" };
+    const jwt = token || obterTokenAutenticacao();
+    if (jwt) {
+      headers.Authorization = `Bearer ${jwt}`;
+    }
+
+    try {
+      const url = `${API_BASE_URL}/motor-conflito/eventos/${encodeURIComponent(
+        idEventoResolvido
+      )}/alunos-impactados/docente/${encodeURIComponent(docenteSelecionadoId)}`;
+
+      const resposta = await fetch(url, { method: "GET", headers });
+      const data = await resposta.json().catch(() => null);
+
+      if (!resposta.ok) {
+        throw new Error(
+          data?.error ||
+            data?.message ||
+            `Não foi possível consultar alunos impactados (HTTP ${resposta.status}).`
+        );
+      }
+
+      setDadosImpacto(data);
+    } catch (err) {
+      setErro(
+        err?.message || "Erro ao carregar a lista de estudantes impactados pelo evento."
+      );
+      setDadosImpacto(null);
+    } finally {
+      setCarregando(false);
+    }
+  }, [aberto, docenteSelecionadoId, idEventoResolvido, token]);
+
+  useEffect(() => {
+    if (aberto && idEventoResolvido && docenteSelecionadoId) {
+      carregarAlunosImpactados();
+    }
+  }, [aberto, carregarAlunosImpactados, docenteSelecionadoId, idEventoResolvido]);
+
+  const listaBruta = useMemo(() => {
+    return Array.isArray(dadosImpacto?.alunos_impactados)
+      ? dadosImpacto.alunos_impactados
+      : [];
+  }, [dadosImpacto]);
+
+  const ofertasPresentes = useMemo(() => {
+    const conjunto = new Set();
+    listaBruta.forEach((aluno) => {
+      if (aluno.oferta_disciplina_docente_id !== null && aluno.oferta_disciplina_docente_id !== undefined) {
+        conjunto.add(String(aluno.oferta_disciplina_docente_id));
+      }
+    });
+    return Array.from(conjunto);
+  }, [listaBruta]);
+
+  const alunosFiltrados = useMemo(() => {
+    const busca = termoBusca.trim().toLowerCase();
+    return listaBruta.filter((aluno) => {
+      if (
+        filtroSobreposicao === "MESMO_HORARIO" &&
+        !Boolean(aluno.mesmo_horario_evento)
+      ) {
+        return false;
+      }
+      if (
+        filtroSobreposicao === "MESMO_DIA" &&
+        Boolean(aluno.mesmo_horario_evento)
+      ) {
+        return false;
+      }
+      if (
+        filtroOfertaId !== "TODAS" &&
+        String(aluno.oferta_disciplina_docente_id) !== filtroOfertaId
+      ) {
+        return false;
+      }
+      if (!busca) {
+        return true;
+      }
+      const texto = [
+        aluno.nome_completo,
+        aluno.nome_exibicao,
+        aluno.matricula_suap,
+        aluno.faixa_horario_codigo,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return texto.includes(busca);
+    });
+  }, [filtroOfertaId, filtroSobreposicao, listaBruta, termoBusca]);
+
+  function handleAlterarBusca(event) {
+    setTermoBusca(event.target.value);
+  }
+
+  function handleAlterarDocente(event) {
+    setDocenteSelecionadoId(event.target.value);
+    setFiltroOfertaId("TODAS");
+  }
+
+  function handleAlterarFiltroOferta(event) {
+    setFiltroOfertaId(event.target.value);
+  }
+
+  function handleCliqueFundo(event) {
+    if (event.target === event.currentTarget && onFechar) {
+      onFechar();
+    }
+  }
+
+  if (!aberto) {
+    return null;
+  }
+
+  const tituloEventoExibicao =
+    dadosImpacto?.evento_titulo || evento?.titulo || `Evento #${idEventoResolvido ?? "—"}`;
+  const dataEventoExibicao = dadosImpacto?.data_evento || evento?.data_evento || null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-modal-visibilidade-cruzada"
+      onClick={handleCliqueFundo}
+      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+    >
+      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
+        {/* Cabeçalho */}
+        <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <span className="font-semibold text-[#1B5E3A]">
+                Visibilidade Cruzada (RF14)
+              </span>
+              {dataEventoExibicao && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">
+                    {formatarDataBr(dataEventoExibicao)}
+                  </span>
+                </>
+              )}
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums">
+                {dadosImpacto?.total_alunos_impactados ?? listaBruta.length} estudante(s)
+              </span>
+            </div>
+            <h2
+              id="titulo-modal-visibilidade-cruzada"
+              className="mt-1 text-lg font-semibold text-slate-900"
+            >
+              {tituloEventoExibicao}
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={onFechar}
+            aria-label="Fechar modal de visibilidade cruzada"
+            className="min-h-[40px] min-w-[40px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Corpo com scroll interno */}
+        <div className="p-5 space-y-4 overflow-y-auto flex-1">
+          {/* Aviso de minimização LGPD */}
+          <div className="rounded-lg border border-slate-200 bg-[#F7F9F8] px-4 py-3 text-xs text-slate-700 flex items-start gap-2.5">
+            <ShieldCheck
+              className="w-4 h-4 shrink-0 text-[#1B5E3A] mt-0.5"
+              aria-hidden="true"
+            />
+            <span>
+              Exibição restrita aos estudantes matriculados nas suas turmas impactados por este
+              evento da Camada 2. Dados sensíveis (cidade, transporte, NAPNE e agenda pessoal)
+              são omitidos conforme a LGPD.
+            </span>
+          </div>
+
+          {/* Barra de filtros */}
+          <div className="flex flex-col md:flex-row md:items-center gap-3">
+            {!docenteId && docentes.length > 0 && (
+              <select
+                aria-label="Selecionar docente"
+                value={docenteSelecionadoId}
+                onChange={handleAlterarDocente}
+                className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800"
+              >
+                {docentes.map((doc) => (
+                  <option key={doc.id} value={doc.id}>
+                    Docente #{doc.id} {doc.siape ? `· SIAPE ${doc.siape}` : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <div className="relative flex-1">
+              <Search
+                className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={termoBusca}
+                onChange={handleAlterarBusca}
+                placeholder="Filtrar por nome, matrícula SUAP ou faixa horária..."
+                className="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:border-[#1B5E3A]"
+              />
+            </div>
+
+            {ofertasPresentes.length > 1 && (
+              <select
+                aria-label="Filtrar por oferta"
+                value={filtroOfertaId}
+                onChange={handleAlterarFiltroOferta}
+                className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800"
+              >
+                <option value="TODAS">Todas as ofertas</option>
+                {ofertasPresentes.map((ofertaId) => (
+                  <option key={ofertaId} value={ofertaId}>
+                    Oferta #{ofertaId}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <div
+              role="group"
+              aria-label="Filtrar por tipo de impacto"
+              className="inline-flex items-center p-1 rounded-lg bg-slate-100 self-start"
+            >
+              {[
+                { id: "TODOS", rotulo: "Todos" },
+                { id: "MESMO_HORARIO", rotulo: "Mesmo horário" },
+                { id: "MESMO_DIA", rotulo: "Outro horário" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFiltroSobreposicao(tab.id)}
+                  className={`min-h-[34px] px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer ${
+                    filtroSobreposicao === tab.id
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {tab.rotulo}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={carregarAlunosImpactados}
+              disabled={carregando}
+              className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${carregando ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              <span>Atualizar</span>
+            </button>
+          </div>
+
+          {erro && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+                <span>{erro}</span>
+              </div>
+              <button
+                type="button"
+                onClick={carregarAlunosImpactados}
+                className="text-xs font-semibold underline whitespace-nowrap cursor-pointer"
+              >
+                Tentar novamente
+              </button>
+            </div>
+          )}
+
+          {/* Tabela de estudantes impactados */}
+          {carregando ? (
+            <div className="border border-slate-200 rounded-lg p-4 space-y-3 animate-pulse">
+              {[1, 2, 3, 4].map((idx) => (
+                <div key={idx} className="h-9 bg-slate-100 rounded" />
+              ))}
+            </div>
+          ) : !docenteSelecionadoId ? (
+            <div className="border border-slate-200 rounded-lg p-8 text-center text-sm text-slate-600">
+              Informe ou selecione um perfil docente para listar os estudantes impactados.
+            </div>
+          ) : alunosFiltrados.length === 0 ? (
+            <div className="border border-slate-200 rounded-lg p-8 text-center space-y-1.5">
+              <Users className="w-5 h-5 mx-auto text-slate-400" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-800">
+                Nenhum estudante impactado encontrado para os filtros aplicados.
+              </p>
+              <p className="text-xs text-slate-500">
+                Ajuste a busca ou limpe o filtro de horário para ver todos os vínculos.
+              </p>
+            </div>
+          ) : (
+            <div className="border border-slate-200 rounded-lg overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#F7F9F8] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-2.5 px-4">Estudante</th>
+                    <th className="py-2.5 px-4">Matrícula SUAP</th>
+                    <th className="py-2.5 px-4">Oferta / Turma</th>
+                    <th className="py-2.5 px-4">Faixa horária</th>
+                    <th className="py-2.5 px-4 text-right">Sobreposição</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 text-sm">
+                  {alunosFiltrados.map((aluno) => (
+                    <tr
+                      key={`${aluno.perfil_estudante_id}-${aluno.sessao_aula_docente_id || "o"}`}
+                      className="hover:bg-slate-50"
+                    >
+                      <td className="py-2.5 px-4">
+                        <p className="font-medium text-slate-900">
+                          {aluno.nome_completo || aluno.nome_exibicao || "Estudante"}
+                        </p>
+                        {aluno.nome_exibicao &&
+                          aluno.nome_exibicao !== aluno.nome_completo && (
+                            <p className="text-xs text-slate-500">{aluno.nome_exibicao}</p>
+                          )}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-slate-700 whitespace-nowrap">
+                        {aluno.matricula_suap || "—"}
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-slate-700 font-mono tabular-nums whitespace-nowrap">
+                        Oferta #{aluno.oferta_disciplina_docente_id ?? "—"}
+                        {aluno.turma_base_id ? ` · Turma #${aluno.turma_base_id}` : ""}
+                      </td>
+                      <td className="py-2.5 px-4 text-xs font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                          {aluno.faixa_horario_codigo || "No mesmo dia"}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-medium ${
+                            aluno.mesmo_horario_evento
+                              ? "bg-red-50 text-red-700 border-red-200"
+                              : "bg-amber-50 text-amber-800 border-amber-200"
+                          }`}
+                        >
+                          {aluno.mesmo_horario_evento
+                            ? "Mesmo horário"
+                            : "Mesmo dia"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Rodapé */}
+        <div className="px-5 py-3.5 border-t border-slate-200 bg-[#F7F9F8] flex items-center justify-between gap-3">
+          <span className="text-xs text-slate-500 font-mono tabular-nums">
+            Exibindo {alunosFiltrados.length} de {listaBruta.length} registro(s)
+          </span>
+          <button
+            type="button"
+            onClick={onFechar}
+            className="min-h-[40px] px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-800 cursor-pointer"
+          >
+            Fechar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

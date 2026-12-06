@@ -1,0 +1,293 @@
+import { useState } from "react";
+import {
+  AlertCircle,
+  BellRing,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  X,
+} from "lucide-react";
+import { obterTokenAutenticacao } from "../services/api.js";
+
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:8080"
+).replace(/\/+$/, "");
+
+const OPCOES_EXTENSAO = [20, 30];
+
+/**
+ * Controle de extensão de prova (+20 / +30 minutos) integrado ao endpoint
+ * POST /eventos-academicos/{id}/estender-prova, exibindo o retorno de docentes
+ * do horário seguinte notificados via Web Push.
+ */
+export default function BotaoProvaEstendida({
+  eventoId,
+  minutosAtuais = 0,
+  eventoTitulo = "",
+  desabilitado = false,
+  token = null,
+  onProvaEstendida,
+}) {
+  const [minutosSelecionados, setMinutosSelecionados] = useState(null);
+  const [justificativa, setJustificativa] = useState("");
+  const [minutosAcumulados, setMinutosAcumulados] = useState(
+    Number(minutosAtuais) || 0
+  );
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState("");
+  const [erroCampo, setErroCampo] = useState("");
+  const [resultadoExtensao, setResultadoExtensao] = useState(null);
+
+  function handleSelecionarMinutos(minutos) {
+    setErro("");
+    setErroCampo("");
+    setMinutosSelecionados((atual) => (atual === minutos ? null : minutos));
+  }
+
+  function handleCancelarConfirmacao() {
+    setMinutosSelecionados(null);
+    setJustificativa("");
+    setErro("");
+    setErroCampo("");
+  }
+
+  function handleAlterarJustificativa(event) {
+    setJustificativa(event.target.value);
+    if (erroCampo) {
+      setErroCampo("");
+    }
+  }
+
+  async function handleConfirmarExtensao(event) {
+    event.preventDefault();
+    if (!eventoId || !minutosSelecionados) {
+      return;
+    }
+
+    setEnviando(true);
+    setErro("");
+    setErroCampo("");
+
+    const headers = {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    };
+    const jwt = token || obterTokenAutenticacao();
+    if (jwt) {
+      headers.Authorization = `Bearer ${jwt}`;
+    }
+
+    try {
+      const resposta = await fetch(
+        `${API_BASE_URL}/eventos-academicos/${encodeURIComponent(
+          eventoId
+        )}/estender-prova`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            minutos_extensao: minutosSelecionados,
+            justificativa: justificativa.trim() || null,
+          }),
+        }
+      );
+
+      const data = await resposta.json().catch(() => null);
+
+      if (resposta.status === 400) {
+        if (data?.fields) {
+          setErroCampo(
+            data.fields.minutosExtensao ||
+              data.fields.minutos_extensao ||
+              data.fields.justificativa ||
+              ""
+          );
+        }
+        throw new Error(
+          data?.error || data?.message || "Dados inválidos para estender a prova."
+        );
+      }
+
+      if (!resposta.ok) {
+        throw new Error(
+          data?.error ||
+            data?.message ||
+            `Não foi possível estender a prova (HTTP ${resposta.status}).`
+        );
+      }
+
+      setResultadoExtensao(data);
+      setMinutosAcumulados(
+        data?.minutos_extensao_total ?? minutosAcumulados + minutosSelecionados
+      );
+      setMinutosSelecionados(null);
+      setJustificativa("");
+
+      if (onProvaEstendida) {
+        onProvaEstendida(data);
+      }
+    } catch (err) {
+      setErro(err?.message || "Falha ao registrar extensão de prova.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2.5">
+      {/* Linha principal de botões +20 / +30 min */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-slate-600 inline-flex items-center gap-1.5">
+          <Clock className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+          <span>Estender prova:</span>
+        </span>
+
+        {OPCOES_EXTENSAO.map((minutos) => {
+          const ativo = minutosSelecionados === minutos;
+          return (
+            <button
+              key={minutos}
+              type="button"
+              disabled={desabilitado || enviando || !eventoId}
+              aria-pressed={ativo}
+              onClick={() => handleSelecionarMinutos(minutos)}
+              className={`min-h-[40px] px-3.5 py-2 rounded-lg border text-xs font-semibold font-mono tabular-nums transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                ativo
+                  ? "border-[#1B5E3A] bg-[#1B5E3A] text-white"
+                  : "border-slate-300 bg-white hover:bg-[#EEF5F1] hover:border-[#1B5E3A] text-slate-800"
+              }`}
+            >
+              +{minutos} min
+            </button>
+          );
+        })}
+
+        {minutosAcumulados > 0 && (
+          <span className="text-xs font-mono tabular-nums font-semibold text-[#1B5E3A]">
+            Total estendido: +{minutosAcumulados} min
+          </span>
+        )}
+      </div>
+
+      {/* Painel inline de confirmação e justificativa */}
+      {minutosSelecionados !== null && (
+        <form
+          onSubmit={handleConfirmarExtensao}
+          className="rounded-lg border border-slate-200 bg-[#F7F9F8] p-3.5 space-y-3"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="text-xs text-slate-700">
+              <p className="font-semibold text-slate-900">
+                Confirmar extensão de +{minutosSelecionados} minutos
+                {eventoTitulo ? ` — ${eventoTitulo}` : ""}
+              </p>
+              <p className="mt-0.5 text-slate-600">
+                Docentes do horário seguinte com alunos em comum receberão alerta Web Push automaticamente.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleCancelarConfirmacao}
+              aria-label="Cancelar extensão de prova"
+              className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div>
+            <label
+              htmlFor={`extensao-justificativa-${eventoId}`}
+              className="block text-xs font-medium text-slate-700 mb-1"
+            >
+              Justificativa breve (opcional)
+            </label>
+            <input
+              id={`extensao-justificativa-${eventoId}`}
+              type="text"
+              maxLength={500}
+              value={justificativa}
+              onChange={handleAlterarJustificativa}
+              disabled={enviando}
+              placeholder="Ex.: Início atrasado em 15 minutos por ajuste de laboratório"
+              className="w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-[#1B5E3A]"
+            />
+            {erroCampo && (
+              <p className="mt-1 text-xs font-medium text-red-700">{erroCampo}</p>
+            )}
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={handleCancelarConfirmacao}
+              disabled={enviando}
+              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={enviando}
+              className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              {enviando ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  <span>Notificando...</span>
+                </>
+              ) : (
+                <>
+                  <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Aplicar +{minutosSelecionados} min e notificar</span>
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {erro && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800 flex items-center gap-2"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+          <span>{erro}</span>
+        </div>
+      )}
+
+      {resultadoExtensao && (
+        <div
+          role="status"
+          className="rounded-lg border border-[#1B5E3A]/30 bg-[#EEF5F1] px-3.5 py-2.5 text-xs text-[#14482C] space-y-1"
+        >
+          <div className="flex items-center gap-2 font-semibold">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-[#1B5E3A]" aria-hidden="true" />
+            <span>
+              Prova estendida em +{resultadoExtensao.minutos_adicionados} min (total:{" "}
+              <span className="font-mono tabular-nums">
+                +{resultadoExtensao.minutos_extensao_total} min
+              </span>
+              ).
+            </span>
+          </div>
+          <p className="text-[#14482C]/90">
+            Docentes do horário seguinte notificados:{" "}
+            <strong className="font-mono tabular-nums">
+              {resultadoExtensao.total_docentes_notificados ?? 0}
+            </strong>{" "}
+            · Envios Web Push:{" "}
+            <strong className="font-mono tabular-nums">
+              {resultadoExtensao.total_notificacoes_push_enviadas ?? 0}
+            </strong>
+            {resultadoExtensao.faixa_horario_seguinte_codigo
+              ? ` · Próxima faixa: ${resultadoExtensao.faixa_horario_seguinte_codigo}`
+              : ""}
+            .
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

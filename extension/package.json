@@ -1,0 +1,17 @@
+{
+  "name": "sincronif-classroom-extension",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Extensão Chrome/Edge (MV3) conectora do Google Classroom para o SincronIF",
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0"
+  }
+}

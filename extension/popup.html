@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SincronIF — Conector Google Classroom</title>
+    <style>
+      :root {
+        --ifba-primary: #1b5e3a;
+        --ifba-primary-hover: #154b2e;
+        --ifba-tint: #eef5f1;
+        --ifba-deep: #103a24;
+        --surface-bg: #f7f9f8;
+        --card-bg: #ffffff;
+        --border: #d8e0dc;
+        --text-main: #0f172a;
+        --text-muted: #475569;
+        --danger-bg: #fef2f2;
+        --danger-border: #fecaca;
+        --danger-text: #991b1b;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        width: 380px;
+        min-height: 440px;
+        background: var(--surface-bg);
+        color: var(--text-main);
+        font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      .container {
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 10px;
+      }
+
+      .brand-kicker {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ifba-primary);
+      }
+
+      h1 {
+        margin: 2px 0 0;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--text-main);
+      }
+
+      .card {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .card-title {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+
+      input,
+      select {
+        width: 100%;
+        min-height: 38px;
+        padding: 7px 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        background: #ffffff;
+        color: var(--text-main);
+        font-family: inherit;
+        font-size: 13px;
+      }
+
+      input:focus,
+      select:focus {
+        outline: none;
+        border-color: var(--ifba-primary);
+      }
+
+      .mono {
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .row > input {
+        flex: 1;
+      }
+
+      button {
+        min-height: 40px;
+        padding: 0 14px;
+        border-radius: 7px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        border: 1px solid transparent;
+        transition: background-color 0.15s ease;
+      }
+
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background: var(--ifba-primary);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--ifba-primary-hover);
+      }
+
+      .btn-secondary {
+        background: #ffffff;
+        color: var(--text-main);
+        border-color: #cbd5e1;
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        background: #f1f5f9;
+      }
+
+      .btn-block {
+        width: 100%;
+      }
+
+      .meta-line {
+        margin: 0;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .meta-strong {
+        color: var(--text-main);
+        font-weight: 600;
+      }
+
+      .alert {
+        border-radius: 8px;
+        padding: 9px 11px;
+        font-size: 12px;
+        display: none;
+      }
+
+      .alert.visible {
+        display: block;
+      }
+
+      .alert-error {
+        background: var(--danger-bg);
+        border: 1px solid var(--danger-border);
+        color: var(--danger-text);
+      }
+
+      .alert-success {
+        background: var(--ifba-tint);
+        border: 1px solid #b7d7c5;
+        color: var(--ifba-deep);
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding-top: 4px;
+      }
+
+      .stat-item {
+        border-top: 1px solid #eef2f0;
+        padding-top: 6px;
+      }
+
+      .stat-label {
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .stat-value {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--ifba-primary);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <div>
+          <div class="brand-kicker">IFBA Campus Irecê</div>
+          <h1>SincronIF — Conector Classroom</h1>
+        </div>
+        <button id="btn-sair" type="button" class="btn-secondary hidden">
+          Sair
+        </button>
+      </header>
+
+      <div id="alerta-erro" class="alert alert-error" role="alert"></div>
+      <div id="alerta-sucesso" class="alert alert-success" role="status"></div>
+
+      <section class="card">
+        <h2 class="card-title">1. URL da API SincronIF</h2>
+        <form id="form-config" class="field">
+          <label for="input-api-url">Endereço base do backend</label>
+          <div class="row">
+            <input
+              id="input-api-url"
+              name="apiUrl"
+              type="url"
+              class="mono"
+              placeholder="http://localhost:8080"
+              required
+            />
+            <button id="btn-salvar-url" type="submit" class="btn-secondary">
+              Salvar
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section id="secao-login" class="card">
+        <h2 class="card-title">2. Autenticação SincronIF</h2>
+        <form id="form-login" class="field" style="gap: 10px">
+          <div class="field">
+            <label for="input-login">Login ou E-mail institucional</label>
+            <input
+              id="input-login"
+              name="login"
+              type="text"
+              autocomplete="username"
+              placeholder="matricula ou usuario@ifba.edu.br"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="input-senha">Senha</label>
+            <input
+              id="input-senha"
+              name="senha"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+          <button id="btn-entrar" type="submit" class="btn-primary btn-block">
+            Entrar no SincronIF
+          </button>
+        </form>
+      </section>
+
+      <section id="secao-sessao" class="card hidden">
+        <h2 class="card-title">2. Sessão Conectada</h2>
+        <p id="sessao-usuario" class="meta-line"></p>
+      </section>
+
+      <section id="secao-sync" class="card hidden">
+        <h2 class="card-title">3. Sincronização do Classroom</h2>
+        <p id="status-aba" class="meta-line">
+          Verificando aba ativa do Google Classroom...
+        </p>
+
+        <div class="field">
+          <label for="select-oferta">Oferta de Disciplina (opcional)</label>
+          <select id="select-oferta" name="ofertaDisciplinaId">
+            <option value="">Vincular automaticamente pelo ID da turma</option>
+          </select>
+        </div>
+
+        <button
+          id="btn-sincronizar"
+          type="button"
+          class="btn-primary btn-block"
+        >
+          Sincronizar com SincronIF
+        </button>
+
+        <div id="painel-resultado" class="stats-grid hidden">
+          <div class="stat-item">
+            <div class="stat-label">Itens novos</div>
+            <div id="stat-novos" class="stat-value mono">0</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Deduplicados</div>
+            <div id="stat-dedup" class="stat-value mono">0</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Embeddings indexados</div>
+            <div id="stat-emb-novos" class="stat-value mono">0</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Embeddings reaproveitados</div>
+            <div id="stat-emb-reap" class="stat-value mono">0</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="./popup.ts"></script>
+  </body>
+</html>

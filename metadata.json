@@ -1,0 +1,6 @@
+{
+  "name": "SincronIF",
+  "description": "Sistema de Gestão Acadêmica Multi-Curso do IFBA Campus Irecê",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

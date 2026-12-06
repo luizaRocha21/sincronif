@@ -1,0 +1,5792 @@
+{
+  "info": {
+    "_postman_id": "6aca56fe-03e0-4b79-8348-8d8bf609b3a6",
+    "name": "SincronIF API (IFBA Campus Irecê - Padrão PRG04)",
+    "description": "Coleção oficial de endpoints REST da API SincronIF (Java 17 / Spring Boot 3.x / PostgreSQL + pgvector). Organizada por recurso no plural com variáveis {{baseUrl}} e {{token}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://sincronif-api.onrender.com",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "auth (Autenticação JWT)",
+      "item": [
+        {
+          "name": "POST /auth/login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"usuario.ifba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    if (json && json.token) {",
+                  "        pm.collectionVariables.set('token', json.token);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /auth/validar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/validar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "validar"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "usuarios",
+      "item": [
+        {
+          "name": "GET /usuarios/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /usuarios/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /usuarios/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"usuario.ifba\",\n  \"email\": \"usuario.teste@ifba.edu.br\",\n  \"hashAcesso\": \"SenhaForte#2026\",\n  \"nomeCompleto\": \"Análise e Desenvolvimento de Sistemas\",\n  \"nomeExibicao\": \"ESTUDANTE\",\n  \"papelPrincipal\": \"exemplo\",\n  \"telefoneWhatsapp\": \"74999112233\",\n  \"avatarUrl\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /usuarios/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"login\": \"usuario.ifba\",\n  \"email\": \"usuario.teste@ifba.edu.br\",\n  \"hashAcesso\": \"SenhaForte#2026\",\n  \"nomeCompleto\": \"Análise e Desenvolvimento de Sistemas\",\n  \"nomeExibicao\": \"ESTUDANTE\",\n  \"papelPrincipal\": \"exemplo\",\n  \"telefoneWhatsapp\": \"74999112233\",\n  \"avatarUrl\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /usuarios/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "modalidades",
+      "item": [
+        {
+          "name": "GET /modalidades/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/modalidades/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "modalidades",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /modalidades/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/modalidades/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "modalidades",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /modalidades/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/modalidades/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "modalidades",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ADS-2026\",\n  \"nome\": \"Análise e Desenvolvimento de Sistemas\",\n  \"nivelEnsino\": \"GRADUACAO\",\n  \"regimePadrao\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /modalidades/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/modalidades/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "modalidades",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"codigo\": \"ADS-2026\",\n  \"nome\": \"Análise e Desenvolvimento de Sistemas\",\n  \"nivelEnsino\": \"GRADUACAO\",\n  \"regimePadrao\": \"SEMESTRAL\",\n  \"ativa\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /modalidades/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/modalidades/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "modalidades",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "cursos",
+      "item": [
+        {
+          "name": "GET /cursos/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cursos/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cursos",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "modalidadeId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /cursos/findbymodalidade/{modalidadeId}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cursos/findbymodalidade/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cursos",
+                "findbymodalidade",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /cursos/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cursos/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cursos",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /cursos/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cursos/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cursos",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"modalidadeId\": 1,\n  \"codigo\": \"ADS-2026\",\n  \"sigla\": \"ADS\",\n  \"nome\": \"Análise e Desenvolvimento de Sistemas\",\n  \"turnoPadrao\": 1,\n  \"totalPeriodos\": 1,\n  \"cargaHorariaTotal\": 60,\n  \"cargaHorariaEstagio\": 60,\n  \"cargaHorariaAtividadesComplementares\": true,\n  \"corTemaHex\": \"exemplo\",\n  \"ativo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /cursos/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cursos/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cursos",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"codigo\": \"ADS-2026\",\n  \"sigla\": \"ADS\",\n  \"nome\": \"Análise e Desenvolvimento de Sistemas\",\n  \"turnoPadrao\": \"NOTURNO\",\n  \"totalPeriodos\": 1,\n  \"cargaHorariaTotal\": 60,\n  \"cargaHorariaEstagio\": 60,\n  \"cargaHorariaAtividadesComplementares\": 60,\n  \"exigeTcc\": true,\n  \"corTemaHex\": \"exemplo\",\n  \"ativo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /cursos/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cursos/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cursos",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "turmas-base",
+      "item": [
+        {
+          "name": "GET /turmas-base/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/turmas-base/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "turmas-base",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /turmas-base/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/turmas-base/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "turmas-base",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /turmas-base/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/turmas-base/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "turmas-base",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cursoId\": 1,\n  \"codigo\": \"ADS-2026\",\n  \"nome\": \"Análise e Desenvolvimento de Sistemas\",\n  \"semestreReferencia\": 1,\n  \"turno\": \"exemplo\",\n  \"salaPadrao\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /turmas-base/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/turmas-base/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "turmas-base",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"cursoId\": 1,\n  \"codigo\": \"ADS-2026\",\n  \"nome\": \"Análise e Desenvolvimento de Sistemas\",\n  \"semestreReferencia\": 1,\n  \"turno\": \"exemplo\",\n  \"salaPadrao\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /turmas-base/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/turmas-base/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "turmas-base",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "disciplinas",
+      "item": [
+        {
+          "name": "GET /disciplinas/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/disciplinas/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "disciplinas",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /disciplinas/findbycurso/{cursoId}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/disciplinas/findbycurso/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "disciplinas",
+                "findbycurso",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /disciplinas/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/disciplinas/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "disciplinas",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /disciplinas/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/disciplinas/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "disciplinas",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"curso_id\": 1,\n  \"codigo\": \"ADS-2026\",\n  \"sigla\": \"ADS\",\n  \"nome\": \"Análise e Desenvolvimento de Sistemas\",\n  \"semestre_ideal\": 1,\n  \"carga_horaria_total\": 60,\n  \"carga_horaria_teorica\": 60,\n  \"carga_horaria_pratica\": true,\n  \"optativa\": \"exemplo\",\n  \"ementa\": \"exemplo\",\n  \"objetivos\": \"exemplo\",\n  \"bibliografia_basica\": \"exemplo\",\n  \"bibliografia_complementar\": true,\n  \"ativa\": [\n    1\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /disciplinas/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/disciplinas/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "disciplinas",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"codigo\": \"ADS-2026\",\n  \"sigla\": \"ADS\",\n  \"nome\": \"Análise e Desenvolvimento de Sistemas\",\n  \"semestre_ideal\": 1,\n  \"carga_horaria_total\": 60,\n  \"carga_horaria_teorica\": 60,\n  \"carga_horaria_pratica\": true,\n  \"optativa\": \"exemplo\",\n  \"ementa\": \"exemplo\",\n  \"objetivos\": \"exemplo\",\n  \"bibliografia_basica\": \"exemplo\",\n  \"bibliografia_complementar\": true,\n  \"ativa\": [\n    1\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /disciplinas/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/disciplinas/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "disciplinas",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "faixas-horario",
+      "item": [
+        {
+          "name": "GET /faixas-horario/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/faixas-horario/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "faixas-horario",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /faixas-horario/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/faixas-horario/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "faixas-horario",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /faixas-horario/traduzir-suap",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/faixas-horario/traduzir-suap",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "faixas-horario",
+                "traduzir-suap"
+              ],
+              "query": [
+                {
+                  "key": "codigo",
+                  "value": "exemplo",
+                  "disabled": true
+                },
+                {
+                  "key": "turno",
+                  "value": "exemplo",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /faixas-horario/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/faixas-horario/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "faixas-horario",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ADS-2026\",\n  \"turno\": \"NOTURNO\",\n  \"ordem\": 1,\n  \"horaInicio\": \"18:30:00\",\n  \"horaFim\": \"20:10:00\",\n  \"quantidadeTempos\": \"exemplo\",\n  \"descricao\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /faixas-horario/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/faixas-horario/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "faixas-horario",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"codigo\": \"ADS-2026\",\n  \"turno\": \"NOTURNO\",\n  \"ordem\": 1,\n  \"horaInicio\": \"18:30:00\",\n  \"horaFim\": \"20:10:00\",\n  \"quantidadeTempos\": 2,\n  \"descricao\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /faixas-horario/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/faixas-horario/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "faixas-horario",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "periodos-letivos",
+      "item": [
+        {
+          "name": "GET /periodos-letivos/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/periodos-letivos/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "periodos-letivos",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "modalidadeId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /periodos-letivos/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/periodos-letivos/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "periodos-letivos",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /periodos-letivos/{periodoId}/eh-dia-letivo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/periodos-letivos/1/eh-dia-letivo?data=2026-06-15",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "periodos-letivos",
+                "1",
+                "eh-dia-letivo"
+              ],
+              "query": [
+                {
+                  "key": "data",
+                  "value": "2026-06-15",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /periodos-letivos/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/periodos-letivos/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "periodos-letivos",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"modalidadeId\": 1,\n  \"codigo\": \"ADS-2026\",\n  \"ano\": 2026,\n  \"semestre\": 1,\n  \"dataInicio\": \"2026-02-09\",\n  \"dataFim\": true,\n  \"emAndamento\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /periodos-letivos/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/periodos-letivos/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "periodos-letivos",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"codigo\": \"ADS-2026\",\n  \"ano\": 2026,\n  \"semestre\": 1,\n  \"dataInicio\": \"2026-02-09\",\n  \"dataFim\": \"2026-07-15\",\n  \"emAndamento\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /periodos-letivos/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/periodos-letivos/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "periodos-letivos",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "subperiodos-letivos",
+      "item": [
+        {
+          "name": "GET /subperiodos-letivos/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subperiodos-letivos/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "subperiodos-letivos",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "periodoLetivoId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /subperiodos-letivos/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subperiodos-letivos/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "subperiodos-letivos",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /subperiodos-letivos/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subperiodos-letivos/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "subperiodos-letivos",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"periodoLetivoId\": 1,\n  \"nome\": \"Análise e Desenvolvimento de Sistemas\",\n  \"ordem\": 1,\n  \"dataInicio\": \"2026-02-09\",\n  \"dataFim\": \"2026-07-15\",\n  \"dataLimiteFechamentoNotas\": \"2026-06-15\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /subperiodos-letivos/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subperiodos-letivos/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "subperiodos-letivos",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"nome\": \"Análise e Desenvolvimento de Sistemas\",\n  \"ordem\": 1,\n  \"dataInicio\": \"2026-02-09\",\n  \"dataFim\": \"2026-07-15\",\n  \"dataLimiteFechamentoNotas\": \"2026-06-15\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /subperiodos-letivos/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subperiodos-letivos/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "subperiodos-letivos",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "dias-calendario-base",
+      "item": [
+        {
+          "name": "GET /dias-calendario-base/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dias-calendario-base/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dias-calendario-base",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "periodoLetivoId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /dias-calendario-base/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dias-calendario-base/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dias-calendario-base",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /dias-calendario-base/eh-dia-letivo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dias-calendario-base/eh-dia-letivo?data=2026-06-15",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dias-calendario-base",
+                "eh-dia-letivo"
+              ],
+              "query": [
+                {
+                  "key": "periodoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "data",
+                  "value": "2026-06-15",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /dias-calendario-base/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dias-calendario-base/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dias-calendario-base",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"periodoLetivoId\": 1,\n  \"dataReferencia\": \"2026-06-15\",\n  \"tipoDia\": \"exemplo\",\n  \"titulo\": \"Avaliação I - Programação IV\",\n  \"descricao\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /dias-calendario-base/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dias-calendario-base/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dias-calendario-base",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"periodoLetivoId\": 1,\n  \"dataReferencia\": \"2026-06-15\",\n  \"tipoDia\": \"exemplo\",\n  \"titulo\": \"Avaliação I - Programação IV\",\n  \"descricao\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /dias-calendario-base/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dias-calendario-base/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dias-calendario-base",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "sabados-referencia",
+      "item": [
+        {
+          "name": "GET /sabados-referencia/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sabados-referencia/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sabados-referencia",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "periodoLetivoId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /sabados-referencia/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sabados-referencia/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sabados-referencia",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /sabados-referencia/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sabados-referencia/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sabados-referencia",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"periodoLetivoId\": 1,\n  \"modalidadeId\": 1,\n  \"diaCalendarioId\": \"2026-06-15\",\n  \"diaSemanaSubstituido\": 1,\n  \"observacao\": \"Registro acadêmico SincronIF Campus Irecê.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /sabados-referencia/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sabados-referencia/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sabados-referencia",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"periodoLetivoId\": 1,\n  \"modalidadeId\": 1,\n  \"diaCalendarioId\": \"2026-06-15\",\n  \"diaSemanaSubstituido\": 1,\n  \"observacao\": \"Registro acadêmico SincronIF Campus Irecê.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /sabados-referencia/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sabados-referencia/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sabados-referencia",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "docentes",
+      "item": [
+        {
+          "name": "GET /docentes/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/docentes/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docentes",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /docentes/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/docentes/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docentes",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /docentes/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/docentes/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docentes",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarioId\": \"exemplo\",\n  \"siape\": \"1987654\",\n  \"titulacao\": \"exemplo\",\n  \"areaAtuacao\": \"exemplo\",\n  \"regimeTrabalho\": \"SEMESTRAL\",\n  \"lattesUrl\": \"https://sincronif.vercel.app\",\n  \"ativo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /docentes/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/docentes/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docentes",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"usuarioId\": \"exemplo\",\n  \"siape\": \"1987654\",\n  \"titulacao\": \"exemplo\",\n  \"areaAtuacao\": \"exemplo\",\n  \"regimeTrabalho\": \"SEMESTRAL\",\n  \"lattesUrl\": \"https://sincronif.vercel.app\",\n  \"ativo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /docentes/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/docentes/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docentes",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "docentes-cursos",
+      "item": [
+        {
+          "name": "GET /docentes-cursos/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/docentes-cursos/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docentes-cursos",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "perfilDocenteId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /docentes-cursos/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/docentes-cursos/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docentes-cursos",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /docentes-cursos/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/docentes-cursos/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docentes-cursos",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perfilDocenteId\": 1,\n  \"cursoId\": true,\n  \"atuacaoPrincipal\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /docentes-cursos/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/docentes-cursos/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docentes-cursos",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"perfilDocenteId\": 1,\n  \"cursoId\": true,\n  \"atuacaoPrincipal\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /docentes-cursos/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/docentes-cursos/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docentes-cursos",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "estudantes",
+      "item": [
+        {
+          "name": "GET /estudantes/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/estudantes/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estudantes",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "turmaBaseId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /estudantes/consulta-docente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/estudantes/consulta-docente",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estudantes",
+                "consulta-docente"
+              ],
+              "query": [
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "turmaBaseId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /estudantes/consulta-docente/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/estudantes/consulta-docente/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estudantes",
+                "consulta-docente",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /estudantes/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/estudantes/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estudantes",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /estudantes/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/estudantes/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estudantes",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarioId\": 1,\n  \"cursoId\": 1,\n  \"turmaBaseId\": \"exemplo\",\n  \"semestreIngresso\": \"exemplo\",\n  \"semestreAtual\": 1,\n  \"cidadeResidencia\": true,\n  \"utilizaTransporteIntermunicipal\": 1,\n  \"tempoMedioDeslocamentoMin\": \"18:30:00\",\n  \"horarioSaidaCasa\": \"exemplo\",\n  \"meioTransporte\": true,\n  \"acompanhamentoNapne\": \"exemplo\",\n  \"janelasEstudoJson\": true,\n  \"ehRepresentanteTurma\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /estudantes/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/estudantes/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estudantes",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"usuarioId\": 1,\n  \"cursoId\": 1,\n  \"turmaBaseId\": \"exemplo\",\n  \"semestreIngresso\": \"exemplo\",\n  \"semestreAtual\": 1,\n  \"cidadeResidencia\": \"Irecê\",\n  \"utilizaTransporteIntermunicipal\": true,\n  \"tempoMedioDeslocamentoMin\": 1,\n  \"horarioSaidaCasa\": \"exemplo\",\n  \"meioTransporte\": true,\n  \"acompanhamentoNapne\": \"exemplo\",\n  \"janelasEstudoJson\": true,\n  \"ehRepresentanteTurma\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /estudantes/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/estudantes/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estudantes",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "admins-curso",
+      "item": [
+        {
+          "name": "GET /admins-curso/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admins-curso/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admins-curso",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "usuarioId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /admins-curso/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admins-curso/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admins-curso",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /admins-curso/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admins-curso/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admins-curso",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarioId\": 1,\n  \"cursoId\": \"exemplo\",\n  \"cargo\": \"Coordenador de Curso\",\n  \"portariaDesignacao\": \"2026-06-15\",\n  \"dataInicio\": \"2026-02-09\",\n  \"dataFim\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /admins-curso/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admins-curso/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admins-curso",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"usuarioId\": 1,\n  \"cargo\": \"Coordenador de Curso\",\n  \"portariaDesignacao\": \"Portaria IFBA nº 120/2026\",\n  \"dataInicio\": \"2026-02-09\",\n  \"dataFim\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /admins-curso/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admins-curso/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admins-curso",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "mandatos-da",
+      "item": [
+        {
+          "name": "GET /mandatos-da/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mandatos-da/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatos-da",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "perfilEstudanteId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /mandatos-da/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mandatos-da/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatos-da",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /mandatos-da/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mandatos-da/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatos-da",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perfilEstudanteId\": 1,\n  \"nomeGestao\": \"Análise e Desenvolvimento de Sistemas\",\n  \"cargo\": \"Coordenador de Curso\",\n  \"dataInicio\": \"2026-02-09\",\n  \"dataFim\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /mandatos-da/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mandatos-da/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatos-da",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"perfilEstudanteId\": 1,\n  \"nomeGestao\": \"Análise e Desenvolvimento de Sistemas\",\n  \"cargo\": \"Coordenador de Curso\",\n  \"dataInicio\": \"2026-02-09\",\n  \"dataFim\": \"2026-07-15\",\n  \"ativo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /mandatos-da/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mandatos-da/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatos-da",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "ofertas-disciplina",
+      "item": [
+        {
+          "name": "GET /ofertas-disciplina/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ofertas-disciplina/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ofertas-disciplina",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "periodoLetivoId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /ofertas-disciplina/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ofertas-disciplina/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ofertas-disciplina",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /ofertas-disciplina/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ofertas-disciplina/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ofertas-disciplina",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"curso_id\": 1,\n  \"periodo_letivo_id\": 1,\n  \"disciplina_id\": 1,\n  \"turma_base_id\": 1,\n  \"docente_responsavel_id\": 1,\n  \"docente_apoio_id\": \"exemplo\",\n  \"codigo_oferta\": \"ADS-2026\",\n  \"sala_padrao\": \"Laboratório 03\",\n  \"classroom_course_id\": \"exemplo\",\n  \"classroom_link\": 1,\n  \"vagas_totais\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /ofertas-disciplina/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ofertas-disciplina/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ofertas-disciplina",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"curso_id\": 1,\n  \"periodo_letivo_id\": 1,\n  \"disciplina_id\": 1,\n  \"turma_base_id\": 1,\n  \"docente_responsavel_id\": 1,\n  \"docente_apoio_id\": \"exemplo\",\n  \"codigo_oferta\": \"ADS-2026\",\n  \"sala_padrao\": \"Laboratório 03\",\n  \"classroom_course_id\": \"exemplo\",\n  \"classroom_link\": 1,\n  \"vagas_totais\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /ofertas-disciplina/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ofertas-disciplina/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ofertas-disciplina",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /ofertas-disciplina/gerar-sessoes/{ofertaId}",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ofertas-disciplina/gerar-sessoes/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ofertas-disciplina",
+                "gerar-sessoes",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "horarios-oferta",
+      "item": [
+        {
+          "name": "GET /horarios-oferta/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/horarios-oferta/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "horarios-oferta",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "ofertaDisciplinaId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /horarios-oferta/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/horarios-oferta/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "horarios-oferta",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /horarios-oferta/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/horarios-oferta/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "horarios-oferta",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oferta_disciplina_id\": 1,\n  \"faixa_horario_id\": \"SEGUNDA\",\n  \"dia_semana\": \"exemplo\",\n  \"sala_especifica\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /horarios-oferta/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/horarios-oferta/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "horarios-oferta",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"oferta_disciplina_id\": 1,\n  \"faixa_horario_id\": \"SEGUNDA\",\n  \"dia_semana\": \"exemplo\",\n  \"sala_especifica\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /horarios-oferta/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/horarios-oferta/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "horarios-oferta",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "matriculas",
+      "item": [
+        {
+          "name": "GET /matriculas/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/matriculas/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matriculas",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "ofertaDisciplinaId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "perfilEstudanteId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /matriculas/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/matriculas/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matriculas",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /matriculas/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/matriculas/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matriculas",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oferta_disciplina_id\": 1,\n  \"perfil_estudante_id\": \"MANUAL\",\n  \"origem_matricula\": \"CURSANDO\",\n  \"status\": 1.0,\n  \"total_faltas\": 0,\n  \"percentual_frequencia\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /matriculas/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/matriculas/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matriculas",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"oferta_disciplina_id\": 1,\n  \"perfil_estudante_id\": \"MANUAL\",\n  \"origem_matricula\": \"CURSANDO\",\n  \"media_parcial\": 8.5,\n  \"total_faltas\": 0,\n  \"percentual_frequencia\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /matriculas/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/matriculas/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matriculas",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /matriculas/importar-lote (multipart)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/matriculas/importar-lote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matriculas",
+                "importar-lote"
+              ],
+              "query": [
+                {
+                  "key": "arquivo",
+                  "value": "exemplo",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "arquivo",
+                  "type": "file",
+                  "src": "",
+                  "description": "Selecione o arquivo PDF, imagem PNG/JPG ou CSV UTF-8."
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /matriculas/importar-lote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/matriculas/importar-lote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matriculas",
+                "importar-lote"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"csv_conteudo\": \"diario_suap,matricula_suap,nome,email\\n20261.ADS.PRG04,20261001,Ana Souza,ana@ifba.edu.br\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /matriculas/importar-lote (text/csv)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "text/csv"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/matriculas/importar-lote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matriculas",
+                "importar-lote"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "diario_suap,matricula_suap,nome,email\n20261.ADS.PRG04,20261001,Ana Souza,ana@ifba.edu.br",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "sessoes-aula",
+      "item": [
+        {
+          "name": "GET /sessoes-aula/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sessoes-aula/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sessoes-aula",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "ofertaDisciplinaId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "dataAula",
+                  "value": "2026-06-15",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /sessoes-aula/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sessoes-aula/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sessoes-aula",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /sessoes-aula/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sessoes-aula/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sessoes-aula",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"curso_id\": 1,\n  \"oferta_disciplina_id\": 1,\n  \"horario_oferta_id\": 1,\n  \"faixa_horario_id\": 1,\n  \"docente_efetivo_id\": \"2026-06-15\",\n  \"data_aula\": \"CONFIRMADA\",\n  \"status\": \"exemplo\",\n  \"conteudo_programatico\": \"Registro acadêmico SincronIF Campus Irecê.\",\n  \"observacao_estudantes\": \"Registro acadêmico SincronIF Campus Irecê.\",\n  \"sala_utilizada\": \"Laboratório 03\",\n  \"motivo_alteracao\": \"Registro acadêmico SincronIF Campus Irecê.\",\n  \"comentario_docente\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /sessoes-aula/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sessoes-aula/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sessoes-aula",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"curso_id\": 1,\n  \"oferta_disciplina_id\": 1,\n  \"horario_oferta_id\": 1,\n  \"faixa_horario_id\": 1,\n  \"docente_efetivo_id\": \"2026-06-15\",\n  \"data_aula\": \"CONFIRMADA\",\n  \"status\": \"exemplo\",\n  \"conteudo_programatico\": \"Registro acadêmico SincronIF Campus Irecê.\",\n  \"observacao_estudantes\": \"Registro acadêmico SincronIF Campus Irecê.\",\n  \"sala_utilizada\": \"Laboratório 03\",\n  \"motivo_alteracao\": \"Registro acadêmico SincronIF Campus Irecê.\",\n  \"comentario_docente\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /sessoes-aula/alterar-status",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sessoes-aula/alterar-status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sessoes-aula",
+                "alterar-status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"CONFIRMADA\",\n  \"status\": \"exemplo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /sessoes-aula/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sessoes-aula/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sessoes-aula",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "alertas-deslocamento",
+      "item": [
+        {
+          "name": "GET /alertas-deslocamento/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alertas-deslocamento/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alertas-deslocamento",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "dataReferencia",
+                  "value": "2026-06-15",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /alertas-deslocamento/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alertas-deslocamento/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alertas-deslocamento",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /alertas-deslocamento/findbysessao/{sessaoAulaId}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alertas-deslocamento/findbysessao/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alertas-deslocamento",
+                "findbysessao",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "eventos-academicos",
+      "item": [
+        {
+          "name": "GET /eventos-academicos/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-academicos/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-academicos",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "camada",
+                  "value": "exemplo",
+                  "disabled": true
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "ofertaDisciplinaId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "dataInicio",
+                  "value": "2026-06-15",
+                  "disabled": true
+                },
+                {
+                  "key": "dataFim",
+                  "value": "2026-06-15",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /eventos-academicos/camada-2b/{cursoId}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-academicos/camada-2b/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-academicos",
+                "camada-2b",
+                "1"
+              ],
+              "query": [
+                {
+                  "key": "dataInicio",
+                  "value": "2026-06-15",
+                  "disabled": true
+                },
+                {
+                  "key": "dataFim",
+                  "value": "2026-06-15",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /eventos-academicos/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-academicos/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-academicos",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /eventos-academicos/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-academicos/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-academicos",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"curso_id\": 1,\n  \"oferta_disciplina_id\": 1,\n  \"turma_base_id\": \"DISCIPLINA\",\n  \"camada\": \"PROVA_PRESENCIAL\",\n  \"tipo_evento\": \"PREVISTO\",\n  \"status\": \"exemplo\",\n  \"titulo\": \"Avaliação I - Programação IV\",\n  \"descricao\": \"2026-06-15\",\n  \"data_evento\": 1,\n  \"faixa_horario_id\": 1.0,\n  \"local_evento\": true,\n  \"impacta_outros_horarios\": 1,\n  \"minutos_extensao_prova\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /eventos-academicos/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-academicos/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-academicos",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"curso_id\": 1,\n  \"oferta_disciplina_id\": 1,\n  \"turma_base_id\": \"DISCIPLINA\",\n  \"camada\": \"PROVA_PRESENCIAL\",\n  \"tipo_evento\": \"PREVISTO\",\n  \"titulo\": \"Avaliação I - Programação IV\",\n  \"descricao\": \"2026-06-15\",\n  \"data_evento\": 1,\n  \"faixa_horario_id\": 1.0,\n  \"local_evento\": true,\n  \"impacta_outros_horarios\": 1,\n  \"minutos_extensao_prova\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /eventos-academicos/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-academicos/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-academicos",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /eventos-academicos/{id}/estender-prova",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-academicos/1/estender-prova",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-academicos",
+                "1",
+                "estender-prova"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"minutos_extensao\": \"exemplo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "motor-conflito",
+      "item": [
+        {
+          "name": "POST /motor-conflito/detectar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/motor-conflito/detectar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "motor-conflito",
+                "detectar"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento_id\": 1,\n  \"curso_id\": 1,\n  \"oferta_disciplina_id\": 1,\n  \"turma_base_id\": \"DISCIPLINA\",\n  \"camada\": \"PROVA_PRESENCIAL\",\n  \"tipo_evento\": \"PREVISTO\",\n  \"status\": \"exemplo\",\n  \"data_evento\": 1,\n  \"faixa_horario_id\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /motor-conflito/detectar/{eventoId}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/motor-conflito/detectar/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "motor-conflito",
+                "detectar",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /motor-conflito/eventos/{eventoId}/alunos-impactados/docente/{docenteId}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/motor-conflito/eventos/1/alunos-impactados/docente/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "motor-conflito",
+                "eventos",
+                "1",
+                "alunos-impactados",
+                "docente",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /motor-conflito/ofertas/{ofertaId}/sugerir-datas-prova",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/motor-conflito/ofertas/1/sugerir-datas-prova",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "motor-conflito",
+                "ofertas",
+                "1",
+                "sugerir-datas-prova"
+              ],
+              "query": [
+                {
+                  "key": "dataInicio",
+                  "value": "2026-06-15",
+                  "disabled": true
+                },
+                {
+                  "key": "dataFim",
+                  "value": "2026-06-15",
+                  "disabled": true
+                },
+                {
+                  "key": "limite",
+                  "value": "exemplo",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /motor-conflito/sessoes/{sessaoOrigemId}/opcoes-reposicao",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/motor-conflito/sessoes/1/opcoes-reposicao",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "motor-conflito",
+                "sessoes",
+                "1",
+                "opcoes-reposicao"
+              ],
+              "query": [
+                {
+                  "key": "dataInicio",
+                  "value": "2026-06-15",
+                  "disabled": true
+                },
+                {
+                  "key": "dataFim",
+                  "value": "2026-06-15",
+                  "disabled": true
+                },
+                {
+                  "key": "limite",
+                  "value": "exemplo",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "negociacoes-conflito",
+      "item": [
+        {
+          "name": "GET /negociacoes-conflito/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/negociacoes-conflito/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "negociacoes-conflito",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "eventoPrincipalId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "exemplo",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /negociacoes-conflito/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/negociacoes-conflito/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "negociacoes-conflito",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /negociacoes-conflito/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/negociacoes-conflito/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "negociacoes-conflito",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"curso_id\": 1,\n  \"turma_base_id\": 1,\n  \"evento_principal_id\": 1,\n  \"evento_conflitante_id\": 1,\n  \"mediador_usuario_id\": \"2026-06-15\",\n  \"data_conflito\": \"2026-06-15\",\n  \"nova_data_proposta\": \"exemplo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /negociacoes-conflito/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/negociacoes-conflito/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "negociacoes-conflito",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"curso_id\": 1,\n  \"turma_base_id\": 1,\n  \"evento_principal_id\": 1,\n  \"evento_conflitante_id\": 1,\n  \"mediador_usuario_id\": \"2026-06-15\",\n  \"data_conflito\": \"2026-06-15\",\n  \"nova_data_proposta\": \"exemplo\",\n  \"motivo_conflito\": \"ABERTA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /negociacoes-conflito/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/negociacoes-conflito/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "negociacoes-conflito",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /negociacoes-conflito/{id}/mensagens",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/negociacoes-conflito/1/mensagens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "negociacoes-conflito",
+                "1",
+                "mensagens"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /negociacoes-conflito/{id}/mensagens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/negociacoes-conflito/1/mensagens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "negociacoes-conflito",
+                "1",
+                "mensagens"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conteudo\": \"2026-06-15\",\n  \"data_proposta_alternativa\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /negociacoes-conflito/{id}/concluir",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/negociacoes-conflito/1/concluir",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "negociacoes-conflito",
+                "1",
+                "concluir"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status_final_negociacao\": \"PREVISTO\",\n  \"status_evento_principal\": \"2026-06-15\",\n  \"nova_data_evento_principal\": 1,\n  \"nova_faixa_horario_evento_principal_id\": \"PREVISTO\",\n  \"status_evento_conflitante\": \"2026-06-15\",\n  \"nova_data_evento_conflitante\": 1,\n  \"nova_faixa_horario_evento_conflitante_id\": \"exemplo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "solicitacoes-reposicao",
+      "item": [
+        {
+          "name": "GET /solicitacoes-reposicao/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/solicitacoes-reposicao/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "solicitacoes-reposicao",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "ofertaDisciplinaId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "docenteSolicitanteId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "exemplo",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /solicitacoes-reposicao/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/solicitacoes-reposicao/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "solicitacoes-reposicao",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /solicitacoes-reposicao/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/solicitacoes-reposicao/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "solicitacoes-reposicao",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"curso_id\": 1,\n  \"oferta_disciplina_id\": 1,\n  \"sessao_aula_perdida_id\": 1,\n  \"docente_solicitante_id\": 1,\n  \"representante_validador_id\": \"2026-06-15\",\n  \"data_sugerida\": 1,\n  \"faixa_horario_sugerida_id\": \"exemplo\",\n  \"classificacao_slot\": 1,\n  \"justificativa\": \"Registro acadêmico SincronIF Campus Irecê.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /solicitacoes-reposicao/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/solicitacoes-reposicao/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "solicitacoes-reposicao",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"curso_id\": 1,\n  \"oferta_disciplina_id\": 1,\n  \"sessao_aula_perdida_id\": 1,\n  \"docente_solicitante_id\": 1,\n  \"representante_validador_id\": 1,\n  \"coordenador_aprovador_id\": \"2026-06-15\",\n  \"data_sugerida\": 1,\n  \"faixa_horario_sugerida_id\": \"exemplo\",\n  \"score_slot\": 1,\n  \"justificativa\": \"Registro acadêmico SincronIF Campus Irecê.\",\n  \"status\": 1,\n  \"votos_favoraveis_turma\": 1,\n  \"votos_contrarios_turma\": \"exemplo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /solicitacoes-reposicao/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/solicitacoes-reposicao/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "solicitacoes-reposicao",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "acordos-liberacao",
+      "item": [
+        {
+          "name": "GET /acordos-liberacao/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/acordos-liberacao/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "acordos-liberacao",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "sessaoAulaId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "solicitacaoReposicaoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "exemplo",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /acordos-liberacao/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/acordos-liberacao/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "acordos-liberacao",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /acordos-liberacao/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/acordos-liberacao/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "acordos-liberacao",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"curso_id\": 1,\n  \"solicitacao_reposicao_id\": 1,\n  \"sessao_aula_id\": 1,\n  \"docente_cedente_id\": 1,\n  \"docente_receptor_id\": 1,\n  \"representante_turma_id\": \"2026-06-15\",\n  \"data_acordo\": 1,\n  \"faixa_horario_reposicao_id\": \"exemplo\",\n  \"tipo_acordo\": \"exemplo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /acordos-liberacao/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/acordos-liberacao/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "acordos-liberacao",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"curso_id\": 1,\n  \"solicitacao_reposicao_id\": 1,\n  \"sessao_aula_id\": 1,\n  \"docente_cedente_id\": 1,\n  \"docente_receptor_id\": 1,\n  \"representante_turma_id\": \"2026-06-15\",\n  \"data_acordo\": 1,\n  \"faixa_horario_reposicao_id\": \"exemplo\",\n  \"atividade_compensatoria\": \"PENDENTE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /acordos-liberacao/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/acordos-liberacao/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "acordos-liberacao",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /acordos-liberacao/{id}/aceitar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/acordos-liberacao/1/aceitar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "acordos-liberacao",
+                "1",
+                "aceitar"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "eventos-pessoais",
+      "item": [
+        {
+          "name": "GET /eventos-pessoais/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-pessoais/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-pessoais",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "categoria",
+                  "value": "exemplo",
+                  "disabled": true
+                },
+                {
+                  "key": "dataInicio",
+                  "value": "2026-06-15",
+                  "disabled": true
+                },
+                {
+                  "key": "dataFim",
+                  "value": "2026-06-15",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /eventos-pessoais/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-pessoais/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-pessoais",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /eventos-pessoais/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-pessoais/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-pessoais",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"periodo_letivo_id\": 1,\n  \"oferta_disciplina_id\": \"ESTUDO_IA\",\n  \"categoria\": \"exemplo\",\n  \"descricao\": \"2026-06-15\",\n  \"data_evento\": \"18:30:00\",\n  \"hora_inicio\": \"18:30:00\",\n  \"hora_fim\": 1.0,\n  \"lembrete_minutos_antes\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /eventos-pessoais/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-pessoais/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-pessoais",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"periodo_letivo_id\": 1,\n  \"oferta_disciplina_id\": \"ESTUDO_IA\",\n  \"categoria\": \"exemplo\",\n  \"descricao\": \"2026-06-15\",\n  \"data_evento\": \"18:30:00\",\n  \"hora_inicio\": \"18:30:00\",\n  \"hora_fim\": 1.0,\n  \"lembrete_minutos_antes\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /eventos-pessoais/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-pessoais/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-pessoais",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /eventos-pessoais/gerar-marcos-tcc/{periodoLetivoId}",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-pessoais/gerar-marcos-tcc/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-pessoais",
+                "gerar-marcos-tcc",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /eventos-pessoais/progresso-complementar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/eventos-pessoais/progresso-complementar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "eventos-pessoais",
+                "progresso-complementar"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "materiais-classroom",
+      "item": [
+        {
+          "name": "GET /materiais-classroom/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/materiais-classroom/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "materiais-classroom",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "ofertaDisciplinaId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "tipoMaterial",
+                  "value": "exemplo",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /materiais-classroom/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/materiais-classroom/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "materiais-classroom",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /materiais-classroom/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/materiais-classroom/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "materiais-classroom",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oferta_disciplina_id\": 1,\n  \"external_activity_id\": \"exemplo\",\n  \"tipo_material\": \"MATERIAL_APOIO\",\n  \"titulo\": \"Avaliação I - Programação IV\",\n  \"conteudo_extraido\": \"Registro acadêmico SincronIF Campus Irecê.\",\n  \"resumo_ia\": \"exemplo\",\n  \"url_original\": \"https://sincronif.vercel.app\",\n  \"storage_bucket_path\": \"2026-06-15T23:59:00-03:00\",\n  \"data_publicacao_origem\": \"2026-06-15T23:59:00-03:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /materiais-classroom/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/materiais-classroom/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "materiais-classroom",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"external_activity_id\": \"exemplo\",\n  \"tipo_material\": \"MATERIAL_APOIO\",\n  \"titulo\": \"Avaliação I - Programação IV\",\n  \"conteudo_extraido\": \"Registro acadêmico SincronIF Campus Irecê.\",\n  \"resumo_ia\": \"exemplo\",\n  \"url_original\": \"https://sincronif.vercel.app\",\n  \"storage_bucket_path\": \"2026-06-15T23:59:00-03:00\",\n  \"data_publicacao_origem\": \"2026-06-15T23:59:00-03:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /materiais-classroom/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/materiais-classroom/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "materiais-classroom",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /materiais-classroom/busca-semantica",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/materiais-classroom/busca-semantica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "materiais-classroom",
+                "busca-semantica"
+              ],
+              "query": [
+                {
+                  "key": "consulta",
+                  "value": "exemplo",
+                  "disabled": true
+                },
+                {
+                  "key": "ofertaDisciplinaId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limite",
+                  "value": "exemplo",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /materiais-classroom/{id}/indexar-embedding",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/materiais-classroom/1/indexar-embedding",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "materiais-classroom",
+                "1",
+                "indexar-embedding"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "classroom",
+      "item": [
+        {
+          "name": "GET /classroom/cursos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classroom/cursos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "classroom",
+                "cursos"
+              ],
+              "query": [
+                {
+                  "key": "courseStates",
+                  "value": "exemplo",
+                  "disabled": true
+                },
+                {
+                  "key": "pageSize",
+                  "value": "exemplo",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /classroom/sincronizar-oauth",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classroom/sincronizar-oauth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "classroom",
+                "sincronizar-oauth"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oferta_disciplina_id\": \"exemplo\",\n  \"page_size\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /classroom/extensao/sincronizar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classroom/extensao/sincronizar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "classroom",
+                "extensao",
+                "sincronizar"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oferta_disciplina_id\": \"exemplo\",\n  \"itens\": [\n    {\n      \"external_activity_id\": \"cls-act-001\",\n      \"tipo_material\": \"ATIVIDADE\",\n      \"titulo\": \"Lista de Exercícios PRG04\",\n      \"conteudo_extraido\": \"Implementar CRUD REST padrão PRG04 com Spring Boot.\",\n      \"url_original\": \"https://classroom.google.com/c/123/a/456\",\n      \"data_entrega_limite\": \"2026-06-25T23:59:00-03:00\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "ia",
+      "item": [
+        {
+          "name": "POST /ia/extrair-calendario-pdf (multipart)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ia/extrair-calendario-pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ia",
+                "extrair-calendario-pdf"
+              ],
+              "query": [
+                {
+                  "key": "arquivo",
+                  "value": "exemplo",
+                  "disabled": true
+                },
+                {
+                  "key": "modalidadeId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "arquivo",
+                  "type": "file",
+                  "src": "",
+                  "description": "Selecione o arquivo PDF, imagem PNG/JPG ou CSV UTF-8."
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /ia/extrair-print-suap (multipart)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ia/extrair-print-suap",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ia",
+                "extrair-print-suap"
+              ],
+              "query": [
+                {
+                  "key": "perfilEstudanteId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "arquivo",
+                  "type": "file",
+                  "src": "",
+                  "description": "Selecione o arquivo PDF, imagem PNG/JPG ou CSV UTF-8."
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /ia/plano-estudos-semanal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ia/plano-estudos-semanal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ia",
+                "plano-estudos-semanal"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /ia/guia-revisao/{ofertaId}",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ia/guia-revisao/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ia",
+                "guia-revisao",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "assinaturas-push",
+      "item": [
+        {
+          "name": "GET /assinaturas-push/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/assinaturas-push/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assinaturas-push",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "usuarioId",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /assinaturas-push/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/assinaturas-push/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assinaturas-push",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /assinaturas-push/save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/assinaturas-push/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assinaturas-push",
+                "save"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario_id\": 1,\n  \"endpoint\": \"https://sincronif.vercel.app\",\n  \"p256dh_key\": \"BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U\",\n  \"auth_key\": \"tBHItJI5svbpez7KI4CCXg\",\n  \"user_agent\": \"exemplo\",\n  \"dispositivo_apelido\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /assinaturas-push/update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/assinaturas-push/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assinaturas-push",
+                "update"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"endpoint\": \"https://sincronif.vercel.app\",\n  \"p256dh_key\": \"BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U\",\n  \"auth_key\": \"tBHItJI5svbpez7KI4CCXg\",\n  \"user_agent\": \"exemplo\",\n  \"dispositivo_apelido\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /assinaturas-push/delete/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/assinaturas-push/delete/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assinaturas-push",
+                "delete",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "auditoria",
+      "item": [
+        {
+          "name": "GET /auditoria/findall",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auditoria/findall?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auditoria",
+                "findall"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                },
+                {
+                  "key": "usuarioId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "cursoId",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "acao",
+                  "value": "exemplo",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /auditoria/findbyid/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auditoria/findbyid/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auditoria",
+                "findbyid",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "SincronIF — Cronograma Acadêmico IFBA",
+  "short_name": "SincronIF",
+  "description": "Sistema de Gestão Acadêmica Multi-Curso do IFBA Campus Irecê",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F7F9F8",
+  "theme_color": "#1B5E3A",
+  "lang": "pt-BR",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

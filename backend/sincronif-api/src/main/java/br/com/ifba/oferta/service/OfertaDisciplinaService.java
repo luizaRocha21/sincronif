@@ -1,0 +1,358 @@
+package br.com.ifba.oferta.service;
+
+import br.com.ifba.curso.repository.CursoRepository;
+import br.com.ifba.disciplina.entity.Disciplina;
+import br.com.ifba.disciplina.repository.DisciplinaRepository;
+import br.com.ifba.docente.repository.PerfilDocenteRepository;
+import br.com.ifba.infrastructure.enums.DiaSemanaEnum;
+import br.com.ifba.infrastructure.enums.StatusSessaoAulaEnum;
+import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.oferta.entity.HorarioOferta;
+import br.com.ifba.oferta.entity.OfertaDisciplina;
+import br.com.ifba.oferta.repository.HorarioOfertaRepository;
+import br.com.ifba.oferta.repository.OfertaDisciplinaRepository;
+import br.com.ifba.periodoletivo.entity.DiaCalendarioBase;
+import br.com.ifba.periodoletivo.entity.PeriodoLetivo;
+import br.com.ifba.periodoletivo.entity.SabadoReferencia;
+import br.com.ifba.periodoletivo.repository.DiaCalendarioBaseRepository;
+import br.com.ifba.periodoletivo.repository.PeriodoLetivoRepository;
+import br.com.ifba.periodoletivo.repository.SabadoReferenciaRepository;
+import br.com.ifba.sessaoaula.entity.SessaoAula;
+import br.com.ifba.sessaoaula.repository.SessaoAulaRepository;
+import br.com.ifba.turmabase.repository.TurmaBaseRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.net.URI;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * Implementação do serviço de regras de negócio de OfertaDisciplina, incluindo geração
+ * automática de sessões de aula respeitando DiaCalendarioBase e SabadoReferencia (padrão PRG04).
+ *
+ * @author Equipe SincronIF
+ */
+@Service
+@RequiredArgsConstructor
+@Log4j2
+public class OfertaDisciplinaService implements OfertaDisciplinaIService {
+
+    private final OfertaDisciplinaRepository ofertaDisciplinaRepository;
+    private final HorarioOfertaRepository horarioOfertaRepository;
+    private final SessaoAulaRepository sessaoAulaRepository;
+    private final CursoRepository cursoRepository;
+    private final PeriodoLetivoRepository periodoLetivoRepository;
+    private final DiaCalendarioBaseRepository diaCalendarioBaseRepository;
+    private final SabadoReferenciaRepository sabadoReferenciaRepository;
+    private final DisciplinaRepository disciplinaRepository;
+    private final TurmaBaseRepository turmaBaseRepository;
+    private final PerfilDocenteRepository perfilDocenteRepository;
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<OfertaDisciplina> findAll(Pageable pageable) {
+        log.info("Listando ofertas de disciplina paginadas: pagina={}, tamanho={}",
+                pageable.getPageNumber(), pageable.getPageSize());
+        return ofertaDisciplinaRepository.findAll(pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<OfertaDisciplina> findByCursoId(Long cursoId, Pageable pageable) {
+        if (cursoId == null || !cursoRepository.existsById(cursoId)) {
+            throw new BusinessException("Curso não encontrado para o id: " + cursoId);
+        }
+        log.info("Listando ofertas de disciplina do curso id={}", cursoId);
+        return ofertaDisciplinaRepository.findByCursoId(cursoId, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<OfertaDisciplina> findByPeriodoLetivoId(Long periodoLetivoId, Pageable pageable) {
+        if (periodoLetivoId == null || !periodoLetivoRepository.existsById(periodoLetivoId)) {
+            throw new BusinessException("Período letivo não encontrado para o id: " + periodoLetivoId);
+        }
+        log.info("Listando ofertas de disciplina do período letivo id={}", periodoLetivoId);
+        return ofertaDisciplinaRepository.findByPeriodoLetivoId(periodoLetivoId, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OfertaDisciplina findById(Long id) {
+        log.info("Buscando oferta de disciplina por id={}", id);
+        return ofertaDisciplinaRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(
+                        "Oferta de disciplina não encontrada para o id: " + id));
+    }
+
+    @Override
+    @Transactional
+    public OfertaDisciplina save(OfertaDisciplina oferta) {
+        normalizarCampos(oferta);
+        validarRegrasNegocio(oferta, false);
+        log.info("Salvando nova oferta de disciplina diarioSuap={} cursoId={} turmaBaseId={}",
+                oferta.getDiarioSuap(), oferta.getCursoId(), oferta.getTurmaBaseId());
+        return ofertaDisciplinaRepository.save(oferta);
+    }
+
+    @Override
+    @Transactional
+    public void update(OfertaDisciplina oferta) {
+        if (oferta.getId() == null) {
+            throw new BusinessException(
+                    "O identificador da oferta de disciplina é obrigatório para atualização.");
+        }
+        OfertaDisciplina existente = ofertaDisciplinaRepository.findById(oferta.getId())
+                .orElseThrow(() -> new BusinessException(
+                        "Oferta de disciplina não encontrada para o id: " + oferta.getId()));
+
+        normalizarCampos(oferta);
+        validarRegrasNegocio(oferta, true);
+        oferta.setCriadoEm(existente.getCriadoEm());
+
+        log.info("Atualizando oferta de disciplina id={} diarioSuap={}",
+                oferta.getId(), oferta.getDiarioSuap());
+        ofertaDisciplinaRepository.save(oferta);
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        OfertaDisciplina existente = ofertaDisciplinaRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(
+                        "Oferta de disciplina não encontrada para o id: " + id));
+        log.info("Removendo oferta de disciplina id={} diarioSuap={}",
+                existente.getId(), existente.getDiarioSuap());
+        ofertaDisciplinaRepository.delete(existente);
+    }
+
+    @Override
+    @Transactional
+    public GeracaoSessoesResultado gerarSessoes(Long ofertaId) {
+        OfertaDisciplina oferta = ofertaDisciplinaRepository.findById(ofertaId)
+                .orElseThrow(() -> new BusinessException(
+                        "Oferta de disciplina não encontrada para o id: " + ofertaId));
+
+        if (!Boolean.TRUE.equals(oferta.getAtiva())) {
+            throw new BusinessException(
+                    "Não é possível gerar sessões para uma oferta de disciplina inativa.");
+        }
+
+        PeriodoLetivo periodo = periodoLetivoRepository.findById(oferta.getPeriodoLetivoId())
+                .orElseThrow(() -> new BusinessException(
+                        "Período letivo não encontrado para o id: " + oferta.getPeriodoLetivoId()));
+
+        List<HorarioOferta> horariosAtivos = horarioOfertaRepository.findByOfertaDisciplinaIdAndAtivoTrue(ofertaId);
+        if (horariosAtivos.isEmpty()) {
+            throw new BusinessException(
+                    "A oferta de disciplina id=" + ofertaId + " não possui horários semanais ativos cadastrados.");
+        }
+
+        Map<LocalDate, DiaCalendarioBase> calendarioPorData = diaCalendarioBaseRepository
+                .findByPeriodoLetivoId(periodo.getId(), Pageable.unpaged())
+                .getContent()
+                .stream()
+                .collect(Collectors.toMap(
+                        DiaCalendarioBase::getDataReferencia,
+                        Function.identity(),
+                        (a, b) -> b
+                ));
+
+        Map<LocalDate, SabadoReferencia> sabadosPorData = sabadoReferenciaRepository
+                .findByPeriodoLetivoId(periodo.getId(), Pageable.unpaged())
+                .getContent()
+                .stream()
+                .collect(Collectors.toMap(
+                        SabadoReferencia::getDataSabado,
+                        Function.identity(),
+                        (a, b) -> b
+                ));
+
+        List<SessaoAula> novasSessoes = new ArrayList<>();
+        int totalIgnoradasExistentes = 0;
+
+        for (LocalDate data = periodo.getDataInicio(); !data.isAfter(periodo.getDataFim()); data = data.plusDays(1)) {
+            if (data.getDayOfWeek() == DayOfWeek.SUNDAY) {
+                continue;
+            }
+
+            DiaCalendarioBase diaCalendario = calendarioPorData.get(data);
+            if (diaCalendario != null && !Boolean.TRUE.equals(diaCalendario.getEhDiaLetivo())) {
+                continue;
+            }
+
+            DiaSemanaEnum diaSemanaEfetivo = resolverDiaSemanaEfetivo(data, diaCalendario, sabadosPorData.get(data));
+            if (diaSemanaEfetivo == null) {
+                continue;
+            }
+
+            for (HorarioOferta horario : horariosAtivos) {
+                if (horario.getDiaSemana() != diaSemanaEfetivo) {
+                    continue;
+                }
+
+                boolean jaExiste = sessaoAulaRepository
+                        .existsByOfertaDisciplinaIdAndFaixaHorarioIdAndDataAulaAndExcluidoEmIsNull(
+                                oferta.getId(), horario.getFaixaHorarioId(), data);
+                if (jaExiste) {
+                    totalIgnoradasExistentes++;
+                    continue;
+                }
+
+                SessaoAula sessao = new SessaoAula();
+                sessao.setCursoId(oferta.getCursoId());
+                sessao.setOfertaDisciplinaId(oferta.getId());
+                sessao.setHorarioOfertaId(horario.getId());
+                sessao.setFaixaHorarioId(horario.getFaixaHorarioId());
+                sessao.setDocenteEfetivoId(oferta.getDocenteResponsavelId());
+                sessao.setDataAula(data);
+                sessao.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+                sessao.setSalaUtilizada(
+                        (horario.getSalaEspecifica() != null && !horario.getSalaEspecifica().isBlank())
+                                ? horario.getSalaEspecifica()
+                                : oferta.getSalaPadrao()
+                );
+                sessao.setConfirmadaPeloDocente(Boolean.TRUE);
+                novasSessoes.add(sessao);
+            }
+        }
+
+        List<SessaoAula> sessoesSalvas = novasSessoes.isEmpty()
+                ? List.of()
+                : sessaoAulaRepository.saveAll(novasSessoes);
+
+        log.info("Geração de sessões concluída para ofertaId={} periodoId={}: geradas={}, ignoradasExistentes={}",
+                oferta.getId(), periodo.getId(), sessoesSalvas.size(), totalIgnoradasExistentes);
+
+        return new GeracaoSessoesResultado(
+                oferta.getId(),
+                periodo.getId(),
+                totalIgnoradasExistentes,
+                sessoesSalvas
+        );
+    }
+
+    private DiaSemanaEnum resolverDiaSemanaEfetivo(
+            LocalDate data,
+            DiaCalendarioBase diaCalendario,
+            SabadoReferencia sabadoReferencia) {
+        if (data.getDayOfWeek() == DayOfWeek.SATURDAY) {
+            if (sabadoReferencia != null && sabadoReferencia.getDiaSemanaReferencia() != null) {
+                return sabadoReferencia.getDiaSemanaReferencia();
+            }
+            if (diaCalendario != null && Boolean.TRUE.equals(diaCalendario.getEhDiaLetivo())) {
+                return DiaSemanaEnum.SABADO;
+            }
+            return null;
+        }
+        return switch (data.getDayOfWeek()) {
+            case MONDAY -> DiaSemanaEnum.SEGUNDA;
+            case TUESDAY -> DiaSemanaEnum.TERCA;
+            case WEDNESDAY -> DiaSemanaEnum.QUARTA;
+            case THURSDAY -> DiaSemanaEnum.QUINTA;
+            case FRIDAY -> DiaSemanaEnum.SEXTA;
+            default -> null;
+        };
+    }
+
+    private void normalizarCampos(OfertaDisciplina oferta) {
+        if (oferta.getDiarioSuap() != null) {
+            oferta.setDiarioSuap(oferta.getDiarioSuap().trim().toUpperCase());
+        }
+        if (oferta.getCodigoOferta() == null || oferta.getCodigoOferta().isBlank()) {
+            oferta.setCodigoOferta(oferta.getDiarioSuap());
+        } else {
+            oferta.setCodigoOferta(oferta.getCodigoOferta().trim().toUpperCase());
+        }
+        if (oferta.getSalaPadrao() != null) {
+            oferta.setSalaPadrao(oferta.getSalaPadrao().trim());
+        }
+        if (oferta.getClassroomLink() != null) {
+            oferta.setClassroomLink(oferta.getClassroomLink().trim());
+            if (oferta.getClassroomLink().isBlank()) {
+                oferta.setClassroomLink(null);
+            }
+        }
+    }
+
+    private void validarRegrasNegocio(OfertaDisciplina oferta, boolean isUpdate) {
+        if (oferta.getCursoId() == null || !cursoRepository.existsById(oferta.getCursoId())) {
+            throw new BusinessException("Curso não encontrado para o id: " + oferta.getCursoId());
+        }
+        if (oferta.getPeriodoLetivoId() == null || !periodoLetivoRepository.existsById(oferta.getPeriodoLetivoId())) {
+            throw new BusinessException("Período letivo não encontrado para o id: " + oferta.getPeriodoLetivoId());
+        }
+
+        Disciplina disciplina = disciplinaRepository.findById(oferta.getDisciplinaId())
+                .orElseThrow(() -> new BusinessException(
+                        "Disciplina não encontrada para o id: " + oferta.getDisciplinaId()));
+        if (!oferta.getCursoId().equals(disciplina.getCursoId())) {
+            throw new BusinessException("A disciplina informada não pertence ao curso da oferta.");
+        }
+
+        if (oferta.getTurmaBaseId() != null && !turmaBaseRepository.existsById(oferta.getTurmaBaseId())) {
+            throw new BusinessException("Turma base não encontrada para o id: " + oferta.getTurmaBaseId());
+        }
+
+        if (oferta.getDocenteResponsavelId() == null
+                || !perfilDocenteRepository.existsById(oferta.getDocenteResponsavelId())) {
+            throw new BusinessException(
+                    "Docente responsável não encontrado para o id: " + oferta.getDocenteResponsavelId());
+        }
+
+        if (oferta.getDocenteApoioId() != null) {
+            if (!perfilDocenteRepository.existsById(oferta.getDocenteApoioId())) {
+                throw new BusinessException(
+                        "Docente de apoio não encontrado para o id: " + oferta.getDocenteApoioId());
+            }
+            if (oferta.getDocenteApoioId().equals(oferta.getDocenteResponsavelId())) {
+                throw new BusinessException(
+                        "O docente de apoio não pode ser o mesmo que o docente responsável.");
+            }
+        }
+
+        if (oferta.getClassroomLink() != null) {
+            validarUrlHttp(oferta.getClassroomLink());
+        }
+
+        boolean diarioDuplicado = isUpdate
+                ? ofertaDisciplinaRepository.existsByDiarioSuapIgnoreCaseAndIdNot(
+                        oferta.getDiarioSuap(), oferta.getId())
+                : ofertaDisciplinaRepository.existsByDiarioSuapIgnoreCase(oferta.getDiarioSuap());
+        if (diarioDuplicado) {
+            throw new BusinessException(
+                    "Já existe oferta de disciplina cadastrada com o diário SUAP: " + oferta.getDiarioSuap());
+        }
+
+        boolean codigoDuplicado = isUpdate
+                ? ofertaDisciplinaRepository.existsByCodigoOfertaIgnoreCaseAndIdNot(
+                        oferta.getCodigoOferta(), oferta.getId())
+                : ofertaDisciplinaRepository.existsByCodigoOfertaIgnoreCase(oferta.getCodigoOferta());
+        if (codigoDuplicado) {
+            throw new BusinessException(
+                    "Já existe oferta de disciplina cadastrada com o código de oferta: " + oferta.getCodigoOferta());
+        }
+    }
+
+    private void validarUrlHttp(String url) {
+        try {
+            URI uri = URI.create(url);
+            String scheme = uri.getScheme();
+            if (scheme == null || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
+                throw new BusinessException("O link do Google Classroom deve iniciar com http:// ou https://.");
+            }
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException("O link do Google Classroom informado é inválido.");
+        }
+    }
+}

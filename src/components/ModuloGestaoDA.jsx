@@ -1,0 +1,876 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  Award,
+  CheckCircle2,
+  Edit3,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useAuth } from "./AuthContext.jsx";
+import { obterTokenAutenticacao } from "../services/api.js";
+
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:8080"
+).replace(/\/+$/, "");
+
+const ESTADO_FORM_INICIAL = {
+  id: null,
+  titulo: "",
+  descricao: "",
+  data_evento: "",
+  faixa_horario_id: "",
+  local_evento: "",
+  status: "PREVISTO",
+  impacta_outros_horarios: false,
+};
+
+const MAPA_CHAVES_CAMPO = {
+  dataEvento: "data_evento",
+  faixaHorarioId: "faixa_horario_id",
+  localEvento: "local_evento",
+  tipoEvento: "tipo_evento",
+  cursoId: "curso_id",
+};
+
+function normalizarErrosCampos(fields) {
+  if (!fields || typeof fields !== "object") {
+    return {};
+  }
+  const mapa = {};
+  Object.entries(fields).forEach(([chave, msg]) => {
+    const snake = MAPA_CHAVES_CAMPO[chave] || chave;
+    mapa[snake] = msg;
+    mapa[chave] = msg;
+  });
+  return mapa;
+}
+
+function montarHeaders(token, comJson = true) {
+  const headers = { Accept: "application/json" };
+  if (comJson) {
+    headers["Content-Type"] = "application/json";
+  }
+  const jwt = token || obterTokenAutenticacao();
+  if (jwt) {
+    headers.Authorization = `Bearer ${jwt}`;
+  }
+  return headers;
+}
+
+function formatarDataBr(dataIso) {
+  if (!dataIso) {
+    return "--/--/----";
+  }
+  const partes = String(dataIso).split("-");
+  if (partes.length !== 3) {
+    return String(dataIso);
+  }
+  return `${partes[2]}/${partes[1]}/${partes[0]}`;
+}
+
+function formatarHoraCurta(valor) {
+  if (!valor) {
+    return "";
+  }
+  return String(valor).slice(0, 5);
+}
+
+/**
+ * Módulo de Gestão do Diretório Acadêmico (DA).
+ * Exibido exclusivamente quando o usuário autenticado possui MandatoDA ativo/vigente,
+ * permitindo CRUD completo de eventos estudantis na Camada 2B (GERAL_CURSO) do seu curso.
+ */
+export default function ModuloGestaoDA({
+  mandatoAtivoProp = null,
+  token = null,
+}) {
+  const auth = useAuth();
+  const cursosMandatoAuth = useMemo(() => {
+    return Array.isArray(auth?.usuario?.mandatosDaVigentesCursos)
+      ? auth.usuario.mandatosDaVigentesCursos
+      : [];
+  }, [auth?.usuario?.mandatosDaVigentesCursos]);
+
+  const [mandatosVigentes, setMandatosVigentes] = useState([]);
+  const [verificandoMandato, setVerificandoMandato] = useState(
+    !mandatoAtivoProp && cursosMandatoAuth.length === 0
+  );
+
+  const [cursos, setCursos] = useState([]);
+  const [faixas, setFaixas] = useState([]);
+  const [cursoSelecionadoId, setCursoSelecionadoId] = useState(() => {
+    if (mandatoAtivoProp?.cursoId) {
+      return String(mandatoAtivoProp.cursoId);
+    }
+    if (cursosMandatoAuth.length > 0) {
+      return String(cursosMandatoAuth[0]);
+    }
+    return "";
+  });
+
+  const [eventosCamada2B, setEventosCamada2B] = useState([]);
+  const [carregandoEventos, setCarregandoEventos] = useState(false);
+  const [erro, setErro] = useState("");
+  const [avisoSucesso, setAvisoSucesso] = useState("");
+
+  // Estado do formulário CRUD
+  const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const [formulario, setFormulario] = useState(ESTADO_FORM_INICIAL);
+  const [errosCampos, setErrosCampos] = useState({});
+  const [salvando, setSalvando] = useState(false);
+  const [eventoEmExclusaoId, setEventoEmExclusaoId] = useState(null);
+  const [excluindoId, setExcluindoId] = useState(null);
+
+  // Verifica mandatos vigentes na API quando usuário tem sessão ativa
+  useEffect(() => {
+    if (mandatoAtivoProp) {
+      setMandatosVigentes([mandatoAtivoProp]);
+      setCursoSelecionadoId(String(mandatoAtivoProp.cursoId));
+      setVerificandoMandato(false);
+      return;
+    }
+
+    if (cursosMandatoAuth.length === 0) {
+      setMandatosVigentes([]);
+      setVerificandoMandato(false);
+      return;
+    }
+
+    let ativo = true;
+    async function carregarMandatosECatalogos() {
+      setVerificandoMandato(true);
+      const headers = montarHeaders(token, false);
+      const [mandatosRes, cursosRes, faixasRes] = await Promise.allSettled([
+        fetch(`${API_BASE_URL}/mandatos-da/findall?size=50`, { headers }).then(
+          (r) => (r.ok ? r.json() : { content: [] })
+        ),
+        fetch(`${API_BASE_URL}/cursos/findall?size=50`, { headers }).then((r) =>
+          r.ok ? r.json() : { content: [] }
+        ),
+        fetch(`${API_BASE_URL}/faixas-horario/findall?size=50`, {
+          headers,
+        }).then((r) => (r.ok ? r.json() : { content: [] })),
+      ]);
+
+      if (!ativo) {
+        return;
+      }
+
+      if (mandatosRes.status === "fulfilled") {
+        const lista = Array.isArray(mandatosRes.value?.content)
+          ? mandatosRes.value.content
+          : [];
+        const filtrados = lista.filter(
+          (m) =>
+            Boolean(m.ativo) &&
+            Boolean(m.vigente) &&
+            cursosMandatoAuth.some((id) => Number(id) === Number(m.cursoId))
+        );
+        setMandatosVigentes(filtrados);
+      }
+
+      if (cursosRes.status === "fulfilled") {
+        setCursos(
+          Array.isArray(cursosRes.value?.content) ? cursosRes.value.content : []
+        );
+      }
+
+      if (faixasRes.status === "fulfilled") {
+        setFaixas(
+          Array.isArray(faixasRes.value?.content) ? faixasRes.value.content : []
+        );
+      }
+
+      setCursoSelecionadoId((atual) =>
+        atual ? atual : String(cursosMandatoAuth[0])
+      );
+      setVerificandoMandato(false);
+    }
+
+    carregarMandatosECatalogos();
+    return () => {
+      ativo = false;
+    };
+  }, [cursosMandatoAuth, mandatoAtivoProp, token]);
+
+  const possuiMandatoAtivo = useMemo(() => {
+    if (mandatoAtivoProp) {
+      return Boolean(mandatoAtivoProp.ativo && mandatoAtivoProp.vigente !== false);
+    }
+    return cursosMandatoAuth.length > 0;
+  }, [cursosMandatoAuth.length, mandatoAtivoProp]);
+
+  const cursosPermitidosDa = useMemo(() => {
+    if (mandatoAtivoProp?.cursoId) {
+      return [Number(mandatoAtivoProp.cursoId)];
+    }
+    return cursosMandatoAuth.map((id) => Number(id));
+  }, [cursosMandatoAuth, mandatoAtivoProp]);
+
+  const mandatoDoCursoAtual = useMemo(() => {
+    return (
+      mandatosVigentes.find(
+        (m) => String(m.cursoId) === String(cursoSelecionadoId)
+      ) || null
+    );
+  }, [cursoSelecionadoId, mandatosVigentes]);
+
+  const carregarEventosCamada2B = useCallback(async () => {
+    if (!possuiMandatoAtivo || !cursoSelecionadoId) {
+      return;
+    }
+    setCarregandoEventos(true);
+    setErro("");
+
+    try {
+      const resposta = await fetch(
+        `${API_BASE_URL}/eventos-academicos/camada-2b/${encodeURIComponent(
+          cursoSelecionadoId
+        )}?size=100`,
+        {
+          method: "GET",
+          headers: montarHeaders(token, false),
+        }
+      );
+      const data = await resposta.json().catch(() => null);
+      if (!resposta.ok) {
+        throw new Error(
+          data?.error ||
+            data?.message ||
+            `Não foi possível carregar eventos da Camada 2B (HTTP ${resposta.status}).`
+        );
+      }
+      setEventosCamada2B(Array.isArray(data?.content) ? data.content : []);
+    } catch (err) {
+      setErro(
+        err?.message || "Erro ao carregar eventos da Camada 2B do curso."
+      );
+    } finally {
+      setCarregandoEventos(false);
+    }
+  }, [cursoSelecionadoId, possuiMandatoAtivo, token]);
+
+  useEffect(() => {
+    carregarEventosCamada2B();
+  }, [carregarEventosCamada2B]);
+
+  // Exibido SOMENTE quando há MandatoDA ativo/vigente
+  if (!verificandoMandato && !possuiMandatoAtivo) {
+    return null;
+  }
+
+  function handleAlterarCurso(event) {
+    setCursoSelecionadoId(event.target.value);
+    setMostrarFormulario(false);
+    setFormulario(ESTADO_FORM_INICIAL);
+    setAvisoSucesso("");
+    setErro("");
+  }
+
+  function handleChange(event) {
+    const { name, value, type, checked } = event.target;
+    setFormulario((anterior) => ({
+      ...anterior,
+      [name]: type === "checkbox" ? checked : value,
+    }));
+    if (errosCampos[name]) {
+      setErrosCampos((anterior) => {
+        const proximo = { ...anterior };
+        delete proximo[name];
+        return proximo;
+      });
+    }
+  }
+
+  function handleNovoEventoDa() {
+    setFormulario(ESTADO_FORM_INICIAL);
+    setErrosCampos({});
+    setErro("");
+    setAvisoSucesso("");
+    setMostrarFormulario(true);
+  }
+
+  function handleEditarEventoDa(evento) {
+    setFormulario({
+      id: evento.id,
+      titulo: evento.titulo || "",
+      descricao: evento.descricao || "",
+      data_evento: evento.data_evento || "",
+      faixa_horario_id: evento.faixa_horario_id
+        ? String(evento.faixa_horario_id)
+        : "",
+      local_evento: evento.local_evento || "",
+      status: evento.status || "PREVISTO",
+      impacta_outros_horarios: Boolean(evento.impacta_outros_horarios),
+    });
+    setErrosCampos({});
+    setErro("");
+    setAvisoSucesso("");
+    setMostrarFormulario(true);
+  }
+
+  function handleCancelarFormulario() {
+    setMostrarFormulario(false);
+    setFormulario(ESTADO_FORM_INICIAL);
+    setErrosCampos({});
+  }
+
+  async function handleSalvarEventoDa(event) {
+    event.preventDefault();
+    setErro("");
+    setAvisoSucesso("");
+    setErrosCampos({});
+    setSalvando(true);
+
+    const editando = Boolean(formulario.id);
+    const endpoint = editando
+      ? "/eventos-academicos/update"
+      : "/eventos-academicos/save";
+    const metodo = editando ? "PUT" : "POST";
+
+    const payload = {
+      ...(editando ? { id: formulario.id } : {}),
+      curso_id: Number(cursoSelecionadoId),
+      camada: "GERAL_CURSO",
+      tipo_evento: "EVENTO_ESTUDANTIL",
+      status: formulario.status || "PREVISTO",
+      titulo: formulario.titulo.trim(),
+      descricao: formulario.descricao.trim() || null,
+      data_evento: formulario.data_evento || null,
+      faixa_horario_id: formulario.faixa_horario_id
+        ? Number(formulario.faixa_horario_id)
+        : null,
+      local_evento: formulario.local_evento.trim() || null,
+      impacta_outros_horarios: Boolean(formulario.impacta_outros_horarios),
+    };
+
+    try {
+      const resposta = await fetch(`${API_BASE_URL}${endpoint}`, {
+        method: metodo,
+        headers: montarHeaders(token, true),
+        body: JSON.stringify(payload),
+      });
+
+      if (resposta.status === 204) {
+        setAvisoSucesso(
+          `Evento estudantil "${payload.titulo}" atualizado na Camada 2B.`
+        );
+        handleCancelarFormulario();
+        await carregarEventosCamada2B();
+        return;
+      }
+
+      const data = await resposta.json().catch(() => null);
+      if (resposta.status === 400) {
+        const campos = normalizarErrosCampos(data?.fields);
+        if (Object.keys(campos).length > 0) {
+          setErrosCampos(campos);
+        }
+        throw new Error(
+          data?.error ||
+            data?.message ||
+            "Revise os campos destacados antes de salvar."
+        );
+      }
+
+      if (!resposta.ok) {
+        throw new Error(
+          data?.error ||
+            data?.message ||
+            `Não foi possível salvar o evento do DA (HTTP ${resposta.status}).`
+        );
+      }
+
+      setAvisoSucesso(
+        `Evento estudantil "${data?.titulo || payload.titulo}" publicado na Camada 2B do curso.`
+      );
+      handleCancelarFormulario();
+      await carregarEventosCamada2B();
+    } catch (err) {
+      setErro(err?.message || "Erro ao salvar evento estudantil do DA.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function handleConfirmarExclusao(eventoId) {
+    setExcluindoId(eventoId);
+    setErro("");
+    setAvisoSucesso("");
+
+    try {
+      const resposta = await fetch(
+        `${API_BASE_URL}/eventos-academicos/delete/${encodeURIComponent(
+          eventoId
+        )}`,
+        {
+          method: "DELETE",
+          headers: montarHeaders(token, false),
+        }
+      );
+
+      if (resposta.status !== 204 && !resposta.ok) {
+        const data = await resposta.json().catch(() => null);
+        throw new Error(
+          data?.error ||
+            data?.message ||
+            `Não foi possível excluir o evento (HTTP ${resposta.status}).`
+        );
+      }
+
+      setEventoEmExclusaoId(null);
+      setAvisoSucesso(`Evento #${eventoId} removido da Camada 2B.`);
+      await carregarEventosCamada2B();
+    } catch (err) {
+      setErro(err?.message || "Erro ao excluir evento estudantil.");
+    } finally {
+      setExcluindoId(null);
+    }
+  }
+
+  function obterNomeCurso(cursoId) {
+    const encontrado = cursos.find((c) => Number(c.id) === Number(cursoId));
+    return encontrado
+      ? `${encontrado.sigla} — ${encontrado.nome}`
+      : `Curso #${cursoId}`;
+  }
+
+  return (
+    <section
+      aria-label="Módulo de Gestão do Diretório Acadêmico"
+      className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-6"
+    >
+      {/* Cabeçalho com identificação do MandatoDA vigente */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-200">
+        <div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#1B5E3A] font-medium">
+            <Award className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Mandato DA vigente</span>
+            {mandatoDoCursoAtual?.nomeGestao && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{mandatoDoCursoAtual.nomeGestao}</span>
+              </>
+            )}
+            {mandatoDoCursoAtual?.cargo && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{mandatoDoCursoAtual.cargo}</span>
+              </>
+            )}
+            {mandatoDoCursoAtual?.dataFim && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums">
+                  até {formatarDataBr(mandatoDoCursoAtual.dataFim)}
+                </span>
+              </>
+            )}
+          </div>
+          <h2 className="mt-1 text-lg sm:text-xl font-semibold text-slate-900 tracking-tight">
+            Gestão do Diretório Acadêmico (Camada 2B)
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Publique, edite e gerencie eventos estudantis diretamente na Camada 2B do seu curso.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {cursosPermitidosDa.length > 1 && (
+            <select
+              aria-label="Selecionar curso do mandato DA"
+              value={cursoSelecionadoId}
+              onChange={handleAlterarCurso}
+              className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800"
+            >
+              {cursosPermitidosDa.map((id) => (
+                <option key={id} value={id}>
+                  {obterNomeCurso(id)}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            type="button"
+            onClick={carregarEventosCamada2B}
+            disabled={carregandoEventos}
+            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${
+                carregandoEventos ? "animate-spin" : ""
+              }`}
+              aria-hidden="true"
+            />
+            <span>Atualizar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleNovoEventoDa}
+            className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Novo evento estudantil</span>
+          </button>
+        </div>
+      </div>
+
+      {avisoSucesso && (
+        <div
+          role="status"
+          className="rounded-lg border border-[#1B5E3A]/30 bg-[#EEF5F1] px-4 py-3 text-sm text-[#14482C] flex items-center gap-2"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#1B5E3A]" aria-hidden="true" />
+          <span>{avisoSucesso}</span>
+        </div>
+      )}
+
+      {erro && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-center gap-2"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+          <span>{erro}</span>
+        </div>
+      )}
+
+      {/* Formulário Create / Update na Camada 2B */}
+      {mostrarFormulario && (
+        <form
+          onSubmit={handleSalvarEventoDa}
+          noValidate
+          className="rounded-lg border border-slate-200 bg-[#F7F9F8] p-4 sm:p-5 space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-900">
+              {formulario.id
+                ? `Editar evento estudantil #${formulario.id}`
+                : "Publicar evento estudantil na Camada 2B"}
+            </h3>
+            <button
+              type="button"
+              onClick={handleCancelarFormulario}
+              aria-label="Fechar formulário"
+              className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="md:col-span-2 lg:col-span-3">
+              <label
+                htmlFor="da-titulo"
+                className="block text-xs font-medium text-slate-800 mb-1"
+              >
+                Título do evento <span className="text-red-700">*</span>
+              </label>
+              <input
+                id="da-titulo"
+                name="titulo"
+                type="text"
+                required
+                maxLength={180}
+                value={formulario.titulo}
+                onChange={handleChange}
+                placeholder="Ex.: Assembleia Geral do DA / Semana Acadêmica"
+                aria-invalid={Boolean(errosCampos.titulo)}
+                className={`w-full min-h-[42px] px-3 py-2 rounded-lg border bg-white text-sm ${
+                  errosCampos.titulo ? "border-red-500" : "border-slate-300"
+                }`}
+              />
+              {errosCampos.titulo && (
+                <p className="mt-1 text-xs font-medium text-red-700">
+                  {errosCampos.titulo}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="da-data"
+                className="block text-xs font-medium text-slate-800 mb-1"
+              >
+                Data do evento <span className="text-red-700">*</span>
+              </label>
+              <input
+                id="da-data"
+                name="data_evento"
+                type="date"
+                required
+                value={formulario.data_evento}
+                onChange={handleChange}
+                aria-invalid={Boolean(errosCampos.data_evento)}
+                className={`w-full min-h-[42px] px-3 py-2 rounded-lg border bg-white text-sm font-mono tabular-nums ${
+                  errosCampos.data_evento ? "border-red-500" : "border-slate-300"
+                }`}
+              />
+              {errosCampos.data_evento && (
+                <p className="mt-1 text-xs font-medium text-red-700">
+                  {errosCampos.data_evento}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="da-faixa"
+                className="block text-xs font-medium text-slate-800 mb-1"
+              >
+                Faixa de horário (opcional)
+              </label>
+              <select
+                id="da-faixa"
+                name="faixa_horario_id"
+                value={formulario.faixa_horario_id}
+                onChange={handleChange}
+                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+              >
+                <option value="">Dia inteiro / livre</option>
+                {faixas.map((faixa) => (
+                  <option key={faixa.id} value={faixa.id}>
+                    {faixa.codigoSuap || `Faixa #${faixa.id}`} (
+                    {formatarHoraCurta(faixa.horaInicio)}–
+                    {formatarHoraCurta(faixa.horaFim)})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="da-local"
+                className="block text-xs font-medium text-slate-800 mb-1"
+              >
+                Local
+              </label>
+              <input
+                id="da-local"
+                name="local_evento"
+                type="text"
+                maxLength={120}
+                value={formulario.local_evento}
+                onChange={handleChange}
+                placeholder="Ex.: Auditório do Campus"
+                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label
+                htmlFor="da-descricao"
+                className="block text-xs font-medium text-slate-800 mb-1"
+              >
+                Descrição / Pauta
+              </label>
+              <input
+                id="da-descricao"
+                name="descricao"
+                type="text"
+                value={formulario.descricao}
+                onChange={handleChange}
+                placeholder="Pauta, palestrantes ou orientações para os estudantes"
+                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="da-status"
+                className="block text-xs font-medium text-slate-800 mb-1"
+              >
+                Status
+              </label>
+              <select
+                id="da-status"
+                name="status"
+                value={formulario.status}
+                onChange={handleChange}
+                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+              >
+                <option value="PREVISTO">Previsto</option>
+                <option value="CONFIRMADO">Confirmado</option>
+                <option value="EM_ALINHAMENTO">Em alinhamento</option>
+                <option value="REMARCADO">Remarcado</option>
+                <option value="CANCELADO">Cancelado</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                name="impacta_outros_horarios"
+                checked={formulario.impacta_outros_horarios}
+                onChange={handleChange}
+                className="h-4 w-4 rounded border-slate-300 accent-[#1B5E3A]"
+              />
+              <span>Sinalizar impacto em outros horários do curso</span>
+            </label>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCancelarFormulario}
+                disabled={salvando}
+                className="min-h-[40px] px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={salvando}
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {salvando ? (
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Save className="w-4 h-4" aria-hidden="true" />
+                )}
+                <span>{formulario.id ? "Salvar alterações" : "Publicar na Camada 2B"}</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* Listagem de eventos da Camada 2B do curso */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
+          <span className="font-semibold text-slate-800">
+            Agenda da Camada 2B — {obterNomeCurso(cursoSelecionadoId)}
+          </span>
+          <span className="font-mono tabular-nums">
+            {eventosCamada2B.length} evento(s)
+          </span>
+        </div>
+
+        {carregandoEventos || verificandoMandato ? (
+          <div className="border border-slate-200 rounded-lg p-4 space-y-3 animate-pulse">
+            {[1, 2, 3].map((idx) => (
+              <div key={idx} className="h-12 bg-slate-100 rounded" />
+            ))}
+          </div>
+        ) : eventosCamada2B.length === 0 ? (
+          <div className="border border-slate-200 rounded-lg p-8 text-center space-y-2">
+            <p className="text-sm font-medium text-slate-800">
+              Nenhum evento publicado na Camada 2B deste curso.
+            </p>
+            <p className="text-xs text-slate-500">
+              Use &ldquo;Novo evento estudantil&rdquo; para divulgar atividades do Diretório Acadêmico.
+            </p>
+          </div>
+        ) : (
+          <div className="border border-slate-200 rounded-lg overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#F7F9F8] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                  <th className="py-3 px-4">Data</th>
+                  <th className="py-3 px-4">Evento</th>
+                  <th className="py-3 px-4">Origem / Tipo</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Ações DA</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 text-sm">
+                {eventosCamada2B.map((evento) => {
+                  const ehEventoEstudantilDa =
+                    evento.camada === "GERAL_CURSO" &&
+                    evento.tipo_evento === "EVENTO_ESTUDANTIL";
+                  const confirmandoExclusao = eventoEmExclusaoId === evento.id;
+
+                  return (
+                    <tr key={evento.id} className="hover:bg-slate-50">
+                      <td className="py-3 px-4 font-mono tabular-nums text-xs text-slate-700 whitespace-nowrap">
+                        {formatarDataBr(evento.data_evento)}
+                      </td>
+                      <td className="py-3 px-4">
+                        <p className="font-medium text-slate-900">
+                          {evento.titulo}
+                        </p>
+                        {(evento.local_evento || evento.descricao) && (
+                          <p className="text-xs text-slate-500">
+                            {[evento.local_evento, evento.descricao]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
+                        {evento.propagado_camada_2b
+                          ? "Propagado (Camada 3)"
+                          : evento.tipo_evento}
+                      </td>
+                      <td className="py-3 px-4 text-xs whitespace-nowrap">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-slate-200 bg-slate-100 text-slate-700 font-medium">
+                          {evento.status}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        {ehEventoEstudantilDa ? (
+                          confirmandoExclusao ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEventoEmExclusaoId(null)}
+                                className="min-h-[32px] px-2.5 py-1 rounded border border-slate-300 bg-white text-xs text-slate-700 cursor-pointer"
+                              >
+                                Cancelar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={excluindoId === evento.id}
+                                onClick={() => handleConfirmarExclusao(evento.id)}
+                                className="min-h-[32px] px-2.5 py-1 rounded bg-red-700 hover:bg-red-800 text-white text-xs font-semibold cursor-pointer"
+                              >
+                                {excluindoId === evento.id
+                                  ? "Excluindo..."
+                                  : "Confirmar"}
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleEditarEventoDa(evento)}
+                                className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Editar</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEventoEmExclusaoId(evento.id)}
+                                className="min-h-[34px] px-2.5 py-1 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-xs font-medium text-red-700 inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Excluir</span>
+                              </button>
+                            </div>
+                          )
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            Somente leitura
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

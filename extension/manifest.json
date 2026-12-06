@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "SincronIF — Conector Google Classroom",
+  "version": "1.0.0",
+  "description": "Lê turmas, atividades, prazos e materiais do Google Classroom e sincroniza com o SincronIF (IFBA Campus Irecê).",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://classroom.google.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SincronIF — Conector Google Classroom"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://classroom.google.com/*"
+      ],
+      "js": [
+        "contentScript.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
