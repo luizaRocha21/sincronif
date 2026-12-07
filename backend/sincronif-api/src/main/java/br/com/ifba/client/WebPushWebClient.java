@@ -29,20 +29,35 @@ public class WebPushWebClient {
     private final String vapidSubject;
     private final String vapidPublicKey;
     private final String gatewayToken;
+    private final boolean webPushHabilitado;
 
     public WebPushWebClient(
             WebClient.Builder webClientBuilder,
-            @Value("${app.clients.webpush.base-url}") String baseUrl,
+            @Value("${app.clients.webpush.base-url:}") String baseUrl,
             @Value("${app.clients.webpush.subject:mailto:sincronif@ifba.edu.br}") String vapidSubject,
             @Value("${app.clients.webpush.vapid-public-key:}") String vapidPublicKey,
+            @Value("${app.clients.webpush.vapid-private-key:}") String vapidPrivateKey,
             @Value("${app.clients.webpush.gateway-token:}") String gatewayToken) {
-        this.webClient = webClientBuilder
-                .baseUrl(baseUrl)
-                .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-                .build();
         this.vapidSubject = vapidSubject;
         this.vapidPublicKey = vapidPublicKey;
         this.gatewayToken = gatewayToken;
+
+        boolean baseUrlConfigurada = baseUrl != null && !baseUrl.isBlank();
+        boolean vapidConfigurado = vapidPublicKey != null && !vapidPublicKey.isBlank()
+                && vapidPrivateKey != null && !vapidPrivateKey.isBlank();
+
+        if (!baseUrlConfigurada || !vapidConfigurado) {
+            this.webClient = null;
+            this.webPushHabilitado = false;
+            log.warn("Web Push desabilitado na inicialização: URL do gateway ou chaves VAPID não configuradas. "
+                    + "Envios reais de push serão ignorados até que as variáveis sejam definidas.");
+        } else {
+            this.webClient = webClientBuilder
+                    .baseUrl(baseUrl.trim())
+                    .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                    .build();
+            this.webPushHabilitado = true;
+        }
     }
 
     /**
@@ -53,6 +68,11 @@ public class WebPushWebClient {
      * @return {@code true} quando o gateway confirma o enfileiramento/envio (2xx).
      */
     public boolean enviarNotificacao(AssinaturaPush assinatura, WebPushPayload payload) {
+        if (!webPushHabilitado || webClient == null) {
+            log.warn("Envio Web Push ignorado: gateway ou chaves VAPID não configurados (assinaturaId={}).",
+                    assinatura != null ? assinatura.getId() : null);
+            return false;
+        }
         if (assinatura == null || !Boolean.TRUE.equals(assinatura.getAtiva())) {
             return false;
         }
