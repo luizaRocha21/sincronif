@@ -823,6 +823,7 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
         long minDiasEntreProvas = strategy.getMinHorasDevolucaoAntesProximaProva() / 24L;
 
         for (LocalDate data = inicioJanela; !data.isAfter(fimJanela); data = data.plusDays(1)) {
+            final LocalDate dataAtual = data;
             if (!modoProva && dataSessaoOrigem != null && data.equals(dataSessaoOrigem)) {
                 continue;
             }
@@ -881,7 +882,7 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                 // Hard check 4 (Prova): não duplicar prova da mesma oferta na mesma data e faixa
                 if (modoProva) {
                     boolean provaDuplicada = provasExistentesDaOferta.stream()
-                            .anyMatch(p -> data.equals(p.getDataEvento())
+                            .anyMatch(p -> dataAtual.equals(p.getDataEvento())
                                     && (p.getFaixaHorarioId() == null || faixa.getId().equals(p.getFaixaHorarioId())));
                     if (provaDuplicada) {
                         continue;
@@ -991,9 +992,8 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
 
                 // Res. 23/2019: devolução 48h antes da próxima prova da mesma oferta
                 if (modoProva) {
-                    LocalDate dataAvaliada = data;
                     boolean viola48h = provasExistentesDaOferta.stream()
-                            .anyMatch(p -> Math.abs(ChronoUnit.DAYS.between(p.getDataEvento(), dataAvaliada)) < minDiasEntreProvas);
+                            .anyMatch(p -> Math.abs(ChronoUnit.DAYS.between(p.getDataEvento(), dataAtual)) < minDiasEntreProvas);
                     if (viola48h) {
                         score -= 30;
                         temFriccaoCritica = true;
