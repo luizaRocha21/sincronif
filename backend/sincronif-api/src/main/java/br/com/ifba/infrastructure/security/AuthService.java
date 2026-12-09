@@ -50,13 +50,13 @@ public class AuthService implements AuthIService {
         }
 
         Usuario usuario = optUsuario.get();
-        if (!Boolean.TRUE.equals(usuario.getAtivo())) {
-            log.warn("Tentativa de autenticação em conta inativa - usuarioId: {}", usuario.getId());
-            throw new BusinessException("Conta de usuário inativa.");
-        }
-
         if (!passwordHashService.verificarSenha(request.getSenha(), usuario.getHashAcesso())) {
             log.warn("Tentativa de autenticação com senha incorreta - usuarioId: {}", usuario.getId());
+            throw new BusinessException("Credenciais inválidas.");
+        }
+
+        if (!Boolean.TRUE.equals(usuario.getAtivo())) {
+            log.warn("Tentativa de autenticação em conta inativa - usuarioId: {}", usuario.getId());
             throw new BusinessException("Credenciais inválidas.");
         }
 

@@ -1,7 +1,9 @@
 package br.com.ifba.material.service;
 
 import br.com.ifba.client.GeminiWebClient;
+import br.com.ifba.estudante.repository.PerfilEstudanteRepository;
 import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
+import br.com.ifba.infrastructure.enums.StatusMatriculaEnum;
 import br.com.ifba.infrastructure.enums.TipoMaterialClassroomEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.security.AuthContextHolder;
@@ -10,6 +12,8 @@ import br.com.ifba.material.dto.MaterialBuscaSemanticaResponseDto;
 import br.com.ifba.material.entity.MaterialClassroom;
 import br.com.ifba.material.repository.MaterialClassroomRepository;
 import br.com.ifba.material.repository.MaterialSimilaridadeProjection;
+import br.com.ifba.matricula.entity.Matricula;
+import br.com.ifba.matricula.repository.MatriculaRepository;
 import br.com.ifba.oferta.entity.OfertaDisciplina;
 import br.com.ifba.oferta.repository.OfertaDisciplinaRepository;
 import br.com.ifba.usuario.entity.Usuario;
@@ -31,6 +35,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -55,9 +60,13 @@ public class MaterialClassroomService implements MaterialClassroomIService {
             PapelUsuarioEnum.ADMIN_CURSO,
             PapelUsuarioEnum.DOCENTE
     );
+    private static final Pattern STORAGE_BUCKET_PATH_PATTERN =
+            Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$");
 
     private final MaterialClassroomRepository materialClassroomRepository;
     private final OfertaDisciplinaRepository ofertaDisciplinaRepository;
+    private final PerfilEstudanteRepository perfilEstudanteRepository;
+    private final MatriculaRepository matriculaRepository;
     private final UsuarioRepository usuarioRepository;
     private final GeminiWebClient geminiWebClient;
     private final ScopedRbacService scopedRbacService;
@@ -176,9 +185,15 @@ public class MaterialClassroomService implements MaterialClassroomIService {
                 .orElseThrow(() -> new BusinessException(
                         "Material do Classroom não encontrado para o id: " + material.getId()));
 
-        OfertaDisciplina oferta = obterOfertaExistente(material.getOfertaDisciplinaId());
+        OfertaDisciplina ofertaExistente = obterOfertaExistente(existente.getOfertaDisciplinaId());
         scopedRbacService.validarPapelEEscopoCurso(
-                usuarioAutenticadoId, PAPEIS_ESCRITA_MATERIAL, oferta.getCursoId());
+                usuarioAutenticadoId, PAPEIS_ESCRITA_MATERIAL, ofertaExistente.getCursoId());
+
+        OfertaDisciplina novaOferta = obterOfertaExistente(material.getOfertaDisciplinaId());
+        if (!novaOferta.getId().equals(ofertaExistente.getId())) {
+            scopedRbacService.validarPapelEEscopoCurso(
+                    usuarioAutenticadoId, PAPEIS_ESCRITA_MATERIAL, novaOferta.getCursoId());
+        }
 
         normalizarEValidar(material, true);
         material.setSincronizadoEm(existente.getSincronizadoEm());
@@ -243,22 +258,42 @@ public class MaterialClassroomService implements MaterialClassroomIService {
         }
 
         int limiteEfetivo = normalizarLimite(limite);
+        Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
         List<MaterialSimilaridadeProjection> resultados;
 
         if (ofertaDisciplinaId != null) {
             OfertaDisciplina oferta = obterOfertaExistente(ofertaDisciplinaId);
             scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, oferta.getCursoId());
 
+            if (ehSomenteEstudante(usuario)
+                    && !scopedRbacService.possuiPermissaoAdminCurso(usuarioAutenticadoId, oferta.getCursoId())
+                    && !scopedRbacService.possuiPermissaoDocenteNoCurso(usuarioAutenticadoId, oferta.getCursoId())) {
+                Set<Long> ofertasCursando = obterOfertasCursandoDoEstudante(usuarioAutenticadoId);
+                if (!ofertasCursando.contains(ofertaDisciplinaId)) {
+                    throw new BusinessException(
+                            "Acesso negado: estudante não possui matrícula ativa (CURSANDO) na oferta de disciplina ID: "
+                                    + ofertaDisciplinaId);
+                }
+            }
+
             List<Double> vetorConsulta = geminiWebClient.embedContent(consultaLimpa, "RETRIEVAL_QUERY").block();
             String vetorPg = geminiWebClient.formatarPgVector(vetorConsulta);
             resultados = materialClassroomRepository.buscarSemanticaPorOferta(
                     ofertaDisciplinaId, vetorPg, limiteEfetivo);
         } else {
-            Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
             if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
                 List<Double> vetorConsulta = geminiWebClient.embedContent(consultaLimpa, "RETRIEVAL_QUERY").block();
                 String vetorPg = geminiWebClient.formatarPgVector(vetorConsulta);
                 resultados = materialClassroomRepository.buscarSemanticaGlobal(vetorPg, limiteEfetivo);
+            } else if (ehSomenteEstudante(usuario)) {
+                Set<Long> ofertasCursando = obterOfertasCursandoDoEstudante(usuarioAutenticadoId);
+                if (ofertasCursando.isEmpty()) {
+                    return List.of();
+                }
+                List<Double> vetorConsulta = geminiWebClient.embedContent(consultaLimpa, "RETRIEVAL_QUERY").block();
+                String vetorPg = geminiWebClient.formatarPgVector(vetorConsulta);
+                resultados = materialClassroomRepository.buscarSemanticaPorOfertas(
+                        ofertasCursando, vetorPg, limiteEfetivo);
             } else {
                 Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
                 if (cursosPermitidos.isEmpty()) {
@@ -334,6 +369,12 @@ public class MaterialClassroomService implements MaterialClassroomIService {
             material.setUrlOriginal(null);
         }
 
+        if (material.getStorageBucketPath() != null && !material.getStorageBucketPath().isBlank()) {
+            material.setStorageBucketPath(validarStorageBucketPath(material.getStorageBucketPath()));
+        } else {
+            material.setStorageBucketPath(null);
+        }
+
         boolean duplicado = isUpdate
                 ? materialClassroomRepository.existsByOfertaDisciplinaIdAndExternalActivityIdAndIdNot(
                         material.getOfertaDisciplinaId(),
@@ -382,6 +423,35 @@ public class MaterialClassroomService implements MaterialClassroomIService {
         } catch (IllegalArgumentException ex) {
             throw new BusinessException("A URL original informada para o material é inválida.");
         }
+    }
+
+    private String validarStorageBucketPath(String path) {
+        String limpo = path.trim();
+        if (limpo.contains("..") || limpo.contains("//")
+                || !STORAGE_BUCKET_PATH_PATTERN.matcher(limpo).matches()) {
+            throw new BusinessException(
+                    "Caminho de storage inválido (storage_bucket_path): utilize apenas caracteres alfanuméricos, '.', '_', '-' e '/', sem '..' ou '//'.");
+        }
+        return limpo;
+    }
+
+    private boolean ehSomenteEstudante(Usuario usuario) {
+        PapelUsuarioEnum papel = usuario.getPapelPrincipal();
+        return papel == PapelUsuarioEnum.ESTUDANTE
+                || papel == PapelUsuarioEnum.REPRESENTANTE_TURMA
+                || papel == PapelUsuarioEnum.MEMBRO_DA;
+    }
+
+    private Set<Long> obterOfertasCursandoDoEstudante(Long usuarioId) {
+        return perfilEstudanteRepository.findByUsuarioId(usuarioId)
+                .filter(perfil -> Boolean.TRUE.equals(perfil.getAtivo()))
+                .map(perfil -> matriculaRepository
+                        .findByPerfilEstudanteIdAndStatus(perfil.getId(), StatusMatriculaEnum.CURSANDO)
+                        .stream()
+                        .map(Matricula::getOfertaDisciplinaId)
+                        .filter(id -> id != null)
+                        .collect(Collectors.toSet()))
+                .orElse(Set.of());
     }
 
     private void enriquecerStatusEmbedding(List<MaterialClassroom> materiais) {

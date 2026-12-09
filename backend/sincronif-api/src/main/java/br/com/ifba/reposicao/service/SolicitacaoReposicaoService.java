@@ -195,6 +195,14 @@ public class SolicitacaoReposicaoService implements SolicitacaoReposicaoIService
         SolicitacaoReposicao existente = findById(solicitacao.getId());
         validarPermissaoDocenteOuGestor(
                 usuarioAutenticadoId, existente.getCursoId(), existente.getDocenteSolicitanteId());
+        if (solicitacao.getCursoId() != null && !solicitacao.getCursoId().equals(existente.getCursoId())) {
+            validarPermissaoDocenteOuGestor(
+                    usuarioAutenticadoId, solicitacao.getCursoId(), solicitacao.getDocenteSolicitanteId());
+        } else if (solicitacao.getDocenteSolicitanteId() != null
+                && !solicitacao.getDocenteSolicitanteId().equals(existente.getDocenteSolicitanteId())) {
+            validarPermissaoDocenteOuGestor(
+                    usuarioAutenticadoId, existente.getCursoId(), solicitacao.getDocenteSolicitanteId());
+        }
 
         if (STATUS_FINAIS.contains(existente.getStatus()) || existente.getSessaoGeradaId() != null) {
             throw new BusinessException(

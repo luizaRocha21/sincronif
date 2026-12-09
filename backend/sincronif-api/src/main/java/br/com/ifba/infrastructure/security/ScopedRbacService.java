@@ -59,30 +59,44 @@ public class ScopedRbacService {
             return;
         }
 
-        boolean papelPermitido = papeisPermitidos != null
-                && papeisPermitidos.contains(usuario.getPapelPrincipal());
-
-        // Estudante com mandato de DA vigente pode atuar sob escopo de MEMBRO_DA sem conta duplicada
-        if (!papelPermitido
-                && papeisPermitidos != null
-                && papeisPermitidos.contains(PapelUsuarioEnum.MEMBRO_DA)
-                && cursoId != null
-                && possuiMandatoDaVigente(usuarioId, cursoId)) {
-            papelPermitido = true;
-        }
-
-        if (!papelPermitido) {
-            log.warn("Acesso negado por papel insuficiente - usuarioId: {}, papel: {}",
-                    usuarioId, usuario.getPapelPrincipal());
+        if (papeisPermitidos == null || papeisPermitidos.isEmpty()) {
+            log.warn("Acesso negado: conjunto de papéis permitidos vazio - usuarioId: {}", usuarioId);
             throw new BusinessException("Acesso negado: perfil de usuário sem permissão para esta operação.");
         }
 
-        if (cursoId != null && !possuiAcessoAoCurso(usuarioId, cursoId)) {
-            log.warn("Acesso negado fora do escopo do curso - usuarioId: {}, cursoId: {}",
-                    usuarioId, cursoId);
-            throw new BusinessException(
-                    "Acesso negado: usuário não possui vínculo ou mandato vigente para o curso ID: " + cursoId);
+        if (cursoId == null) {
+            if (!papeisPermitidos.contains(usuario.getPapelPrincipal())) {
+                log.warn("Acesso negado por papel insuficiente em escopo global - usuarioId: {}, papel: {}",
+                        usuarioId, usuario.getPapelPrincipal());
+                throw new BusinessException("Acesso negado: perfil de usuário sem permissão para esta operação.");
+            }
+            return;
         }
+
+        boolean autorizadoNoCurso = papeisPermitidos.stream()
+                .anyMatch(papel -> possuiPapelAtivoNoCurso(usuario, papel, cursoId));
+
+        if (!autorizadoNoCurso) {
+            log.warn("Acesso negado por ausência de vínculo ativo compatível com os papéis exigidos - usuarioId: {}, cursoId: {}, papeisExigidos: {}",
+                    usuarioId, cursoId, papeisPermitidos);
+            throw new BusinessException(
+                    "Acesso negado: usuário não possui vínculo ou mandato vigente com papel autorizado para o curso ID: " + cursoId);
+        }
+    }
+
+    private boolean possuiPapelAtivoNoCurso(Usuario usuario, PapelUsuarioEnum papel, Long cursoId) {
+        if (papel == null || cursoId == null) {
+            return false;
+        }
+        return switch (papel) {
+            case SUPER_ADMIN -> usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN;
+            case ADMIN_CURSO -> possuiPermissaoAdminCurso(usuario.getId(), cursoId);
+            case DOCENTE -> possuiPermissaoDocenteNoCurso(usuario.getId(), cursoId);
+            case MEMBRO_DA -> possuiMandatoDaVigente(usuario.getId(), cursoId);
+            case ESTUDANTE -> possuiVinculoEstudanteNoCurso(usuario.getId(), cursoId);
+            case REPRESENTANTE_TURMA -> usuario.getPapelPrincipal() == PapelUsuarioEnum.REPRESENTANTE_TURMA
+                    && possuiVinculoEstudanteNoCurso(usuario.getId(), cursoId);
+        };
     }
 
     /**

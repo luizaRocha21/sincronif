@@ -4,9 +4,6 @@ import type {
   ItemExtensaoClassroomDto,
   MensagemExtensao,
   RespostaInspecaoClassroom,
-  RespostaSincronizacaoClassroom,
-  SyncClassroomExtensaoRequestDto,
-  SyncClassroomResponseDto,
   TipoMaterialClassroom,
 } from "./types.ts";
 
@@ -479,118 +476,6 @@ function coletarSnapshotClassroom(): ClassroomDomSnapshot {
   };
 }
 
-function normalizarApiUrl(apiUrl: string): string {
-  const limpa = apiUrl.trim().replace(/\/+$/, "");
-  const parsed = new URL(limpa);
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error("A URL da API deve utilizar http:// ou https://.");
-  }
-  return parsed.origin + parsed.pathname.replace(/\/+$/, "");
-}
-
-async function sincronizarComApi(
-  apiUrl: string,
-  token: string,
-  ofertaDisciplinaId: number | null,
-  classroomCourseIdOverride?: string | null
-): Promise<RespostaSincronizacaoClassroom> {
-  const snapshot = coletarSnapshotClassroom();
-
-  if (snapshot.itens.length === 0) {
-    return {
-      ok: false,
-      snapshot,
-      erro:
-        "Nenhuma atividade, aviso ou material foi encontrado nesta página do Classroom. Abra uma turma (Mural ou Atividades) e tente novamente.",
-    };
-  }
-
-  const courseIdFinal =
-    (classroomCourseIdOverride || "").trim() ||
-    snapshot.turma_atual?.classroom_course_id ||
-    null;
-
-  if (!ofertaDisciplinaId && !courseIdFinal) {
-    return {
-      ok: false,
-      snapshot,
-      erro:
-        "Não foi possível identificar a turma do Classroom. Entre em uma turma ou selecione uma oferta de disciplina no popup.",
-    };
-  }
-
-  let baseUrl: string;
-  try {
-    baseUrl = normalizarApiUrl(apiUrl);
-  } catch (err) {
-    return {
-      ok: false,
-      snapshot,
-      erro:
-        err instanceof Error
-          ? err.message
-          : "URL da API SincronIF inválida.",
-    };
-  }
-
-  const payload: SyncClassroomExtensaoRequestDto = {
-    oferta_disciplina_id: ofertaDisciplinaId,
-    classroom_course_id: courseIdFinal,
-    itens: snapshot.itens.slice(0, MAX_ITENS_LOTE),
-  };
-
-  try {
-    const response = await fetch(`${baseUrl}/classroom/extensao/sincronizar`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
-    });
-
-    const texto = await response.text();
-    let corpo: Record<string, unknown> | null = null;
-    try {
-      corpo = texto ? (JSON.parse(texto) as Record<string, unknown>) : null;
-    } catch {
-      corpo = null;
-    }
-
-    if (!response.ok) {
-      const mensagem =
-        (typeof corpo?.message === "string" && corpo.message) ||
-        (typeof corpo?.error === "string" && corpo.error) ||
-        `Erro ao sincronizar com o SincronIF (HTTP ${response.status}).`;
-      const fields =
-        corpo?.fields && typeof corpo.fields === "object"
-          ? (corpo.fields as Record<string, string>)
-          : undefined;
-      return {
-        ok: false,
-        status: response.status,
-        snapshot,
-        erro: mensagem,
-        fields,
-      };
-    }
-
-    return {
-      ok: true,
-      status: response.status,
-      snapshot,
-      resultado: corpo as unknown as SyncClassroomResponseDto,
-    };
-  } catch {
-    return {
-      ok: false,
-      snapshot,
-      erro: `Falha de rede ao enviar dados para ${baseUrl}/classroom/extensao/sincronizar. Verifique a URL da API e o CORS.`,
-    };
-  }
-}
-
 chrome.runtime.onMessage.addListener((mensagemBruta, _sender, sendResponse) => {
   const mensagem = mensagemBruta as MensagemExtensao | undefined;
   if (!mensagem || typeof mensagem !== "object" || !("tipo" in mensagem)) {
@@ -604,18 +489,6 @@ chrome.runtime.onMessage.addListener((mensagemBruta, _sender, sendResponse) => {
     };
     sendResponse(resposta);
     return false;
-  }
-
-  if (mensagem.tipo === "SINCRONIZAR_CLASSROOM") {
-    sincronizarComApi(
-      mensagem.apiUrl,
-      mensagem.token,
-      mensagem.ofertaDisciplinaId ?? null,
-      mensagem.classroomCourseIdOverride
-    ).then((resposta) => {
-      sendResponse(resposta);
-    });
-    return true;
   }
 
   return false;

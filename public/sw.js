@@ -7,30 +7,59 @@
  */
 
 const CACHE_SHELL = "sincronif-shell-v1";
-const CACHE_GRADE_DIA = "sincronif-grade-dia-v1";
+const CACHE_GRADE_DIA = "sincronif-grade-dia-v2";
 const CACHES_ATIVOS = [CACHE_SHELL, CACHE_GRADE_DIA];
 
 const RECURSOS_SHELL = ["/", "/index.html", "/manifest.json", "/icon.svg"];
 
+const ROTAS_SENSIVEIS = [
+  "/auth/",
+  "/alertas-deslocamento",
+  "/sessoes-aula",
+  "/estudantes",
+];
+
 const ROTAS_GRADE_DIARIA = [
-  "/sessoes-aula/findall",
-  "/alertas-deslocamento/findall",
   "/faixas-horario/findall",
   "/ofertas-disciplina/findall",
   "/disciplinas/findall",
   "/cursos/findall",
 ];
 
-function ehRotaGradeDiaria(urlString) {
+function ehRotaSensivel(urlString) {
   try {
     const parsed = new URL(urlString);
-    if (parsed.pathname.startsWith("/auth/")) {
-      return false;
-    }
+    return ROTAS_SENSIVEIS.some((rota) =>
+      rota.endsWith("/")
+        ? parsed.pathname.startsWith(rota)
+        : parsed.pathname === rota || parsed.pathname.startsWith(`${rota}/`)
+    );
+  } catch {
+    return true;
+  }
+}
+
+function ehRotaGradeDiaria(urlString) {
+  if (ehRotaSensivel(urlString)) {
+    return false;
+  }
+  try {
+    const parsed = new URL(urlString);
     return ROTAS_GRADE_DIARIA.some((rota) => parsed.pathname.endsWith(rota));
   } catch {
     return false;
   }
+}
+
+function respostaPermiteCache(resposta) {
+  if (!resposta || !resposta.ok) {
+    return false;
+  }
+  const cacheControl = (resposta.headers.get("Cache-Control") || "").toLowerCase();
+  if (cacheControl.includes("no-store") || cacheControl.includes("private")) {
+    return false;
+  }
+  return true;
 }
 
 function sanitizarDestinoNotificacao(urlBruta) {
@@ -71,7 +100,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET") {
+  if (request.method !== "GET" || ehRotaSensivel(request.url)) {
     return;
   }
 
@@ -80,7 +109,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((resposta) => {
-          if (resposta && resposta.ok) {
+          if (respostaPermiteCache(resposta)) {
             const copia = resposta.clone();
             caches
               .open(CACHE_GRADE_DIA)
@@ -119,7 +148,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((resposta) => {
-          if (resposta && resposta.ok) {
+          if (respostaPermiteCache(resposta)) {
             const copia = resposta.clone();
             caches
               .open(CACHE_SHELL)

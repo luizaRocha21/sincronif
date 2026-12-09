@@ -2,13 +2,15 @@ import type {
   ClassroomDomSnapshot,
   OfertaResumoDto,
   RespostaInspecaoClassroom,
-  RespostaSincronizacaoClassroom,
   SessaoUsuarioExtensao,
+  SyncClassroomExtensaoRequestDto,
+  SyncClassroomResponseDto,
 } from "./types.ts";
 
 const STORAGE_API_URL = "sincronif_api_url";
 const STORAGE_SESSAO = "sincronif_sessao_jwt";
 const API_URL_PADRAO = "http://localhost:8080";
+const MAX_ITENS_LOTE = 200;
 
 let apiUrlAtual = API_URL_PADRAO;
 let sessaoAtual: SessaoUsuarioExtensao | null = null;
@@ -45,8 +47,39 @@ const elStatDedup = obterElemento<HTMLDivElement>("stat-dedup");
 const elStatEmbNovos = obterElemento<HTMLDivElement>("stat-emb-novos");
 const elStatEmbReap = obterElemento<HTMLDivElement>("stat-emb-reap");
 
-function obterStorageSessao() {
-  return chrome.storage.session || chrome.storage.local;
+function obterStorageSessao(): ChromeStorageArea | null {
+  return chrome.storage.session ?? null;
+}
+
+async function salvarSessaoEmMemoriaSegura(sessao: SessaoUsuarioExtensao) {
+  const storageSessao = obterStorageSessao();
+  if (storageSessao) {
+    await storageSessao.set({ [STORAGE_SESSAO]: sessao });
+  }
+  await chrome.storage.local.remove(STORAGE_SESSAO).catch(() => undefined);
+}
+
+async function carregarSessaoDeMemoriaSegura(): Promise<SessaoUsuarioExtensao | null> {
+  await chrome.storage.local.remove(STORAGE_SESSAO).catch(() => undefined);
+  const storageSessao = obterStorageSessao();
+  if (!storageSessao) {
+    return null;
+  }
+  const dadosSessao = await storageSessao.get(STORAGE_SESSAO);
+  const sessaoSalva = dadosSessao[STORAGE_SESSAO] as
+    | SessaoUsuarioExtensao
+    | undefined;
+  return sessaoSalva && typeof sessaoSalva.token === "string"
+    ? sessaoSalva
+    : null;
+}
+
+async function limparSessaoArmazenada() {
+  const storageSessao = obterStorageSessao();
+  if (storageSessao) {
+    await storageSessao.remove(STORAGE_SESSAO).catch(() => undefined);
+  }
+  await chrome.storage.local.remove(STORAGE_SESSAO).catch(() => undefined);
 }
 
 function limparAlertas() {
@@ -288,7 +321,7 @@ async function handleLoginSubmit(event: SubmitEvent) {
           : "ESTUDANTE",
     };
 
-    await obterStorageSessao().set({ [STORAGE_SESSAO]: sessaoAtual });
+    await salvarSessaoEmMemoriaSegura(sessaoAtual);
     elInputSenha.value = "";
     atualizarVisibilidadeSessao();
     mostrarSucesso("Autenticado no SincronIF com sucesso.");
@@ -309,7 +342,7 @@ async function handleLoginSubmit(event: SubmitEvent) {
 
 async function handleSairClick() {
   sessaoAtual = null;
-  await obterStorageSessao().remove(STORAGE_SESSAO);
+  await limparSessaoArmazenada();
   atualizarVisibilidadeSessao();
   mostrarSucesso("Sessão encerrada.");
 }
@@ -338,33 +371,92 @@ async function handleSincronizarClick() {
   elBtnSincronizar.textContent = "Sincronizando...";
 
   try {
-    const resposta =
-      await chrome.tabs.sendMessage<RespostaSincronizacaoClassroom>(
-        abaClassroomId,
-        {
-          tipo: "SINCRONIZAR_CLASSROOM",
-          apiUrl: apiUrlAtual,
-          token: sessaoAtual.token,
-          ofertaDisciplinaId: ofertaSelecionada,
-          classroomCourseIdOverride:
-            snapshotAtual?.turma_atual?.classroom_course_id || null,
-        }
-      );
-
-    if (!resposta?.ok || !resposta.resultado) {
-      if (resposta?.status === 401) {
-        await handleSairClick();
-        mostrarErro("Sessão expirada. Faça login novamente no SincronIF.");
-        return;
+    let snapshot: ClassroomDomSnapshot | null = null;
+    try {
+      const respostaInspecao =
+        await chrome.tabs.sendMessage<RespostaInspecaoClassroom>(
+          abaClassroomId,
+          { tipo: "INSPECIONAR_CLASSROOM" }
+        );
+      if (respostaInspecao?.ok && respostaInspecao.snapshot) {
+        snapshot = respostaInspecao.snapshot;
+        snapshotAtual = snapshot;
       }
+    } catch {
       mostrarErro(
-        resposta?.erro || "Falha ao sincronizar itens do Classroom.",
-        resposta?.fields
+        "Não foi possível comunicar com o content script. Recarregue a aba do Classroom e tente novamente."
       );
       return;
     }
 
-    const res = resposta.resultado;
+    if (!snapshot) {
+      mostrarErro(
+        "Recarregue a página do Google Classroom para coletar os itens da turma."
+      );
+      return;
+    }
+
+    if (snapshot.itens.length === 0) {
+      mostrarErro(
+        "Nenhuma atividade, aviso ou material foi encontrado nesta página do Classroom. Abra uma turma (Mural ou Atividades) e tente novamente."
+      );
+      return;
+    }
+
+    const courseIdFinal =
+      snapshot.turma_atual?.classroom_course_id?.trim() || null;
+
+    if (!ofertaSelecionada && !courseIdFinal) {
+      mostrarErro(
+        "Não foi possível identificar a turma do Classroom. Entre em uma turma ou selecione uma oferta de disciplina no popup."
+      );
+      return;
+    }
+
+    const payload: SyncClassroomExtensaoRequestDto = {
+      oferta_disciplina_id: ofertaSelecionada,
+      classroom_course_id: courseIdFinal,
+      itens: snapshot.itens.slice(0, MAX_ITENS_LOTE),
+    };
+
+    const baseUrl = normalizarApiUrl(apiUrlAtual);
+    const response = await fetch(`${baseUrl}/classroom/extensao/sincronizar`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${sessaoAtual.token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const texto = await response.text();
+    let corpo: Record<string, unknown> | null = null;
+    try {
+      corpo = texto ? (JSON.parse(texto) as Record<string, unknown>) : null;
+    } catch {
+      corpo = null;
+    }
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        await handleSairClick();
+        mostrarErro("Sessão expirada. Faça login novamente no SincronIF.");
+        return;
+      }
+      const mensagem =
+        (typeof corpo?.message === "string" && corpo.message) ||
+        (typeof corpo?.error === "string" && corpo.error) ||
+        `Erro ao sincronizar com o SincronIF (HTTP ${response.status}).`;
+      const fields =
+        corpo?.fields && typeof corpo.fields === "object"
+          ? (corpo.fields as Record<string, string>)
+          : undefined;
+      mostrarErro(mensagem, fields);
+      return;
+    }
+
+    const res = corpo as unknown as SyncClassroomResponseDto;
     elStatNovos.textContent = String(res.total_materiais_novos ?? 0);
     elStatDedup.textContent = String(res.total_materiais_deduplicados ?? 0);
     elStatEmbNovos.textContent = String(res.total_embeddings_indexados ?? 0);
@@ -382,7 +474,7 @@ async function handleSincronizarClick() {
     );
   } catch {
     mostrarErro(
-      "Não foi possível comunicar com o content script. Recarregue a aba do Classroom e tente novamente."
+      `Falha de rede ao enviar dados para ${apiUrlAtual}/classroom/extensao/sincronizar. Verifique a URL da API e o CORS.`
     );
   } finally {
     elBtnSincronizar.disabled = false;
@@ -397,13 +489,7 @@ async function inicializarPopup() {
   }
   elInputApiUrl.value = apiUrlAtual;
 
-  const dadosSessao = await obterStorageSessao().get(STORAGE_SESSAO);
-  const sessaoSalva = dadosSessao[STORAGE_SESSAO] as
-    | SessaoUsuarioExtensao
-    | undefined;
-  if (sessaoSalva && typeof sessaoSalva.token === "string") {
-    sessaoAtual = sessaoSalva;
-  }
+  sessaoAtual = await carregarSessaoDeMemoriaSegura();
 
   atualizarVisibilidadeSessao();
 

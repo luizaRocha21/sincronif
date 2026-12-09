@@ -9,6 +9,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -17,6 +18,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Date;
 
 /**
@@ -32,14 +34,16 @@ public class JwtService {
     private static final String ISSUER = "sincronif-api";
     private static final String CLAIM_USUARIO_ID = "uid";
     private static final String CLAIM_PAPEL = "role";
+    private static final int MIN_SECRET_LENGTH_PROD = 32;
 
     private final SecretKey signingKey;
     private final long expirationMs;
 
     public JwtService(
             @Value("${app.security.jwt.secret:}") String jwtSecret,
-            @Value("${app.security.jwt.expiration-ms:86400000}") long expirationMs) {
-        this.signingKey = inicializarChaveAssinatura(jwtSecret);
+            @Value("${app.security.jwt.expiration-ms:86400000}") long expirationMs,
+            Environment environment) {
+        this.signingKey = inicializarChaveAssinatura(jwtSecret, isPerfilProdAtivo(environment));
         this.expirationMs = expirationMs > 0 ? expirationMs : 86400000L;
     }
 
@@ -121,7 +125,23 @@ public class JwtService {
         return this.expirationMs / 1000L;
     }
 
-    private SecretKey inicializarChaveAssinatura(String jwtSecret) {
+    private boolean isPerfilProdAtivo(Environment environment) {
+        if (environment == null) {
+            return false;
+        }
+        return Arrays.stream(environment.getActiveProfiles())
+                .anyMatch(profile -> "prod".equalsIgnoreCase(profile != null ? profile.trim() : ""));
+    }
+
+    private SecretKey inicializarChaveAssinatura(String jwtSecret, boolean perfilProdAtivo) {
+        if (perfilProdAtivo) {
+            if (jwtSecret == null || jwtSecret.trim().length() < MIN_SECRET_LENGTH_PROD) {
+                throw new IllegalStateException(
+                        "Configuração de segurança inválida em produção: JWT_SECRET deve possuir pelo menos "
+                                + MIN_SECRET_LENGTH_PROD + " caracteres.");
+            }
+        }
+
         if (jwtSecret == null || jwtSecret.isBlank()) {
             log.warn("Variável de ambiente JWT_SECRET não configurada; utilizando chave efêmera em memória para execução local.");
             byte[] chaveAleatoria = new byte[32];

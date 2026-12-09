@@ -84,11 +84,33 @@ export default function AuthProvider({ children }) {
     }
   }
 
+  function limparCacheServiceWorker() {
+    try {
+      if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+        return;
+      }
+      const mensagem = { type: "LIMPAR_CACHE_GRADE" };
+      if (navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage(mensagem);
+      }
+      if (navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready
+          .then((registro) => {
+            registro?.active?.postMessage(mensagem);
+          })
+          .catch(() => undefined);
+      }
+    } catch {
+      // Ignora falhas silenciosas em ambientes sem suporte a Service Worker
+    }
+  }
+
   function sair() {
     definirTokenAutenticacao(null);
     setToken(null);
     setUsuario(null);
     setErroAuth("");
+    limparCacheServiceWorker();
   }
 
   const valorContexto = {

@@ -192,6 +192,7 @@ public class NegociacaoConflitoService implements NegociacaoConflitoIService {
                     .orElseThrow(() -> new BusinessException(
                             "Evento conflitante não encontrado para o id: "
                                     + negociacao.getEventoConflitanteId()));
+            validarParticipacaoCurso(usuarioAutenticadoId, eventoConflitante.getCursoId(), true);
             if (eventoConflitante.getStatus() != StatusEventoAcademicoEnum.CANCELADO) {
                 eventoConflitante.setStatus(StatusEventoAcademicoEnum.EM_ALINHAMENTO);
                 eventoConflitante.setPossuiConflitoDetectado(Boolean.TRUE);
@@ -229,6 +230,9 @@ public class NegociacaoConflitoService implements NegociacaoConflitoIService {
         }
         NegociacaoConflito existente = findById(negociacao.getId());
         validarPermissaoConclusaoOuGestao(usuarioAutenticadoId, existente.getCursoId());
+        if (negociacao.getCursoId() != null && !negociacao.getCursoId().equals(existente.getCursoId())) {
+            validarPermissaoConclusaoOuGestao(usuarioAutenticadoId, negociacao.getCursoId());
+        }
 
         if (STATUS_FINAIS.contains(existente.getStatus())) {
             throw new BusinessException(

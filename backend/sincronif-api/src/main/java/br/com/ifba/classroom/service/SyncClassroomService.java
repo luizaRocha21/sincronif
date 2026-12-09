@@ -11,6 +11,7 @@ import br.com.ifba.client.ClassroomMaterialDto;
 import br.com.ifba.client.ClassroomWebClient;
 import br.com.ifba.client.GeminiWebClient;
 import br.com.ifba.infrastructure.enums.AcaoAuditoriaEnum;
+import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
 import br.com.ifba.infrastructure.enums.TipoMaterialClassroomEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.security.ScopedRbacService;
@@ -40,6 +41,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Pattern;
 
 /**
  * Implementação do serviço de sincronização do Google Classroom (via API OAuth com
@@ -59,6 +61,13 @@ public class SyncClassroomService implements SyncClassroomIService {
     private static final int MAX_TEXTO_EMBEDDING = 8000;
     private static final int MAX_TITULO = 255;
     private static final int MAX_EXTERNAL_ID = 140;
+    private static final Set<PapelUsuarioEnum> PAPEIS_ESCRITA_CLASSROOM = Set.of(
+            PapelUsuarioEnum.SUPER_ADMIN,
+            PapelUsuarioEnum.ADMIN_CURSO,
+            PapelUsuarioEnum.DOCENTE
+    );
+    private static final Pattern STORAGE_BUCKET_PATH_PATTERN =
+            Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$");
 
     private final ConcurrentHashMap<Long, ReentrantLock> travasPorOferta = new ConcurrentHashMap<>();
 
@@ -99,7 +108,8 @@ public class SyncClassroomService implements SyncClassroomIService {
                 .orElseThrow(() -> new BusinessException(
                         "Oferta de disciplina não encontrada para o id: " + request.getOfertaDisciplinaId()));
 
-        scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, oferta.getCursoId());
+        scopedRbacService.validarPapelEEscopoCurso(
+                usuarioAutenticadoId, PAPEIS_ESCRITA_CLASSROOM, oferta.getCursoId());
 
         String classroomCourseId = resolverClassroomCourseId(
                 request.getClassroomCourseId(), oferta.getClassroomCourseId());
@@ -150,7 +160,8 @@ public class SyncClassroomService implements SyncClassroomIService {
         OfertaDisciplina oferta = resolverOfertaParaExtensao(
                 request.getOfertaDisciplinaId(), request.getClassroomCourseId());
 
-        scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, oferta.getCursoId());
+        scopedRbacService.validarPapelEEscopoCurso(
+                usuarioAutenticadoId, PAPEIS_ESCRITA_CLASSROOM, oferta.getCursoId());
 
         String classroomCourseId = (request.getClassroomCourseId() != null && !request.getClassroomCourseId().isBlank())
                 ? request.getClassroomCourseId().trim()
@@ -171,7 +182,7 @@ public class SyncClassroomService implements SyncClassroomIService {
                     dto.getConteudoExtraido().trim(),
                     limparTextoOpcional(dto.getResumoIa()),
                     sanitizarUrlOpcional(dto.getUrlOriginal()),
-                    limparTextoOpcional(dto.getStorageBucketPath()),
+                    validarStorageBucketPathOpcional(dto.getStorageBucketPath()),
                     dto.getDataPublicacaoOrigem(),
                     dto.getDataEntregaLimite()
             ));
@@ -532,6 +543,19 @@ public class SyncClassroomService implements SyncClassroomIService {
         } catch (IllegalArgumentException ex) {
             throw new BusinessException("URL de material malformada no payload de sincronização.");
         }
+    }
+
+    private String validarStorageBucketPathOpcional(String path) {
+        String limpo = limparTextoOpcional(path);
+        if (limpo == null) {
+            return null;
+        }
+        if (limpo.contains("..") || limpo.contains("//")
+                || !STORAGE_BUCKET_PATH_PATTERN.matcher(limpo).matches()) {
+            throw new BusinessException(
+                    "Caminho de storage inválido (storage_bucket_path): utilize apenas caracteres alfanuméricos, '.', '_', '-' e '/', sem '..' ou '//'.");
+        }
+        return limpo;
     }
 
     private String limparTextoOpcional(String valor) {

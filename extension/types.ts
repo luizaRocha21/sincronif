@@ -71,29 +71,12 @@ export interface SessaoUsuarioExtensao {
   papelPrincipal: string;
 }
 
-export type MensagemExtensao =
-  | { tipo: "INSPECIONAR_CLASSROOM" }
-  | {
-      tipo: "SINCRONIZAR_CLASSROOM";
-      apiUrl: string;
-      token: string;
-      ofertaDisciplinaId: number | null;
-      classroomCourseIdOverride?: string | null;
-    };
+export type MensagemExtensao = { tipo: "INSPECIONAR_CLASSROOM" };
 
 export interface RespostaInspecaoClassroom {
   ok: boolean;
   snapshot?: ClassroomDomSnapshot;
   erro?: string;
-}
-
-export interface RespostaSincronizacaoClassroom {
-  ok: boolean;
-  status?: number;
-  resultado?: SyncClassroomResponseDto;
-  snapshot?: ClassroomDomSnapshot;
-  erro?: string;
-  fields?: Record<string, string>;
 }
 
 declare global {

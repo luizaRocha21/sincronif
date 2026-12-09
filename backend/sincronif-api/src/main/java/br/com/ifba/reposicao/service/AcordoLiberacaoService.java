@@ -221,6 +221,9 @@ public class AcordoLiberacaoService implements AcordoLiberacaoIService {
         }
         AcordoLiberacao existente = findById(acordo.getId());
         validarPermissaoGestaoOuDocente(usuarioAutenticadoId, existente.getCursoId());
+        if (acordo.getCursoId() != null && !acordo.getCursoId().equals(existente.getCursoId())) {
+            validarPermissaoGestaoOuDocente(usuarioAutenticadoId, acordo.getCursoId());
+        }
 
         if (STATUS_FINAIS.contains(existente.getStatus()) || existente.getSessaoGeradaId() != null) {
             throw new BusinessException(
