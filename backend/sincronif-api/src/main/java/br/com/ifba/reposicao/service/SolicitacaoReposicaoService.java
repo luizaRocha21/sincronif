@@ -11,7 +11,9 @@ import br.com.ifba.infrastructure.enums.ClassificacaoSlotEnum;
 import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
 import br.com.ifba.infrastructure.enums.StatusFluxoAprovacaoEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.security.AuthContextHolder;
 import br.com.ifba.infrastructure.security.ScopedRbacService;
+import br.com.ifba.oferta.entity.OfertaDisciplina;
 import br.com.ifba.oferta.repository.OfertaDisciplinaRepository;
 import br.com.ifba.reposicao.entity.SolicitacaoReposicao;
 import br.com.ifba.reposicao.repository.SolicitacaoReposicaoRepository;
@@ -22,11 +24,14 @@ import br.com.ifba.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Implementação do serviço de {@link SolicitacaoReposicao} para opções nível {@code AMARELO},
@@ -61,50 +66,90 @@ public class SolicitacaoReposicaoService implements SolicitacaoReposicaoIService
     @Override
     @Transactional(readOnly = true)
     public Page<SolicitacaoReposicao> findAll(Pageable pageable) {
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
         log.info("Listando solicitações de reposição paginadas: pagina={}, tamanho={}",
                 pageable.getPageNumber(), pageable.getPageSize());
-        return solicitacaoRepository.findAll(pageable);
+
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            return solicitacaoRepository.findAll(pageable);
+        }
+
+        final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
+        List<SolicitacaoReposicao> todas = solicitacaoRepository.findAll(pageable.getSort());
+        return filtrarEPaginarPorCursos(todas, cursosPermitidos, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<SolicitacaoReposicao> findByCursoId(Long cursoId, Pageable pageable) {
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
         validarCursoExistente(cursoId);
+        scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, cursoId);
         return solicitacaoRepository.findByCursoId(cursoId, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<SolicitacaoReposicao> findByOfertaDisciplinaId(Long ofertaDisciplinaId, Pageable pageable) {
-        if (ofertaDisciplinaId == null || !ofertaDisciplinaRepository.existsById(ofertaDisciplinaId)) {
-            throw new BusinessException(
-                    "Oferta de disciplina não encontrada para o id: " + ofertaDisciplinaId);
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        if (ofertaDisciplinaId == null) {
+            throw new BusinessException("Oferta de disciplina não encontrada para o id: null");
         }
+        OfertaDisciplina oferta = ofertaDisciplinaRepository.findById(ofertaDisciplinaId)
+                .orElseThrow(() -> new BusinessException(
+                        "Oferta de disciplina não encontrada para o id: " + ofertaDisciplinaId));
+        scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, oferta.getCursoId());
         return solicitacaoRepository.findByOfertaDisciplinaId(ofertaDisciplinaId, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<SolicitacaoReposicao> findByDocenteSolicitanteId(Long docenteSolicitanteId, Pageable pageable) {
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
         if (docenteSolicitanteId == null || !perfilDocenteRepository.existsById(docenteSolicitanteId)) {
             throw new BusinessException(
                     "Docente solicitante não encontrado para o id: " + docenteSolicitanteId);
         }
-        return solicitacaoRepository.findByDocenteSolicitanteId(docenteSolicitanteId, pageable);
+
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            return solicitacaoRepository.findByDocenteSolicitanteId(docenteSolicitanteId, pageable);
+        }
+
+        final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
+        List<SolicitacaoReposicao> lista = solicitacaoRepository
+                .findByDocenteSolicitanteId(docenteSolicitanteId, Pageable.unpaged())
+                .getContent();
+        return filtrarEPaginarPorCursos(lista, cursosPermitidos, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<SolicitacaoReposicao> findByStatus(StatusFluxoAprovacaoEnum status, Pageable pageable) {
-        return solicitacaoRepository.findByStatus(status, pageable);
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
+
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            return solicitacaoRepository.findByStatus(status, pageable);
+        }
+
+        final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
+        List<SolicitacaoReposicao> lista = solicitacaoRepository
+                .findByStatus(status, Pageable.unpaged())
+                .getContent();
+        return filtrarEPaginarPorCursos(lista, cursosPermitidos, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public SolicitacaoReposicao findById(Long id) {
-        return solicitacaoRepository.findById(id)
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        SolicitacaoReposicao solicitacao = solicitacaoRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(
                         "Solicitação de reposição não encontrada para o id: " + id));
+        scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, solicitacao.getCursoId());
+        return solicitacao;
     }
 
     @Override
@@ -304,6 +349,24 @@ public class SolicitacaoReposicaoService implements SolicitacaoReposicaoIService
         }
         throw new BusinessException(
                 "Acesso negado: apenas docente vinculado ao curso, coordenador do curso ou SUPER_ADMIN pode gerenciar solicitações de reposição.");
+    }
+
+    private Page<SolicitacaoReposicao> filtrarEPaginarPorCursos(
+            List<SolicitacaoReposicao> itens, Set<Long> cursosPermitidos, Pageable pageable) {
+        if (itens == null || itens.isEmpty() || cursosPermitidos == null || cursosPermitidos.isEmpty()) {
+            return new PageImpl<>(List.of(), pageable, 0);
+        }
+        final Set<Long> cursosAutorizados = Set.copyOf(cursosPermitidos);
+        List<SolicitacaoReposicao> filtrados = itens.stream()
+                .filter(item -> item.getCursoId() != null && cursosAutorizados.contains(item.getCursoId()))
+                .toList();
+
+        if (pageable.isUnpaged()) {
+            return new PageImpl<>(filtrados, pageable, filtrados.size());
+        }
+        int inicio = (int) Math.min(pageable.getOffset(), filtrados.size());
+        int fim = Math.min(inicio + pageable.getPageSize(), filtrados.size());
+        return new PageImpl<>(filtrados.subList(inicio, fim), pageable, filtrados.size());
     }
 
     private Usuario obterUsuarioAtivo(Long usuarioId) {

@@ -4,6 +4,7 @@ import br.com.ifba.client.GeminiWebClient;
 import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
 import br.com.ifba.infrastructure.enums.TipoMaterialClassroomEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.security.AuthContextHolder;
 import br.com.ifba.infrastructure.security.ScopedRbacService;
 import br.com.ifba.material.dto.MaterialBuscaSemanticaResponseDto;
 import br.com.ifba.material.entity.MaterialClassroom;
@@ -16,6 +17,7 @@ import br.com.ifba.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +29,9 @@ import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Implementação do serviço de regras de negócio para {@link MaterialClassroom},
@@ -61,9 +65,20 @@ public class MaterialClassroomService implements MaterialClassroomIService {
     @Override
     @Transactional(readOnly = true)
     public Page<MaterialClassroom> findAll(Pageable pageable) {
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
         log.info("Listando materiais do Classroom paginados: pagina={}, tamanho={}",
                 pageable.getPageNumber(), pageable.getPageSize());
-        Page<MaterialClassroom> page = materialClassroomRepository.findAll(pageable);
+
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            Page<MaterialClassroom> page = materialClassroomRepository.findAll(pageable);
+            enriquecerStatusEmbedding(page.getContent());
+            return page;
+        }
+
+        final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
+        List<MaterialClassroom> todos = materialClassroomRepository.findAll(pageable.getSort());
+        Page<MaterialClassroom> page = filtrarEPaginarPorCursos(todos, cursosPermitidos, pageable);
         enriquecerStatusEmbedding(page.getContent());
         return page;
     }
@@ -71,7 +86,10 @@ public class MaterialClassroomService implements MaterialClassroomIService {
     @Override
     @Transactional(readOnly = true)
     public Page<MaterialClassroom> findByOfertaDisciplinaId(Long ofertaDisciplinaId, Pageable pageable) {
-        obterOfertaExistente(ofertaDisciplinaId);
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        OfertaDisciplina oferta = obterOfertaExistente(ofertaDisciplinaId);
+        scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, oferta.getCursoId());
+
         log.info("Listando materiais do Classroom por ofertaDisciplinaId={}", ofertaDisciplinaId);
         Page<MaterialClassroom> page = materialClassroomRepository.findByOfertaDisciplinaId(ofertaDisciplinaId, pageable);
         enriquecerStatusEmbedding(page.getContent());
@@ -81,8 +99,21 @@ public class MaterialClassroomService implements MaterialClassroomIService {
     @Override
     @Transactional(readOnly = true)
     public Page<MaterialClassroom> findByTipoMaterial(TipoMaterialClassroomEnum tipoMaterial, Pageable pageable) {
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
         log.info("Listando materiais do Classroom por tipoMaterial={}", tipoMaterial);
-        Page<MaterialClassroom> page = materialClassroomRepository.findByTipoMaterial(tipoMaterial, pageable);
+
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            Page<MaterialClassroom> page = materialClassroomRepository.findByTipoMaterial(tipoMaterial, pageable);
+            enriquecerStatusEmbedding(page.getContent());
+            return page;
+        }
+
+        final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
+        List<MaterialClassroom> todos = materialClassroomRepository
+                .findByTipoMaterial(tipoMaterial, Pageable.unpaged())
+                .getContent();
+        Page<MaterialClassroom> page = filtrarEPaginarPorCursos(todos, cursosPermitidos, pageable);
         enriquecerStatusEmbedding(page.getContent());
         return page;
     }
@@ -91,7 +122,10 @@ public class MaterialClassroomService implements MaterialClassroomIService {
     @Transactional(readOnly = true)
     public Page<MaterialClassroom> findByOfertaDisciplinaIdAndTipoMaterial(
             Long ofertaDisciplinaId, TipoMaterialClassroomEnum tipoMaterial, Pageable pageable) {
-        obterOfertaExistente(ofertaDisciplinaId);
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        OfertaDisciplina oferta = obterOfertaExistente(ofertaDisciplinaId);
+        scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, oferta.getCursoId());
+
         log.info("Listando materiais do Classroom por ofertaDisciplinaId={} e tipoMaterial={}",
                 ofertaDisciplinaId, tipoMaterial);
         Page<MaterialClassroom> page = materialClassroomRepository
@@ -103,10 +137,15 @@ public class MaterialClassroomService implements MaterialClassroomIService {
     @Override
     @Transactional(readOnly = true)
     public MaterialClassroom findById(Long id) {
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
         log.info("Buscando material do Classroom por id={}", id);
         MaterialClassroom material = materialClassroomRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(
                         "Material do Classroom não encontrado para o id: " + id));
+
+        OfertaDisciplina oferta = obterOfertaExistente(material.getOfertaDisciplinaId());
+        scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, oferta.getCursoId());
+
         material.setEmbeddingIndexado(Boolean.TRUE.equals(
                 materialClassroomRepository.possuiEmbeddingIndexado(material.getId())));
         return material;
@@ -398,6 +437,37 @@ public class MaterialClassroomService implements MaterialClassroomIService {
         } catch (IllegalArgumentException ex) {
             return TipoMaterialClassroomEnum.MATERIAL_APOIO;
         }
+    }
+
+    private Page<MaterialClassroom> filtrarEPaginarPorCursos(
+            List<MaterialClassroom> materiais, Set<Long> cursosPermitidos, Pageable pageable) {
+        if (materiais == null || materiais.isEmpty() || cursosPermitidos == null || cursosPermitidos.isEmpty()) {
+            return new PageImpl<>(List.of(), pageable, 0);
+        }
+
+        final Set<Long> cursosAutorizados = Set.copyOf(cursosPermitidos);
+        final Set<Long> ofertasIds = materiais.stream()
+                .map(MaterialClassroom::getOfertaDisciplinaId)
+                .filter(ofertaId -> ofertaId != null)
+                .collect(Collectors.toSet());
+
+        final Map<Long, Long> cursoPorOfertaId = ofertaDisciplinaRepository.findAllById(ofertasIds).stream()
+                .filter(oferta -> oferta.getId() != null && oferta.getCursoId() != null)
+                .collect(Collectors.toMap(OfertaDisciplina::getId, OfertaDisciplina::getCursoId));
+
+        List<MaterialClassroom> filtrados = materiais.stream()
+                .filter(m -> {
+                    final Long cursoId = cursoPorOfertaId.get(m.getOfertaDisciplinaId());
+                    return cursoId != null && cursosAutorizados.contains(cursoId);
+                })
+                .toList();
+
+        if (pageable.isUnpaged()) {
+            return new PageImpl<>(filtrados, pageable, filtrados.size());
+        }
+        int inicio = (int) Math.min(pageable.getOffset(), filtrados.size());
+        int fim = Math.min(inicio + pageable.getPageSize(), filtrados.size());
+        return new PageImpl<>(filtrados.subList(inicio, fim), pageable, filtrados.size());
     }
 
     private OffsetDateTime toOffsetDateTime(Instant instant) {

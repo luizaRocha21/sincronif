@@ -10,6 +10,7 @@ import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
 import br.com.ifba.infrastructure.enums.StatusEventoAcademicoEnum;
 import br.com.ifba.infrastructure.enums.StatusNegociacaoConflitoEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.security.AuthContextHolder;
 import br.com.ifba.infrastructure.security.ScopedRbacService;
 import br.com.ifba.negociacao.dto.ConcluirNegociacaoRequestDto;
 import br.com.ifba.negociacao.entity.MensagemNegociacao;
@@ -22,6 +23,7 @@ import br.com.ifba.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Implementação do serviço de threads contextualizadas de {@link NegociacaoConflito}
@@ -70,36 +74,72 @@ public class NegociacaoConflitoService implements NegociacaoConflitoIService {
     @Override
     @Transactional(readOnly = true)
     public Page<NegociacaoConflito> findAll(Pageable pageable) {
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
         log.info("Listando negociações de conflito paginadas: pagina={}, tamanho={}",
                 pageable.getPageNumber(), pageable.getPageSize());
-        return negociacaoRepository.findAll(pageable);
+
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            return negociacaoRepository.findAll(pageable);
+        }
+
+        final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
+        List<NegociacaoConflito> todas = negociacaoRepository.findAll(pageable.getSort());
+        return filtrarEPaginarPorCursos(todas, cursosPermitidos, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<NegociacaoConflito> findByCursoId(Long cursoId, Pageable pageable) {
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
         validarCursoExistente(cursoId);
+        validarAcessoLeituraCurso(usuarioAutenticadoId, cursoId);
         return negociacaoRepository.findByCursoId(cursoId, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<NegociacaoConflito> findByEventoPrincipalId(Long eventoPrincipalId, Pageable pageable) {
-        return negociacaoRepository.findByEventoPrincipalId(eventoPrincipalId, pageable);
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
+
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            return negociacaoRepository.findByEventoPrincipalId(eventoPrincipalId, pageable);
+        }
+
+        final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
+        List<NegociacaoConflito> lista = negociacaoRepository
+                .findByEventoPrincipalId(eventoPrincipalId, Pageable.unpaged())
+                .getContent();
+        return filtrarEPaginarPorCursos(lista, cursosPermitidos, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<NegociacaoConflito> findByStatus(StatusNegociacaoConflitoEnum status, Pageable pageable) {
-        return negociacaoRepository.findByStatus(status, pageable);
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
+
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            return negociacaoRepository.findByStatus(status, pageable);
+        }
+
+        final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
+        List<NegociacaoConflito> lista = negociacaoRepository
+                .findByStatus(status, Pageable.unpaged())
+                .getContent();
+        return filtrarEPaginarPorCursos(lista, cursosPermitidos, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public NegociacaoConflito findById(Long id) {
-        return negociacaoRepository.findById(id)
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        NegociacaoConflito negociacao = negociacaoRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(
                         "Negociação de conflito não encontrada para o id: " + id));
+        validarAcessoLeituraCurso(usuarioAutenticadoId, negociacao.getCursoId());
+        return negociacao;
     }
 
     /**
@@ -507,6 +547,24 @@ public class NegociacaoConflitoService implements NegociacaoConflitoIService {
             throw new BusinessException(
                     "Acesso negado: apenas docente vinculado ao curso, coordenador do curso ou SUPER_ADMIN pode concluir ou gerenciar esta negociação.");
         }
+    }
+
+    private Page<NegociacaoConflito> filtrarEPaginarPorCursos(
+            List<NegociacaoConflito> itens, Set<Long> cursosPermitidos, Pageable pageable) {
+        if (itens == null || itens.isEmpty() || cursosPermitidos == null || cursosPermitidos.isEmpty()) {
+            return new PageImpl<>(List.of(), pageable, 0);
+        }
+        final Set<Long> cursosAutorizados = Set.copyOf(cursosPermitidos);
+        List<NegociacaoConflito> filtrados = itens.stream()
+                .filter(item -> item.getCursoId() != null && cursosAutorizados.contains(item.getCursoId()))
+                .toList();
+
+        if (pageable.isUnpaged()) {
+            return new PageImpl<>(filtrados, pageable, filtrados.size());
+        }
+        int inicio = (int) Math.min(pageable.getOffset(), filtrados.size());
+        int fim = Math.min(inicio + pageable.getPageSize(), filtrados.size());
+        return new PageImpl<>(filtrados.subList(inicio, fim), pageable, filtrados.size());
     }
 
     private Usuario obterUsuarioAtivo(Long usuarioId) {

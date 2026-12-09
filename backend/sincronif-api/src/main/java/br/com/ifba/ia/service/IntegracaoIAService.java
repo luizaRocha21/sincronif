@@ -388,57 +388,80 @@ public class IntegracaoIAService implements IntegracaoIAIService {
 
             if (ofertaOficialOpt.isPresent()) {
                 OfertaDisciplina oferta = ofertaOficialOpt.get();
-                if (horariosResolvidos.isEmpty()) {
-                    horariosResolvidos = carregarHorariosOficiaisDaOferta(oferta.getId(), faixasPorId);
-                }
-                itemDto.setHorariosResolvidos(horariosResolvidos);
-                itemDto.setOfertaDisciplinaId(oferta.getId());
-                if (itemDto.getDiarioSuap() == null) {
-                    itemDto.setDiarioSuap(oferta.getDiarioSuap());
-                }
-
-                Optional<Matricula> oficialExistente = matriculaRepository
-                        .findByOfertaDisciplinaIdAndPerfilEstudanteId(oferta.getId(), perfilEstudante.getId());
-
-                if (oficialExistente.isPresent()) {
-                    Matricula existente = oficialExistente.get();
-                    itemDto.setMatriculaId(existente.getId());
-                    itemDto.setOrigemMatricula(existente.getOrigemMatricula());
+                if (oferta.getCursoId() == null || !oferta.getCursoId().equals(perfilEstudante.getCursoId())) {
+                    itemDto.setHorariosResolvidos(horariosResolvidos);
+                    itemDto.setOfertaDisciplinaId(null);
+                    itemDto.setMatriculaId(null);
+                    itemDto.setOrigemMatricula(null);
                     itemDto.setMesclavel(Boolean.FALSE);
-                    itemDto.setTipoRegistro("JA_MATRICULADO_OFICIAL");
-                    totalOficiaisExistentes++;
+                    itemDto.setTipoRegistro("INCOMPATIVEL_CURSO");
+                    avisos.add("Diário '" + (diarioSuap != null ? diarioSuap : oferta.getDiarioSuap())
+                            + "' pertence a outro curso e foi marcado como incompatível sem criação de matrícula.");
+                    log.warn("Extração RF07 rejeitou oferta de outro curso - estudanteId={} cursoEstudanteId={} ofertaId={} cursoOfertaId={}",
+                            perfilEstudante.getId(), perfilEstudante.getCursoId(), oferta.getId(), oferta.getCursoId());
                 } else {
-                    Optional<Matricula> localParaMesclar = buscarLocalMesclavel(
-                            perfilEstudante.getId(), oferta.getDiarioSuap(), diarioSuap, codigoDisciplina);
+                    if (horariosResolvidos.isEmpty()) {
+                        horariosResolvidos = carregarHorariosOficiaisDaOferta(oferta.getId(), faixasPorId);
+                    }
+                    itemDto.setHorariosResolvidos(horariosResolvidos);
+                    itemDto.setOfertaDisciplinaId(oferta.getId());
+                    if (itemDto.getDiarioSuap() == null) {
+                        itemDto.setDiarioSuap(oferta.getDiarioSuap());
+                    }
 
-                    if (localParaMesclar.isPresent()) {
-                        Matricula mesclada = localParaMesclar.get();
-                        mesclada.setOfertaDisciplinaId(oferta.getId());
-                        mesclada.setOrigemMatricula(OrigemMatriculaEnum.INTEGRACAO_SUAP);
-                        mesclada.setStatus(StatusMatriculaEnum.CURSANDO);
-                        mesclada.setMesclavel(Boolean.FALSE);
-                        mesclada.setHorariosLocaisJson(null);
-                        mesclada = matriculaRepository.save(mesclada);
+                    Optional<Matricula> oficialExistente = matriculaRepository
+                            .findByOfertaDisciplinaIdAndPerfilEstudanteId(oferta.getId(), perfilEstudante.getId());
 
-                        itemDto.setMatriculaId(mesclada.getId());
-                        itemDto.setOrigemMatricula(mesclada.getOrigemMatricula());
+                    if (oficialExistente.isPresent()) {
+                        Matricula existente = oficialExistente.get();
+                        itemDto.setMatriculaId(existente.getId());
+                        itemDto.setOrigemMatricula(existente.getOrigemMatricula());
                         itemDto.setMesclavel(Boolean.FALSE);
-                        itemDto.setTipoRegistro("MESCLADA_PARA_OFICIAL");
-                        totalLocaisMescladas++;
+                        itemDto.setTipoRegistro("JA_MATRICULADO_OFICIAL");
+                        totalOficiaisExistentes++;
                     } else {
-                        Matricula novaOficial = new Matricula();
-                        novaOficial.setOfertaDisciplinaId(oferta.getId());
-                        novaOficial.setPerfilEstudanteId(perfilEstudante.getId());
-                        novaOficial.setOrigemMatricula(OrigemMatriculaEnum.INTEGRACAO_SUAP);
-                        novaOficial.setStatus(StatusMatriculaEnum.CURSANDO);
-                        novaOficial.setMesclavel(Boolean.FALSE);
-                        novaOficial = matriculaRepository.save(novaOficial);
+                        String diarioReferencia = oferta.getDiarioSuap() != null ? oferta.getDiarioSuap() : diarioSuap;
+                        String chaveLocal = construirChaveDiarioLocal(diarioReferencia, codigoDisciplina, nomeDisciplina);
+                        String horariosJson = serializarHorariosLocais(horariosResolvidos);
+                        String nomeLocal = nomeDisciplina != null ? nomeDisciplina : chaveLocal;
 
-                        itemDto.setMatriculaId(novaOficial.getId());
-                        itemDto.setOrigemMatricula(novaOficial.getOrigemMatricula());
-                        itemDto.setMesclavel(Boolean.FALSE);
-                        itemDto.setTipoRegistro("MATRICULA_OFICIAL");
-                        totalOficiaisCriadas++;
+                        Optional<Matricula> localPendente = buscarLocalMesclavel(
+                                perfilEstudante.getId(), oferta.getDiarioSuap(), diarioSuap, codigoDisciplina);
+                        if (localPendente.isEmpty()) {
+                            localPendente = matriculaRepository
+                                    .findByPerfilEstudanteIdAndDiarioSuapLocalIgnoreCaseAndOrigemMatricula(
+                                            perfilEstudante.getId(), chaveLocal, OrigemMatriculaEnum.PRINT_SUAP_LOCAL);
+                        }
+
+                        Matricula rascunhoLocal;
+                        if (localPendente.isPresent()) {
+                            rascunhoLocal = localPendente.get();
+                            rascunhoLocal.setOfertaDisciplinaId(null);
+                            rascunhoLocal.setOrigemMatricula(OrigemMatriculaEnum.PRINT_SUAP_LOCAL);
+                            rascunhoLocal.setDisciplinaNomeLocal(nomeLocal);
+                            rascunhoLocal.setHorariosLocaisJson(horariosJson);
+                            rascunhoLocal.setMesclavel(Boolean.TRUE);
+                            rascunhoLocal = matriculaRepository.save(rascunhoLocal);
+                        } else {
+                            Matricula novoRascunho = new Matricula();
+                            novoRascunho.setOfertaDisciplinaId(null);
+                            novoRascunho.setPerfilEstudanteId(perfilEstudante.getId());
+                            novoRascunho.setOrigemMatricula(OrigemMatriculaEnum.PRINT_SUAP_LOCAL);
+                            novoRascunho.setStatus(StatusMatriculaEnum.CURSANDO);
+                            novoRascunho.setDiarioSuapLocal(chaveLocal);
+                            novoRascunho.setDisciplinaNomeLocal(nomeLocal);
+                            novoRascunho.setHorariosLocaisJson(horariosJson);
+                            novoRascunho.setMesclavel(Boolean.TRUE);
+                            rascunhoLocal = matriculaRepository.save(novoRascunho);
+                            totalLocaisCriadas++;
+                        }
+
+                        itemDto.setMatriculaId(rascunhoLocal.getId());
+                        itemDto.setOrigemMatricula(OrigemMatriculaEnum.PRINT_SUAP_LOCAL);
+                        itemDto.setMesclavel(Boolean.TRUE);
+                        itemDto.setTipoRegistro("PROPOSTA_PENDENTE_REVISAO");
+                        avisos.add("Diário '" + chaveLocal
+                                + "' corresponde a uma oferta oficial do curso e foi salvo como rascunho local pendente de revisão/confirmação humana.");
                     }
                 }
             } else {

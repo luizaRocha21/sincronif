@@ -20,6 +20,7 @@ import br.com.ifba.infrastructure.enums.StatusMatriculaEnum;
 import br.com.ifba.infrastructure.enums.StatusSessaoAulaEnum;
 import br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.security.AuthContextHolder;
 import br.com.ifba.infrastructure.security.ScopedRbacService;
 import br.com.ifba.matricula.entity.Matricula;
 import br.com.ifba.matricula.repository.MatriculaRepository;
@@ -36,6 +37,7 @@ import br.com.ifba.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -112,15 +114,28 @@ public class EventoAcademicoService implements EventoAcademicoIService {
     @Override
     @Transactional(readOnly = true)
     public Page<EventoAcademico> findAll(Pageable pageable) {
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
         log.info("Listando eventos acadêmicos ativos paginados: pagina={}, tamanho={}",
                 pageable.getPageNumber(), pageable.getPageSize());
-        return eventoAcademicoRepository.findByExcluidoEmIsNull(pageable);
+
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            return eventoAcademicoRepository.findByExcluidoEmIsNull(pageable);
+        }
+
+        final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
+        List<EventoAcademico> todos = eventoAcademicoRepository
+                .findByExcluidoEmIsNull(Pageable.unpaged())
+                .getContent();
+        return filtrarEPaginarEventos(todos, cursosPermitidos, true, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<EventoAcademico> findByCursoId(Long cursoId, Pageable pageable) {
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
         validarCursoExistente(cursoId);
+        scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, cursoId);
         return eventoAcademicoRepository.findByCursoIdAndExcluidoEmIsNull(cursoId, pageable);
     }
 
@@ -133,14 +148,27 @@ public class EventoAcademicoService implements EventoAcademicoIService {
         if (camada == CamadaEventoEnum.GERAL_CURSO) {
             return findCamada2B(null, null, null, pageable);
         }
-        return eventoAcademicoRepository.findByCamadaAndExcluidoEmIsNull(camada, pageable);
+
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            return eventoAcademicoRepository.findByCamadaAndExcluidoEmIsNull(camada, pageable);
+        }
+
+        final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
+        List<EventoAcademico> lista = eventoAcademicoRepository
+                .findByCamadaAndExcluidoEmIsNull(camada, Pageable.unpaged())
+                .getContent();
+        return filtrarEPaginarEventos(lista, cursosPermitidos, true, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<EventoAcademico> findByCursoIdAndCamada(
             Long cursoId, CamadaEventoEnum camada, Pageable pageable) {
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
         validarCursoExistente(cursoId);
+        scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, cursoId);
         if (camada == null) {
             return eventoAcademicoRepository.findByCursoIdAndExcluidoEmIsNull(cursoId, pageable);
         }
@@ -153,10 +181,14 @@ public class EventoAcademicoService implements EventoAcademicoIService {
     @Override
     @Transactional(readOnly = true)
     public Page<EventoAcademico> findByOfertaDisciplinaId(Long ofertaDisciplinaId, Pageable pageable) {
-        if (ofertaDisciplinaId == null || !ofertaDisciplinaRepository.existsById(ofertaDisciplinaId)) {
-            throw new BusinessException(
-                    "Oferta de disciplina não encontrada para o id: " + ofertaDisciplinaId);
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        if (ofertaDisciplinaId == null) {
+            throw new BusinessException("Oferta de disciplina não encontrada para o id: null");
         }
+        OfertaDisciplina oferta = ofertaDisciplinaRepository.findById(ofertaDisciplinaId)
+                .orElseThrow(() -> new BusinessException(
+                        "Oferta de disciplina não encontrada para o id: " + ofertaDisciplinaId));
+        scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, oferta.getCursoId());
         return eventoAcademicoRepository.findByOfertaDisciplinaIdAndExcluidoEmIsNull(
                 ofertaDisciplinaId, pageable);
     }
@@ -169,8 +201,12 @@ public class EventoAcademicoService implements EventoAcademicoIService {
     @Transactional(readOnly = true)
     public Page<EventoAcademico> findCamada2B(
             Long cursoId, LocalDate dataInicio, LocalDate dataFim, Pageable pageable) {
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
+
         if (cursoId != null) {
             validarCursoExistente(cursoId);
+            scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, cursoId);
         }
 
         boolean possuiPeriodo = dataInicio != null || dataFim != null;
@@ -195,18 +231,38 @@ public class EventoAcademicoService implements EventoAcademicoIService {
         if (cursoId != null) {
             return eventoAcademicoRepository.findCamada2BByCursoId(cursoId, pageable);
         }
-        if (possuiPeriodo) {
-            return eventoAcademicoRepository.findCamada2BAllByPeriodo(dataInicio, dataFim, pageable);
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            if (possuiPeriodo) {
+                return eventoAcademicoRepository.findCamada2BAllByPeriodo(dataInicio, dataFim, pageable);
+            }
+            return eventoAcademicoRepository.findCamada2BAll(pageable);
         }
-        return eventoAcademicoRepository.findCamada2BAll(pageable);
+
+        final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
+        List<EventoAcademico> lista = possuiPeriodo
+                ? eventoAcademicoRepository.findCamada2BAllByPeriodo(dataInicio, dataFim, Pageable.unpaged()).getContent()
+                : eventoAcademicoRepository.findCamada2BAll(Pageable.unpaged()).getContent();
+        return filtrarEPaginarEventos(lista, cursosPermitidos, false, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public EventoAcademico findById(Long id) {
-        return eventoAcademicoRepository.findByIdAndExcluidoEmIsNull(id)
+        final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
+        EventoAcademico evento = eventoAcademicoRepository.findByIdAndExcluidoEmIsNull(id)
                 .orElseThrow(() -> new BusinessException(
                         "Evento acadêmico não encontrado para o id: " + id));
+
+        if (usuario.getPapelPrincipal() != PapelUsuarioEnum.SUPER_ADMIN) {
+            if (evento.getCursoId() != null) {
+                scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, evento.getCursoId());
+            } else if (evento.getCamada() != CamadaEventoEnum.GERAL_CAMPUS) {
+                throw new BusinessException(
+                        "Acesso negado: usuário não autorizado a consultar este evento acadêmico.");
+            }
+        }
+        return evento;
     }
 
     @Override
@@ -665,6 +721,34 @@ public class EventoAcademicoService implements EventoAcademicoIService {
             throw new BusinessException("Conta de usuário inativa.");
         }
         return usuario;
+    }
+
+    private Page<EventoAcademico> filtrarEPaginarEventos(
+            List<EventoAcademico> eventos,
+            Set<Long> cursosPermitidos,
+            boolean permitirGeralCampusSemCurso,
+            Pageable pageable) {
+        if (eventos == null || eventos.isEmpty()) {
+            return new PageImpl<>(List.of(), pageable, 0);
+        }
+        final Set<Long> cursosAutorizados = cursosPermitidos != null ? Set.copyOf(cursosPermitidos) : Set.of();
+        final boolean incluirGeralCampus = permitirGeralCampusSemCurso;
+
+        List<EventoAcademico> filtrados = eventos.stream()
+                .filter(evento -> {
+                    if (evento.getCursoId() != null) {
+                        return cursosAutorizados.contains(evento.getCursoId());
+                    }
+                    return incluirGeralCampus && evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS;
+                })
+                .toList();
+
+        if (pageable.isUnpaged()) {
+            return new PageImpl<>(filtrados, pageable, filtrados.size());
+        }
+        int inicio = (int) Math.min(pageable.getOffset(), filtrados.size());
+        int fim = Math.min(inicio + pageable.getPageSize(), filtrados.size());
+        return new PageImpl<>(filtrados.subList(inicio, fim), pageable, filtrados.size());
     }
 
     private void validarCursoExistente(Long cursoId) {
