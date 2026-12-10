@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.ExchangeStrategies;
@@ -16,6 +15,7 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Cliente HTTP reativo baseado em Spring WebClient para a Google Gemini API,
@@ -38,9 +39,16 @@ public class GeminiWebClient {
     private static final int MAX_BUFFER_BYTES = 20 * 1024 * 1024;
     private static final String HEADER_API_KEY = "x-goog-api-key";
     private static final String USER_AGENT_VALUE = "aistudio-build";
+    private static final String DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
+    private static final String DEFAULT_GENERATE_MODEL = "gemini-2.5-flash";
+    private static final String DEFAULT_EMBEDDING_MODEL = "gemini-embedding-001";
+    private static final String ERRO_AMIGAVEL_LEITURA =
+            "Não foi possível ler o arquivo automaticamente agora. Tente novamente em instantes.";
+    private static final Pattern TRAILING_SLASHES_PATTERN = Pattern.compile("/+$");
 
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
+    private final String baseUrl;
     private final String apiKey;
     private final String generateModel;
     private final String embeddingModel;
@@ -50,18 +58,18 @@ public class GeminiWebClient {
     public GeminiWebClient(
             WebClient.Builder webClientBuilder,
             ObjectMapper objectMapper,
-            @Value("${app.clients.gemini.base-url}") String baseUrl,
+            @Value("${app.clients.gemini.base-url:" + DEFAULT_BASE_URL + "}") String baseUrl,
             @Value("${app.clients.gemini.api-key:}") String apiKey,
-            @Value("${app.clients.gemini.generate-model:gemini-4-hydrogen}") String generateModel,
-            @Value("${app.clients.gemini.embedding-model:gemini-embedding-2}") String embeddingModel,
+            @Value("${app.clients.gemini.generate-model:" + DEFAULT_GENERATE_MODEL + "}") String generateModel,
+            @Value("${app.clients.gemini.embedding-model:" + DEFAULT_EMBEDDING_MODEL + "}") String embeddingModel,
             @Value("${app.clients.gemini.embedding-dimensions:768}") int embeddingDimensions,
             @Value("${app.clients.gemini.timeout-seconds:60}") long timeoutSeconds) {
+        this.baseUrl = normalizarBaseUrl(baseUrl);
         ExchangeStrategies strategies = ExchangeStrategies.builder()
                 .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(MAX_BUFFER_BYTES))
                 .build();
 
         this.webClient = webClientBuilder.clone()
-                .baseUrl(normalizarBaseUrl(baseUrl))
                 .exchangeStrategies(strategies)
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
@@ -69,8 +77,8 @@ public class GeminiWebClient {
                 .build();
         this.objectMapper = objectMapper;
         this.apiKey = apiKey != null ? apiKey.trim() : "";
-        this.generateModel = sanitizarNomeModelo(generateModel, "gemini-4-hydrogen");
-        this.embeddingModel = sanitizarNomeModelo(embeddingModel, "gemini-embedding-2");
+        this.generateModel = sanitizarNomeModelo(generateModel, DEFAULT_GENERATE_MODEL);
+        this.embeddingModel = sanitizarNomeModelo(embeddingModel, DEFAULT_EMBEDDING_MODEL);
         this.embeddingDimensions = embeddingDimensions > 0 ? embeddingDimensions : 768;
         this.timeout = Duration.ofSeconds(timeoutSeconds > 0 ? timeoutSeconds : 60);
     }
@@ -119,9 +127,10 @@ public class GeminiWebClient {
 
         Map<String, Object> payload = montarPayloadGenerateContent(
                 systemInstruction, prompt, mediaBytes, mimeType, responseSchema);
+        String endpoint = montarEndpoint(generateModel, "generateContent");
 
         return webClient.post()
-                .uri("/models/{model}:generateContent", generateModel)
+                .uri(URI.create(endpoint))
                 .header(HEADER_API_KEY, apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(payload)
@@ -130,7 +139,7 @@ public class GeminiWebClient {
                 .timeout(timeout)
                 .retryWhen(criarPoliticaRetry("generateContent"))
                 .map(this::extrairTextoRespostaGenerateContent)
-                .onErrorMap(this::traduzirErroGemini);
+                .onErrorMap(ex -> traduzirErroGemini(ex, endpoint));
     }
 
     /**
@@ -204,8 +213,10 @@ public class GeminiWebClient {
             payload.put("taskType", taskType.trim().toUpperCase(Locale.ROOT));
         }
 
+        String endpoint = montarEndpoint(embeddingModel, "embedContent");
+
         return webClient.post()
-                .uri("/models/{model}:embedContent", embeddingModel)
+                .uri(URI.create(endpoint))
                 .header(HEADER_API_KEY, apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(payload)
@@ -214,7 +225,7 @@ public class GeminiWebClient {
                 .timeout(timeout)
                 .retryWhen(criarPoliticaRetry("embedContent"))
                 .map(this::extrairVetorEmbedding)
-                .onErrorMap(this::traduzirErroGemini);
+                .onErrorMap(ex -> traduzirErroGemini(ex, endpoint));
     }
 
     /**
@@ -354,7 +365,13 @@ public class GeminiWebClient {
         return false;
     }
 
-    private Throwable traduzirErroGemini(Throwable throwable) {
+    private String montarEndpoint(String modelo, String acao) {
+        String cleanBase = baseUrl.trim().replaceAll("/+$", "");
+        String cleanModel = modelo.trim().replaceFirst("^models/", "");
+        return cleanBase + "/models/" + cleanModel + ":" + acao;
+    }
+
+    private Throwable traduzirErroGemini(Throwable throwable, String fullUrl) {
         if (throwable instanceof BusinessException) {
             return throwable;
         }
@@ -366,25 +383,13 @@ public class GeminiWebClient {
         }
 
         if (responseEx != null) {
-            HttpStatusCode status = responseEx.getStatusCode();
-            log.error("Erro HTTP {} na Gemini API: {}", status.value(), responseEx.getStatusText());
-            if (status.value() == 401 || status.value() == 403) {
-                return new BusinessException(
-                        "Falha de autenticação na Gemini API: verifique a variável de ambiente GEMINI_API_KEY.");
-            }
-            if (status.value() == 404) {
-                return new BusinessException(
-                        "Modelo Gemini configurado não foi encontrado na API (" + generateModel + " / " + embeddingModel + ").");
-            }
-            if (status.value() == 429) {
-                return new BusinessException(
-                        "Limite de cota da Gemini API atingido temporariamente. Tente novamente em instantes.");
-            }
-            return new BusinessException(
-                    "Erro na comunicação com a Gemini API (HTTP " + status.value() + ").");
+            int status = responseEx.getStatusCode().value();
+            String responseBody = responseEx.getResponseBodyAsString();
+            log.error("Gemini HTTP {} em {}: {}", status, fullUrl, responseBody);
+            return new BusinessException(ERRO_AMIGAVEL_LEITURA);
         }
-        log.error("Falha de comunicação com a Gemini API: {}", throwable.getMessage());
-        return new BusinessException("Não foi possível concluir a chamada à Gemini API no momento.");
+        log.error("Falha de comunicação com a Gemini API em {}: {}", fullUrl, throwable.getMessage());
+        return new BusinessException(ERRO_AMIGAVEL_LEITURA);
     }
 
     private BusinessException erroApiKeyAusente() {
@@ -407,22 +412,22 @@ public class GeminiWebClient {
         return resultado.trim();
     }
 
-    private String normalizarBaseUrl(String baseUrl) {
-        if (baseUrl == null || baseUrl.isBlank()) {
-            return "https://generativelanguage.googleapis.com/v1beta";
+    private String normalizarBaseUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return DEFAULT_BASE_URL;
         }
-        String limpa = baseUrl.trim();
-        return limpa.endsWith("/") ? limpa.substring(0, limpa.length() - 1) : limpa;
+        String limpa = TRAILING_SLASHES_PATTERN.matcher(url.trim()).replaceAll("");
+        if ("https://generativelanguage.googleapis.com".equalsIgnoreCase(limpa)) {
+            return limpa + "/v1beta";
+        }
+        return limpa;
     }
 
     private String sanitizarNomeModelo(String modelo, String padrao) {
         if (modelo == null || modelo.isBlank()) {
             return padrao;
         }
-        String limpo = modelo.trim();
-        if (limpo.startsWith("models/")) {
-            limpo = limpo.substring("models/".length());
-        }
+        String limpo = modelo.trim().replaceFirst("^models/", "");
         return limpo.isBlank() ? padrao : limpo;
     }
 }
