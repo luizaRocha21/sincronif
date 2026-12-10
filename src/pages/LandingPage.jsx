@@ -35,8 +35,8 @@ export default function LandingPage({ onIrEntrar, onIrAgenda }) {
         onIrEntrar={tratarIrEntrar}
       />
 
-      <main className="relative flex flex-1 flex-col justify-center overflow-x-clip">
-        <TopographicBackdrop className="pointer-events-none absolute inset-0 h-full w-full opacity-90" />
+      <main className="landing-canvas-bg relative flex flex-1 flex-col justify-center overflow-hidden">
+        <TopographicBackdrop className="pointer-events-none absolute inset-0 h-full w-full" />
 
         <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
           <AgendaFlipShowcase
@@ -46,10 +46,10 @@ export default function LandingPage({ onIrEntrar, onIrAgenda }) {
         </div>
       </main>
 
-      <footer className="relative z-10 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 py-5">
+      <footer className="relative z-10 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 py-3.5">
         <div className="mx-auto max-w-7xl px-4 text-center sm:px-6 lg:px-8">
-          <p className="text-xs font-medium tracking-[0.02em] text-[var(--text-muted)] sm:text-sm">
-            SincronIF · IFBA Campus Irecê · Semiárido Baiano — ADS &amp; MIND
+          <p className="text-xs font-medium tracking-[0.02em] text-[var(--text-muted)]">
+            SincronIF · IFBA Campus Irecê
           </p>
         </div>
       </footer>

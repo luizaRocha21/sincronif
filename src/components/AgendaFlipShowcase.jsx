@@ -660,7 +660,7 @@ function FolhaAcessar({ folha, onEntrar, onVerAgendaPublica }) {
           onClick={onVerAgendaPublica}
           className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)]"
         >
-          <span>Visualizar Agenda do Mês (sem login)</span>
+          <span>Visualizar Agenda do Mês</span>
         </button>
 
         <button

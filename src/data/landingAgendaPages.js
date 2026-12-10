@@ -84,10 +84,10 @@ export const LANDING_AGENDA_PAGES = [
     caminhosAcesso: [
       {
         id: "publico",
-        selo: "Sem login",
+        selo: "Acesso aberto",
         titulo: "Agenda Pública do Mês (ADS e MIND)",
         descricao:
-          "Consulte o calendário oficial, feriados, eventos do campus e atividades estudantis sem precisar fazer login.",
+          "Consulte o calendário oficial, feriados, eventos do campus e atividades estudantis.",
         pontos: [
           "Filtro rápido por curso (ADS ou MIND)",
           "Navegação mensal leve e responsiva",
@@ -99,7 +99,7 @@ export const LANDING_AGENDA_PAGES = [
         selo: "Conta SincronIF",
         titulo: "Login ou Cadastro Institucional",
         descricao:
-          "Crie sua conta de estudante em segundos ou acesse com Google para desbloquear sua agenda diária, alertas de transporte e painel do seu perfil.",
+          "Crie sua conta em segundos ou acesse com Google para acompanhar sua agenda diária, alertas de transporte e painel do seu perfil.",
         pontos: [
           "Entrada por e-mail ou conta Google",
           "Painel ajustado ao seu papel no campus",

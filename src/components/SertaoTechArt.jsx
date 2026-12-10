@@ -4,81 +4,163 @@
  */
 
 /**
- * Fundo sutil de curvas topográficas orgânicas em tons de verde sálvia/oliva.
+ * Fundo abstrato moderno e leve para a Landing Page:
+ * Camada 1: formas orgânicas onduladas em degradê verde translúcido.
+ * Camada 2: feixe diagonal de linhas curvas paralelas sutis.
+ * Camada 3: detalhes geométricos discretos nos cantos para profundidade.
+ * Oculto automaticamente no tema [data-theme="alto-contraste"] via .landing-backdrop-svg.
  */
 export function TopographicBackdrop({ className = "" }) {
   return (
     <svg
       aria-hidden="true"
-      viewBox="0 0 1200 520"
+      viewBox="0 0 1440 820"
       fill="none"
       preserveAspectRatio="xMidYMid slice"
       xmlns="http://www.w3.org/2000/svg"
-      className={`pointer-events-none select-none ${className}`}
+      className={`landing-backdrop-svg pointer-events-none select-none ${className}`}
     >
-      {/* Curvas topográficas primárias */}
-      <g stroke="var(--color-sage)" strokeLinecap="round" fill="none">
+      <defs>
+        <linearGradient id="sincronifWaveTop" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="var(--landing-wave-1)" stopOpacity="0.58" />
+          <stop offset="55%" stopColor="var(--landing-wave-2)" stopOpacity="0.34" />
+          <stop offset="100%" stopColor="var(--landing-wave-3)" stopOpacity="0.08" />
+        </linearGradient>
+
+        <linearGradient id="sincronifWaveBottom" x1="100%" y1="100%" x2="0%" y2="0%">
+          <stop offset="0%" stopColor="var(--landing-wave-3)" stopOpacity="0.36" />
+          <stop offset="52%" stopColor="var(--landing-wave-1)" stopOpacity="0.44" />
+          <stop offset="100%" stopColor="var(--landing-wave-2)" stopOpacity="0.06" />
+        </linearGradient>
+
+        <linearGradient id="sincronifWaveCenter" x1="0%" y1="50%" x2="100%" y2="50%">
+          <stop offset="0%" stopColor="var(--landing-wave-2)" stopOpacity="0.22" />
+          <stop offset="50%" stopColor="var(--landing-wave-1)" stopOpacity="0.34" />
+          <stop offset="100%" stopColor="var(--landing-wave-3)" stopOpacity="0.18" />
+        </linearGradient>
+      </defs>
+
+      {/* Camada 1: 3 formas orgânicas fluidas/onduladas translúcidas */}
+      <g>
         <path
-          d="M-60 95 C 120 30, 290 150, 480 105 C 670 60, 810 -15, 1020 55 C 1120 88, 1185 118, 1260 92"
-          strokeWidth="1.2"
-          opacity="0.24"
+          d="M-80 -40 L 660 -40 C 590 120, 470 210, 310 250 C 170 285, 65 365, -80 430 Z"
+          fill="url(#sincronifWaveTop)"
         />
         <path
-          d="M-60 155 C 145 88, 305 215, 515 162 C 710 112, 855 42, 1055 112 C 1145 142, 1205 164, 1260 144"
+          d="M1520 860 L 760 860 C 840 700, 975 615, 1140 570 C 1290 530, 1410 435, 1520 340 Z"
+          fill="url(#sincronifWaveBottom)"
+        />
+        <path
+          d="M-80 610 C 180 510, 420 695, 730 590 C 1010 495, 1210 315, 1520 365 L 1520 610 C 1220 565, 1005 705, 710 765 C 405 825, 175 725, -80 790 Z"
+          fill="url(#sincronifWaveCenter)"
+        />
+      </g>
+
+      {/* Camada 2: feixe elegante de linhas curvas paralelas fluindo na diagonal */}
+      <g fill="none" strokeLinecap="round">
+        <path
+          d="M-90 650 C 210 535, 455 395, 745 315 C 1025 238, 1245 140, 1530 -10"
+          stroke="var(--green-mandacaru)"
+          strokeWidth="1.35"
+          opacity="0.15"
+        />
+        <path
+          d="M-90 682 C 218 567, 468 427, 760 347 C 1038 270, 1258 172, 1530 24"
+          stroke="var(--green-folha)"
+          strokeWidth="1.25"
+          opacity="0.19"
+        />
+        <path
+          d="M-90 714 C 226 599, 481 459, 775 379 C 1051 302, 1271 204, 1530 58"
+          stroke="var(--green-mandacaru)"
+          strokeWidth="1.2"
+          opacity="0.14"
+        />
+        <path
+          d="M-90 746 C 234 631, 494 491, 790 411 C 1064 334, 1284 236, 1530 92"
+          stroke="var(--green-folha)"
+          strokeWidth="1.15"
+          opacity="0.17"
+        />
+        <path
+          d="M-90 778 C 242 663, 507 523, 805 443 C 1077 366, 1297 268, 1530 126"
+          stroke="var(--green-mandacaru)"
+          strokeWidth="1.1"
+          opacity="0.12"
+        />
+        <path
+          d="M-90 810 C 250 695, 520 555, 820 475 C 1090 398, 1310 300, 1530 160"
+          stroke="var(--green-folha)"
+          strokeWidth="1.05"
+          opacity="0.14"
+        />
+      </g>
+
+      {/* Camada 3: detalhes geométricos sutis nos cantos */}
+      <g>
+        {/* Canto superior esquerdo */}
+        <circle
+          cx="116"
+          cy="118"
+          r="54"
+          stroke="var(--green-folha)"
           strokeWidth="1.2"
           opacity="0.22"
         />
-        <path
-          d="M-60 222 C 170 158, 330 285, 550 224 C 745 170, 900 105, 1090 176 C 1165 204, 1218 220, 1260 202"
+        <circle
+          cx="116"
+          cy="118"
+          r="30"
+          fill="var(--landing-wave-1)"
+          opacity="0.42"
+        />
+        <circle cx="192" cy="84" r="3.5" fill="var(--green-mandacaru)" opacity="0.2" />
+        <circle cx="208" cy="96" r="2.2" fill="var(--green-folha)" opacity="0.24" />
+        <circle cx="176" cy="102" r="2.2" fill="var(--green-folha)" opacity="0.18" />
+
+        {/* Canto superior direito */}
+        <circle
+          cx="1328"
+          cy="104"
+          r="42"
+          stroke="var(--green-mandacaru)"
+          strokeWidth="1.1"
+          strokeDasharray="4 6"
+          opacity="0.18"
+        />
+        <circle cx="1268" cy="148" r="3.2" fill="var(--green-folha)" opacity="0.24" />
+        <circle cx="1286" cy="162" r="2" fill="var(--green-mandacaru)" opacity="0.18" />
+
+        {/* Canto inferior esquerdo */}
+        <circle
+          cx="94"
+          cy="712"
+          r="64"
+          stroke="var(--green-mandacaru)"
+          strokeWidth="1.1"
+          opacity="0.14"
+        />
+        <circle cx="164" cy="744" r="3.2" fill="var(--green-folha)" opacity="0.24" />
+        <circle cx="182" cy="730" r="2.2" fill="var(--green-mandacaru)" opacity="0.18" />
+
+        {/* Canto inferior direito */}
+        <circle
+          cx="1342"
+          cy="704"
+          r="48"
+          fill="var(--landing-wave-2)"
+          opacity="0.28"
+        />
+        <circle
+          cx="1342"
+          cy="704"
+          r="72"
+          stroke="var(--green-folha)"
           strokeWidth="1.15"
           opacity="0.2"
         />
-        <path
-          d="M-60 296 C 185 234, 355 352, 585 290 C 780 238, 935 176, 1120 245 C 1185 268, 1228 282, 1260 268"
-          strokeWidth="1.15"
-          opacity="0.18"
-        />
-        <path
-          d="M-60 374 C 210 318, 390 422, 625 362 C 815 314, 970 255, 1150 322 C 1205 342, 1236 352, 1260 342"
-          strokeWidth="1.1"
-          opacity="0.16"
-        />
-        <path
-          d="M-60 452 C 235 404, 425 488, 665 436 C 855 395, 1005 344, 1175 402 C 1218 416, 1244 424, 1260 416"
-          strokeWidth="1.05"
-          opacity="0.14"
-        />
-      </g>
-
-      {/* Anéis topográficos fechados sutis (relevo do Planalto de Irecê) */}
-      <g stroke="var(--green-folha)" fill="none">
-        <path
-          d="M780 128 C 845 72, 995 76, 1042 138 C 1084 194, 1018 262, 922 266 C 824 270, 722 180, 780 128 Z"
-          strokeWidth="1.15"
-          opacity="0.16"
-        />
-        <path
-          d="M824 146 C 868 106, 968 110, 998 152 C 1024 188, 982 232, 918 234 C 852 236, 784 182, 824 146 Z"
-          strokeWidth="1.05"
-          opacity="0.14"
-        />
-        <path
-          d="M96 312 C 164 268, 294 276, 336 334 C 374 386, 314 446, 224 446 C 134 446, 34 352, 96 312 Z"
-          strokeWidth="1.1"
-          opacity="0.14"
-        />
-        <path
-          d="M142 334 C 188 304, 270 310, 296 346 C 320 378, 282 416, 224 416 C 166 416, 100 362, 142 334 Z"
-          strokeWidth="1"
-          opacity="0.12"
-        />
-      </g>
-
-      {/* Pontos discretos de referência cartográfica */}
-      <g fill="var(--color-primary)" opacity="0.22">
-        <circle cx="912" cy="178" r="2.5" />
-        <circle cx="222" cy="364" r="2.2" />
-        <circle cx="548" cy="224" r="2" />
+        <circle cx="1256" cy="688" r="3" fill="var(--green-mandacaru)" opacity="0.2" />
+        <circle cx="1240" cy="706" r="2" fill="var(--green-folha)" opacity="0.22" />
       </g>
     </svg>
   );

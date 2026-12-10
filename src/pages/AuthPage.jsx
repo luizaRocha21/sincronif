@@ -333,7 +333,7 @@ export default function AuthPage({
               >
                 {abaAtiva === "entrar"
                   ? "Entrar no SincronIF"
-                  : "Criar conta de estudante"}
+                  : "Criar conta"}
               </h1>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                 IFBA Campus Irecê · ADS &amp; MIND
@@ -539,7 +539,7 @@ export default function AuthPage({
                     autoComplete="email"
                     value={emailCadastro}
                     onChange={(e) => setEmailCadastro(e.target.value)}
-                    placeholder="estudante@ifba.edu.br"
+                    placeholder="seu.email@ifba.edu.br"
                     disabled={ocupandoRequisicao}
                     aria-invalid={Boolean(errosCampos.email)}
                     className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
