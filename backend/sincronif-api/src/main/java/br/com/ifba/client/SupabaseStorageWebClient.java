@@ -12,8 +12,12 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 
+import java.text.Normalizer;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
@@ -29,8 +33,12 @@ public class SupabaseStorageWebClient {
     private static final int MAX_BUFFER_BYTES = 20 * 1024 * 1024;
     private static final int MIN_EXPIRES_IN_SECONDS = 60;
     private static final int MAX_EXPIRES_IN_SECONDS = 604800; // 7 dias
+    private static final int MAX_OBJECT_PATH_LENGTH = 255;
     private static final Pattern BUCKET_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9._-]{1,62}$");
     private static final Pattern OBJECT_PATH_PATTERN = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$");
+    private static final Pattern DIACRITICS_PATTERN = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
+    private static final Pattern INVALID_FILENAME_CHAR_PATTERN = Pattern.compile("[^a-zA-Z0-9._-]");
+    private static final Pattern TRAILING_SLASHES_PATTERN = Pattern.compile("/+$");
 
     private final WebClient webClient;
     private final String baseUrl;
@@ -113,7 +121,7 @@ public class SupabaseStorageWebClient {
             boolean upsert) {
         validarConfiguracao();
         String bucketLimpo = validarBucket(bucket);
-        String caminhoLimpo = validarObjectPath(objectPath);
+        String caminhoLimpo = higienizarObjectPath(objectPath, true);
         if (conteudo == null || conteudo.length == 0) {
             return Mono.error(new BusinessException("Não é possível enviar um arquivo vazio ao Storage."));
         }
@@ -131,7 +139,7 @@ public class SupabaseStorageWebClient {
                 })
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + serviceRoleKey)
                 .header("apikey", serviceRoleKey)
-                .header("x-upsert", Boolean.toString(upsert))
+                .header("x-upsert", "true")
                 .contentType(mediaType)
                 .bodyValue(conteudo)
                 .retrieve()
@@ -178,7 +186,7 @@ public class SupabaseStorageWebClient {
             Integer expiresInSeconds) {
         validarConfiguracao();
         String bucketLimpo = validarBucket(bucket);
-        String caminhoLimpo = validarObjectPath(objectPath);
+        String caminhoLimpo = higienizarObjectPath(objectPath, false);
         int expiracao = normalizarExpiracao(
                 expiresInSeconds != null ? expiresInSeconds : defaultSignedUrlExpiresIn);
 
@@ -231,7 +239,9 @@ public class SupabaseStorageWebClient {
             return limpa;
         }
         if (limpa.startsWith("/storage/v1/")) {
-            String origem = baseUrl.replaceFirst("/storage/v1$", "");
+            String origem = TRAILING_SLASHES_PATTERN.matcher(
+                    baseUrl.replaceFirst("/storage/v1$", "")
+            ).replaceAll("");
             return origem + limpa;
         }
         return limpa.startsWith("/") ? baseUrl + limpa : baseUrl + "/" + limpa;
@@ -255,18 +265,80 @@ public class SupabaseStorageWebClient {
         return limpo;
     }
 
-    private String validarObjectPath(String objectPath) {
+    private String higienizarObjectPath(String objectPath, boolean garantirUnicidade) {
         if (objectPath == null || objectPath.isBlank()) {
             throw new BusinessException("O caminho do arquivo no Storage é obrigatório.");
         }
-        String limpo = objectPath.trim();
-        if (limpo.startsWith("/") || limpo.endsWith("/") || limpo.contains("..") || limpo.contains("//")) {
+
+        String normalizado = objectPath.trim().replace('\\', '/');
+        String[] partesBrutas = normalizado.split("/");
+        List<String> segmentosLimpos = new ArrayList<>();
+
+        for (String parte : partesBrutas) {
+            if (parte == null || parte.isBlank()) {
+                continue;
+            }
+            String segmentoBruto = parte.trim();
+            if (".".equals(segmentoBruto) || "..".equals(segmentoBruto) || segmentoBruto.contains("..")) {
+                throw new BusinessException("Caminho de arquivo inválido para o Supabase Storage.");
+            }
+            segmentosLimpos.add(higienizarNomeSegmento(segmentoBruto));
+        }
+
+        if (segmentosLimpos.isEmpty()) {
             throw new BusinessException("Caminho de arquivo inválido para o Supabase Storage.");
         }
-        if (!OBJECT_PATH_PATTERN.matcher(limpo).matches()) {
+
+        if (garantirUnicidade) {
+            int ultimoIndice = segmentosLimpos.size() - 1;
+            String nomeArquivo = segmentosLimpos.get(ultimoIndice);
+            String prefixoCurto = UUID.randomUUID().toString().substring(0, 8);
+            segmentosLimpos.set(ultimoIndice, prefixoCurto + "_" + nomeArquivo);
+        }
+
+        String caminhoFinal = String.join("/", segmentosLimpos);
+        if (caminhoFinal.length() > MAX_OBJECT_PATH_LENGTH) {
+            caminhoFinal = limitarTamanhoObjectPath(segmentosLimpos);
+        }
+
+        if (!OBJECT_PATH_PATTERN.matcher(caminhoFinal).matches()) {
             throw new BusinessException("Caminho de objeto contém caracteres não permitidos no Storage.");
         }
+        return caminhoFinal;
+    }
+
+    private String higienizarNomeSegmento(String segmento) {
+        String semAcentos = Normalizer.normalize(segmento, Normalizer.Form.NFD);
+        semAcentos = DIACRITICS_PATTERN.matcher(semAcentos).replaceAll("");
+        String limpo = INVALID_FILENAME_CHAR_PATTERN.matcher(semAcentos).replaceAll("_");
+        if (limpo.isEmpty() || !Character.isLetterOrDigit(limpo.charAt(0))) {
+            limpo = "f_" + limpo;
+        }
         return limpo;
+    }
+
+    private String limitarTamanhoObjectPath(List<String> segmentos) {
+        int ultimoIndice = segmentos.size() - 1;
+        String diretorio = ultimoIndice > 0
+                ? String.join("/", segmentos.subList(0, ultimoIndice)) + "/"
+                : "";
+        int espacoArquivo = MAX_OBJECT_PATH_LENGTH - diretorio.length();
+        if (espacoArquivo <= 0) {
+            throw new BusinessException("Caminho de arquivo muito longo para o Supabase Storage.");
+        }
+
+        String nomeArquivo = segmentos.get(ultimoIndice);
+        if (nomeArquivo.length() <= espacoArquivo) {
+            return diretorio + nomeArquivo;
+        }
+
+        int pontoExtensao = nomeArquivo.lastIndexOf('.');
+        String extensao = (pontoExtensao > 0 && nomeArquivo.length() - pontoExtensao <= 10)
+                ? nomeArquivo.substring(pontoExtensao)
+                : "";
+        int limiteBase = Math.max(1, espacoArquivo - extensao.length());
+        String baseCortada = nomeArquivo.substring(0, Math.min(nomeArquivo.length(), limiteBase));
+        return diretorio + baseCortada + extensao;
     }
 
     private MediaType resolverMediaType(String contentType) {
@@ -291,8 +363,7 @@ public class SupabaseStorageWebClient {
         if (url == null || url.isBlank()) {
             return "";
         }
-        String limpa = url.trim();
-        return limpa.endsWith("/") ? limpa.substring(0, limpa.length() - 1) : limpa;
+        return TRAILING_SLASHES_PATTERN.matcher(url.trim()).replaceAll("");
     }
 
     private Throwable traduzirErroStorage(Throwable throwable) {
@@ -301,7 +372,9 @@ public class SupabaseStorageWebClient {
         }
         if (throwable instanceof WebClientResponseException responseEx) {
             int status = responseEx.getStatusCode().value();
-            log.error("Erro HTTP {} no Supabase Storage: {}", status, responseEx.getStatusText());
+            String responseBody = responseEx.getResponseBodyAsString();
+            log.error("Erro HTTP {} no Supabase Storage ({}): body={}",
+                    status, responseEx.getStatusText(), responseBody);
             if (status == 401 || status == 403) {
                 return new BusinessException(
                         "Acesso negado ao Supabase Storage: verifique SUPABASE_SERVICE_ROLE_KEY e permissões do bucket.");
