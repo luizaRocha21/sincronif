@@ -614,7 +614,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       const totalPush = data?.total_push_enviados ?? 0;
 
       setAvisoReposicoes(
-        `Acordo aceito! Aula de reposição agendada automaticamente (${totalNotificados} pessoa(s) envolvida(s), ${totalPush} notificação(ões) enviada(s)).`
+        `Acordo aceito! Aula de reposição agendada (${totalNotificados} pessoa(s) envolvida(s), ${totalPush} notificação(ões) enviada(s)).`
       );
       setAcordoEmAceite(null);
       await carregarDadosReposicoes();
@@ -921,7 +921,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                       className="p-4 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] space-y-3"
                     >
                       <p className="text-xs font-semibold text-[var(--text-primary)]">
-                        Encerramento da negociação (atualiza automaticamente o status dos eventos em alinhamento)
+                        Encerramento da negociação
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
@@ -1298,9 +1298,6 @@ export default function CentralMediacaoDocente({ token = null }) {
                 <h3 className="text-base font-semibold text-[var(--text-primary)]">
                   Acordos de Liberação de Horário
                 </h3>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Ao aceitar a liberação, o sistema agenda automaticamente a aula de reposição e notifica os envolvidos.
-                </p>
               </div>
               <button
                 type="button"
@@ -1362,7 +1359,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                           )}
                           {acordo.sessao_gerada_id && (
                             <p className="text-xs font-semibold text-[var(--color-primary)]">
-                              Aula de reposição agendada automaticamente
+                              Aula de reposição agendada
                             </p>
                           )}
                         </div>

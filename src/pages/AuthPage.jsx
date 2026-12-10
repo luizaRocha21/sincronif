@@ -648,10 +648,6 @@ export default function AuthPage({
                   <span>Criar conta</span>
                 )}
               </button>
-
-              <p className="text-center text-xs text-[var(--text-muted)]">
-                O cadastro público cria automaticamente uma conta com perfil Estudante.
-              </p>
             </form>
           )}
 

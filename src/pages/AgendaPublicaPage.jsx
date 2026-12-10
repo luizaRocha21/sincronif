@@ -331,7 +331,7 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm text-[var(--text-secondary)]">
               Acompanhe o calendário institucional, aulas e eventos públicos dos cursos
-              ativos do IFBA Campus Irecê sem precisar fazer login.
+              ativos do IFBA Campus Irecê.
             </p>
           </div>
 

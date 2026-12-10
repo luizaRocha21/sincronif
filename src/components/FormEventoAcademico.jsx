@@ -675,9 +675,6 @@ export default function FormEventoAcademico({
           >
             {formulario.id ? "Editar evento acadêmico" : "Novo evento acadêmico"}
           </h2>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Verificação automática de conflitos em tempo real e sugestões de datas sem sobreposição.
-          </p>
         </div>
 
         <button
@@ -1102,18 +1099,18 @@ export default function FormEventoAcademico({
               className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
             />
             <span className="text-sm text-[var(--text-secondary)]">
-              Impacta outros horários (exibe aviso na agenda geral do curso)
+              Impacta outros horários
             </span>
           </label>
         </div>
 
-        {/* Painel de Checagem de Conflitos em Tempo Real */}
+        {/* Painel de Checagem de Conflitos */}
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Search className="w-4 h-4 text-[var(--text-secondary)] shrink-0" aria-hidden="true" />
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                Verificação automática de conflitos
+                Verificação de conflitos
               </h3>
             </div>
             <button
@@ -1128,7 +1125,7 @@ export default function FormEventoAcademico({
 
           {!formulario.data_evento ? (
             <p className="text-xs text-[var(--text-secondary)]">
-              Informe a data (e opcionalmente oferta/faixa horária) para checar conflitos em tempo real.
+              Informe a data para verificar conflitos.
             </p>
           ) : checandoConflitos ? (
             <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
@@ -1189,7 +1186,7 @@ export default function FormEventoAcademico({
                 <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--color-sage-soft)] px-3 py-2 text-xs text-[var(--text-primary)] flex items-center gap-2">
                   <ShieldAlert className="w-4 h-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
                   <span>
-                    Aviso de atendimento especializado (anônimo):{" "}
+                    Atendimento especializado:{" "}
                     <strong className="font-mono tabular-nums">
                       {analiseConflito.qtd_estudantes_napne ?? 0}
                     </strong>{" "}

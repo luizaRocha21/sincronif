@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
 import { sanitizarMensagemErro } from "../services/api.js";
-import MinhaRotinaForm from "./MinhaRotinaForm.jsx";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
@@ -521,7 +520,7 @@ export default function AgendaPessoalCamada4() {
         <div>
           <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--color-primary)]">
             <Clock className="h-4 w-4" />
-            <span>Agenda Pessoal · Privada</span>
+            <span>Agenda Pessoal</span>
           </div>
           <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)]">
             Agenda Pessoal, TCC e Horas Complementares
@@ -533,7 +532,7 @@ export default function AgendaPessoalCamada4() {
           className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-1"
         >
           {[
-            { id: "ROTINA", label: "Rotina & Agenda" },
+            { id: "ROTINA", label: "Agenda Pessoal" },
             { id: "TCC", label: "Marcos TCC" },
             { id: "PROGRESSO", label: "Estágio 200h & AC 100h" },
           ].map((aba) => (
@@ -589,8 +588,6 @@ export default function AgendaPessoalCamada4() {
 
       {abaAtiva === "ROTINA" && (
         <div className="space-y-6">
-          <MinhaRotinaForm />
-
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <form
               onSubmit={handleCriarEventoSubmit}
@@ -600,9 +597,6 @@ export default function AgendaPessoalCamada4() {
                 <h3 className="text-base font-semibold text-[var(--text-primary)]">
                   Novo Compromisso Pessoal
                 </h3>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Visível apenas para você na sua agenda pessoal.
-                </p>
               </div>
 
               <div>
@@ -843,13 +837,9 @@ export default function AgendaPessoalCamada4() {
             <div className="flex items-center gap-2 text-[var(--color-primary)]">
               <GraduationCap className="h-5 w-5" />
               <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                Gerar Marcos Automáticos de TCC
+                Gerar Marcos de TCC
               </h3>
             </div>
-            <p className="text-xs text-[var(--text-muted)]">
-              Calcula automaticamente Carta de Aceite (+15d do início), Plano de
-              TCC (+30d), Versão Preliminar (-15d da defesa) e Entrega Final.
-            </p>
 
             <div>
               <label

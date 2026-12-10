@@ -4,7 +4,6 @@ import {
   Clock,
   RefreshCw,
   Search,
-  ShieldCheck,
   Users,
   X,
 } from "lucide-react";
@@ -292,19 +291,6 @@ export default function ModalVisibilidadeCruzada({
 
         {/* Corpo com scroll interno */}
         <div className="p-5 space-y-4 overflow-y-auto flex-1">
-          {/* Aviso de minimização LGPD */}
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-3 text-xs text-[var(--text-secondary)] flex items-start gap-2.5">
-            <ShieldCheck
-              className="w-4 h-4 shrink-0 text-[var(--color-primary)] mt-0.5"
-              aria-hidden="true"
-            />
-            <span>
-              Exibição restrita aos estudantes matriculados nas suas turmas impactados por este
-              evento. Dados pessoais sensíveis (cidade, transporte, atendimento especializado e
-              agenda pessoal) permanecem protegidos.
-            </span>
-          </div>
-
           {/* Barra de filtros */}
           <div className="flex flex-col md:flex-row md:items-center gap-3">
             {!docenteId && docentes.length > 0 && (

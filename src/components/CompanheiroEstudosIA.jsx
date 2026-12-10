@@ -614,11 +614,6 @@ export default function CompanheiroEstudosIA() {
                 Gerar Plano de Estudos Semanal
               </h3>
             </div>
-            <p className="text-xs text-[var(--text-muted)]">
-              Cruza provas, atividades da turma, marcos de TCC, sua rotina de
-              transporte e janelas disponíveis para gerar blocos editáveis na
-              sua agenda pessoal.
-            </p>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
@@ -725,7 +720,7 @@ export default function CompanheiroEstudosIA() {
                     onChange={handleFormPlanoChange}
                     className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                   />
-                  <span>Salvar automaticamente na agenda pessoal</span>
+                  <span>Salvar na agenda pessoal</span>
                 </label>
                 <label className="inline-flex items-center gap-2 cursor-pointer">
                   <input

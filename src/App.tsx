@@ -397,7 +397,7 @@ function SincronIfRouter() {
               { id: "rotina", rotulo: "Minha Rotina" },
               { id: "resumo", rotulo: "Resumo do Dia" },
               { id: "suap", rotulo: "Importar Print SUAP" },
-              { id: "pessoal", rotulo: "Agenda Pessoal (Camada 4)" },
+              { id: "pessoal", rotulo: "Agenda Pessoal" },
             ].map((aba) => (
               <button
                 key={aba.id}
@@ -541,7 +541,7 @@ function SincronIfRouter() {
                   : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
               }`}
             >
-              Calendário em Quatro Camadas
+              Calendário Acadêmico
             </button>
           </div>
 

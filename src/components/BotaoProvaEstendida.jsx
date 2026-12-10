@@ -186,9 +186,6 @@ export default function BotaoProvaEstendida({
                 Confirmar extensão de +{minutosSelecionados} minutos
                 {eventoTitulo ? ` — ${eventoTitulo}` : ""}
               </p>
-              <p className="mt-0.5 text-[var(--text-muted)]">
-                Docentes do horário seguinte com alunos em comum receberão uma notificação automaticamente.
-              </p>
             </div>
             <button
               type="button"

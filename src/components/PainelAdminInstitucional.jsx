@@ -1205,10 +1205,6 @@ export default function PainelAdminInstitucional() {
               <h2 className="text-base font-bold text-[var(--text-primary)]">
                 Registrar Mandato do Diretório Acadêmico (DA)
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Concede permissão temporária vinculada ao perfil estudantil existente,
-                com expiração automática na data de término (sem conta duplicada).
-              </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
@@ -1402,7 +1398,7 @@ export default function PainelAdminInstitucional() {
                   <span className="font-mono text-[var(--text-primary)]">
                     diario_suap,matricula_suap,nome,email
                   </span>
-                  . Se houver erro em qualquer linha, nenhuma matrícula do arquivo é importada.
+                  .
                 </p>
               </div>
               <button

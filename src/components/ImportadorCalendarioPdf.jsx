@@ -551,9 +551,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
           Importador de Calendário Acadêmico em PDF
         </h2>
         <p className="text-sm text-[var(--text-secondary)]">
-          Envie o PDF oficial do IFBA Campus Irecê para leitura automática das
-          datas, revise tudo na tabela editável e publique no Calendário
-          Institucional.
+          Envie o PDF do calendário acadêmico para revisar e publicar as datas.
         </p>
       </header>
 
@@ -600,10 +598,6 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
               1. Envio do PDF Oficial
             </h3>
-            <p className="text-xs text-[var(--text-muted)]">
-              O arquivo é salvo com segurança e analisado para montar a prévia
-              revisável das datas.
-            </p>
           </div>
           <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
             Máx. 15 MB · PDF
@@ -1098,8 +1092,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
             <span className="text-xs text-[var(--text-muted)]">
-              {progressoPublicacao ||
-                "A publicação grava o período, os dias especiais e os sábados letivos no Calendário Institucional."}
+              {progressoPublicacao || ""}
             </span>
             <button
               type="submit"

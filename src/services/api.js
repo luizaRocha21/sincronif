@@ -52,11 +52,17 @@ const MENSAGEM_ERRO_CONEXAO =
 const MENSAGEM_ERRO_NAO_AUTENTICADO =
   "Sua sessão expirou ou requer acesso. Entre novamente para continuar.";
 const MENSAGEM_ERRO_SEM_PERMISSAO =
-  "Você não tem permissão para realizar esta ação.";
+  "Você não tem permissão para acessar esta área.";
 const MENSAGEM_ERRO_INSTABILIDADE =
   "Ocorreu uma instabilidade temporária. Tente novamente em instantes.";
 const MENSAGEM_ERRO_VALIDACAO =
   "Revise as informações preenchidas e tente novamente.";
+
+const PADRAO_CODIGO_PAPEL_INTERNO =
+  /\b(SUPER_ADMIN|ADMIN_CURSO|MEMBRO_DA|DOCENTE|ESTUDANTE|REPRESENTANTE_TURMA)\b/;
+
+const PADRAO_PERMISSAO_OU_ROTA =
+  /(acesso negado|forbidden|sem permissão|\/(?:estudantes|usuarios|docentes|cursos|mandatos-da|ofertas-disciplina|sessoes-aula|eventos-pessoais|alertas-deslocamento)(?:\/[a-z0-9_-]+)*)/i;
 
 const PADRAO_ERRO_TECNICO =
   /(https?:\/\/|localhost:\d+|failed to fetch|networkerror|load failed|err_connection|econnrefused|cors|bearer|authorization|jwt|idtoken|oauth|http\s*\d{3}|internal server error|bad gateway|service unavailable|gateway timeout|api está em execução|unexpected token|syntaxerror|typeerror|exception|stacktrace|<!doctype|<html)/i;
@@ -87,6 +93,13 @@ export function sanitizarMensagemErro(mensagemBruta, status = 0) {
       return "As informações solicitadas não foram encontradas.";
     }
     return status === 0 ? MENSAGEM_ERRO_CONEXAO : MENSAGEM_ERRO_INSTABILIDADE;
+  }
+
+  if (
+    PADRAO_CODIGO_PAPEL_INTERNO.test(texto) ||
+    PADRAO_PERMISSAO_OU_ROTA.test(texto)
+  ) {
+    return MENSAGEM_ERRO_SEM_PERMISSAO;
   }
 
   if (PADRAO_ERRO_TECNICO.test(texto)) {
@@ -465,7 +478,20 @@ export function listarAlertasDeslocamento({ page = 0, size = 100, cursoId, dataR
   );
 }
 
-// --- Perfis de Estudante (Minha Rotina) ---
+// --- Perfis de Estudante (Minha Rotina e Gestão) ---
+export function buscarMeuPerfilEstudante() {
+  return apiRequest("/estudantes/meu-perfil", {
+    method: "GET",
+  });
+}
+
+export function atualizarMeuPerfilEstudante(perfilPayload) {
+  return apiRequest("/estudantes/meu-perfil", {
+    method: "PUT",
+    body: JSON.stringify(perfilPayload),
+  });
+}
+
 export function listarPerfisEstudante({ page = 0, size = 50, cursoId, turmaBaseId } = {}) {
   return apiRequest(
     `/estudantes/findall${montarQueryString({ page, size, cursoId, turmaBaseId })}`,
@@ -520,6 +546,8 @@ const api = {
   listarSessoesAula,
   alterarStatusSessaoAula,
   listarAlertasDeslocamento,
+  buscarMeuPerfilEstudante,
+  atualizarMeuPerfilEstudante,
   listarPerfisEstudante,
   atualizarPerfilEstudante,
 };

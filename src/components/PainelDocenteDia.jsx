@@ -242,10 +242,7 @@ export default function PainelDocenteDia() {
       }
 
       const rotulo = ROTULOS_STATUS[novoStatus]?.texto || "Atualizada";
-      const detalheCascata = resposta?.recalculo_cascata_executado
-        ? " Os alertas de deslocamento do dia foram atualizados automaticamente."
-        : "";
-      setAvisoOperacao(`Aula marcada como ${rotulo}.${detalheCascata}`);
+      setAvisoOperacao(`Aula marcada como ${rotulo}.`);
     } catch (erro) {
       setErroOperacao(
         erro?.message || "Não foi possível alterar o status da sessão de aula."
@@ -331,7 +328,7 @@ export default function PainelDocenteDia() {
             />
             <div className="text-xs sm:text-sm text-[var(--text-secondary)]">
               <span className="font-semibold text-[var(--text-primary)]">
-                Aula Única (impacto anônimo de deslocamento):
+                Aula Única:
               </span>{" "}
               <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
                 {qtdAulaUnica}

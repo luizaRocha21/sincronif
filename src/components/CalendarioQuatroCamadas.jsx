@@ -122,7 +122,7 @@ const CONFIG_CAMADAS = [
     id: "CAMADA_4",
     codigo: "Pessoal",
     nome: "Agenda Pessoal",
-    descricao: "Compromissos privados (visíveis apenas para você)",
+    descricao: "Compromissos pessoais",
     classeAtiva:
       "border-[var(--color-primary)] bg-[var(--color-sage-soft)] text-[var(--text-primary)]",
     classeEtiqueta:
@@ -1085,7 +1085,7 @@ export default function CalendarioQuatroCamadas({
                 className="p-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] space-y-3"
               >
                 <p className="text-xs font-semibold text-[var(--color-primary)]">
-                  Compromisso privado (visível apenas para você)
+                  Novo compromisso pessoal
                 </p>
                 <div>
                   <label

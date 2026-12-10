@@ -91,7 +91,7 @@ export const LANDING_AGENDA_PAGES = [
         pontos: [
           "Filtro rápido por curso (ADS ou MIND)",
           "Navegação mensal leve e responsiva",
-          "Consulta aberta com privacidade preservada",
+          "Calendário mensal sempre atualizado",
         ],
       },
       {

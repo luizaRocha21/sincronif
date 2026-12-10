@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Save, ShieldCheck } from "lucide-react";
+import { AlertCircle, CheckCircle2, Save } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
 import {
-  atualizarPerfilEstudante,
-  listarPerfisEstudante,
+  atualizarMeuPerfilEstudante,
+  buscarMeuPerfilEstudante,
 } from "../services/api.js";
 
 const CIDADES_TERRITORIO_IRECE = [
@@ -31,7 +31,7 @@ const MEIOS_TRANSPORTE = [
 
 /**
  * Formulário de rotina de deslocamento do estudante (cidade, horário de saída e transporte).
- * Integrado a GET /estudantes/findall e PUT /estudantes/update com proteção LGPD explícita.
+ * Integrado exclusivamente a GET /estudantes/meu-perfil e PUT /estudantes/meu-perfil.
  */
 export default function MinhaRotinaForm({
   perfilEstudanteInicial = null,
@@ -47,12 +47,12 @@ export default function MinhaRotinaForm({
 
   const [perfilBase, setPerfilBase] = useState(perfilEstudanteInicial);
   const [cidadeResidencia, setCidadeResidencia] = useState(
-    perfilEstudanteInicial?.cidadeResidencia || "Irecê"
+    perfilEstudanteInicial?.cidadeResidencia || ""
   );
   const [horarioSaidaCasa, setHorarioSaidaCasa] = useState(
     perfilEstudanteInicial?.horarioSaidaCasa
       ? String(perfilEstudanteInicial.horarioSaidaCasa).slice(0, 5)
-      : "16:30"
+      : ""
   );
   const [meioTransporte, setMeioTransporte] = useState(
     perfilEstudanteInicial?.meioTransporte || MEIOS_TRANSPORTE[0]
@@ -60,12 +60,12 @@ export default function MinhaRotinaForm({
   const [utilizaTransporteIntermunicipal, setUtilizaTransporteIntermunicipal] =
     useState(Boolean(perfilEstudanteInicial?.utilizaTransporteIntermunicipal));
   const [tempoMedioDeslocamentoMin, setTempoMedioDeslocamentoMin] = useState(
-    perfilEstudanteInicial?.tempoMedioDeslocamentoMin ?? 30
+    perfilEstudanteInicial?.tempoMedioDeslocamentoMin ?? ""
   );
 
   const preencherFormularioComPerfil = useCallback((perfil) => {
     setPerfilBase(perfil);
-    setCidadeResidencia(perfil.cidadeResidencia || "Irecê");
+    setCidadeResidencia(perfil.cidadeResidencia || "");
     setHorarioSaidaCasa(
       perfil.horarioSaidaCasa ? String(perfil.horarioSaidaCasa).slice(0, 5) : ""
     );
@@ -73,7 +73,17 @@ export default function MinhaRotinaForm({
     setUtilizaTransporteIntermunicipal(
       Boolean(perfil.utilizaTransporteIntermunicipal)
     );
-    setTempoMedioDeslocamentoMin(perfil.tempoMedioDeslocamentoMin ?? 15);
+    setTempoMedioDeslocamentoMin(perfil.tempoMedioDeslocamentoMin ?? "");
+  }, []);
+
+  const limparFormularioEmBranco = useCallback(() => {
+    setPerfilBase(null);
+    setCidadeResidencia("");
+    setHorarioSaidaCasa("");
+    setMeioTransporte(MEIOS_TRANSPORTE[0]);
+    setUtilizaTransporteIntermunicipal(false);
+    setTempoMedioDeslocamentoMin("");
+    setErroGeral("");
   }, []);
 
   const carregarPerfilEstudante = useCallback(async () => {
@@ -86,26 +96,37 @@ export default function MinhaRotinaForm({
     setCarregando(true);
     setErroGeral("");
     try {
-      const resposta = await listarPerfisEstudante({ size: 50 });
-      const lista = Array.isArray(resposta?.content) ? resposta.content : [];
-      const encontrado = usuario?.usuarioId
-        ? lista.find((p) => p.usuarioId === usuario.usuarioId) || lista[0] || null
-        : lista[0] || null;
+      const perfil = await buscarMeuPerfilEstudante();
 
-      if (encontrado) {
-        preencherFormularioComPerfil(encontrado);
+      if (perfil && typeof perfil === "object" && Object.keys(perfil).length > 0) {
+        preencherFormularioComPerfil(perfil);
       } else {
-        setPerfilBase(null);
+        limparFormularioEmBranco();
       }
     } catch (erro) {
-      setErroGeral(
-        erro?.message ||
-          "Não foi possível carregar os dados da sua rotina de deslocamento."
-      );
+      const mensagem = String(erro?.message || "").toLowerCase();
+      const perfilAindaNaoPreenchido =
+        erro?.status === 404 ||
+        (erro?.status === 400 &&
+          (mensagem.includes("não encontrado") ||
+            mensagem.includes("nao encontrado")));
+
+      if (perfilAindaNaoPreenchido) {
+        limparFormularioEmBranco();
+      } else {
+        setErroGeral(
+          erro?.message ||
+            "Não foi possível carregar os dados da sua rotina de deslocamento."
+        );
+      }
     } finally {
       setCarregando(false);
     }
-  }, [perfilEstudanteInicial, usuario, preencherFormularioComPerfil]);
+  }, [
+    perfilEstudanteInicial,
+    preencherFormularioComPerfil,
+    limparFormularioEmBranco,
+  ]);
 
   useEffect(() => {
     carregarPerfilEstudante();
@@ -173,7 +194,8 @@ export default function MinhaRotinaForm({
       validacao.meioTransporte = "Selecione ou informe o meio de transporte.";
     }
 
-    const tempoNumerico = Number(tempoMedioDeslocamentoMin);
+    const tempoNumerico =
+      tempoMedioDeslocamentoMin === "" ? 0 : Number(tempoMedioDeslocamentoMin);
     if (Number.isNaN(tempoNumerico) || tempoNumerico < 0) {
       validacao.tempoMedioDeslocamentoMin =
         "O tempo médio de deslocamento não pode ser negativo.";
@@ -184,37 +206,30 @@ export default function MinhaRotinaForm({
       return;
     }
 
-    if (!perfilBase?.id) {
-      setErroGeral(
-        "Não encontramos um perfil de estudante vinculado à sua conta. Procure a coordenação do curso para concluir seu vínculo."
-      );
-      return;
-    }
-
     setErrosCampos({});
     setSalvando(true);
 
     const payload = {
-      id: perfilBase.id,
-      usuarioId: perfilBase.usuarioId,
-      cursoId: perfilBase.cursoId,
-      turmaBaseId: perfilBase.turmaBaseId ?? null,
-      matriculaSuap: perfilBase.matriculaSuap,
-      semestreIngresso: perfilBase.semestreIngresso,
-      semestreAtual: perfilBase.semestreAtual ?? 1,
+      id: perfilBase?.id ?? 0,
+      usuarioId: perfilBase?.usuarioId ?? usuario?.usuarioId ?? 0,
+      cursoId: perfilBase?.cursoId ?? usuario?.cursoId ?? 1,
+      turmaBaseId: perfilBase?.turmaBaseId ?? null,
+      matriculaSuap: perfilBase?.matriculaSuap || "PENDENTE",
+      semestreIngresso: perfilBase?.semestreIngresso || "2026.1",
+      semestreAtual: perfilBase?.semestreAtual ?? 1,
       cidadeResidencia: cidadeResidencia.trim(),
       utilizaTransporteIntermunicipal: Boolean(utilizaTransporteIntermunicipal),
       tempoMedioDeslocamentoMin: Math.round(tempoNumerico),
       horarioSaidaCasa: horarioSaidaCasa || null,
       meioTransporte: meioTransporte.trim(),
-      acompanhamentoNapne: Boolean(perfilBase.acompanhamentoNapne),
-      janelasEstudoJson: perfilBase.janelasEstudoJson ?? null,
-      ehRepresentanteTurma: Boolean(perfilBase.ehRepresentanteTurma),
-      ativo: perfilBase.ativo ?? true,
+      acompanhamentoNapne: Boolean(perfilBase?.acompanhamentoNapne),
+      janelasEstudoJson: perfilBase?.janelasEstudoJson ?? null,
+      ehRepresentanteTurma: Boolean(perfilBase?.ehRepresentanteTurma),
+      ativo: perfilBase?.ativo ?? true,
     };
 
     try {
-      await atualizarPerfilEstudante(payload);
+      await atualizarMeuPerfilEstudante(payload);
       setPerfilBase(payload);
       setSucesso(
         "Sua rotina de deslocamento foi salva. Os avisos antes do embarque considerarão seu novo horário de saída."
@@ -253,19 +268,6 @@ export default function MinhaRotinaForm({
           Informe sua cidade, horário de saída e meio de transporte para receber
           avisos no momento certo antes do embarque.
         </p>
-      </div>
-
-      {/* Garantia de privacidade */}
-      <div className="mb-6 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] px-4 py-3 text-xs sm:text-sm text-[var(--text-secondary)] flex items-start gap-2.5">
-        <ShieldCheck
-          className="w-4 h-4 shrink-0 text-[var(--color-primary)] mt-0.5"
-          aria-hidden="true"
-        />
-        <span>
-          <strong className="text-[var(--text-primary)]">Privacidade garantida:</strong> docentes nunca visualizam
-          seu nome, cidade ou transporte individual. Apenas contagens anônimas e o
-          menor horário de saída da turma são exibidos.
-        </span>
       </div>
 
       {sucesso && (

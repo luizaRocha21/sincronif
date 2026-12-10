@@ -405,10 +405,7 @@ export default function ImportadorPrintSuap({
           Importador de Grade por Print do SUAP
         </h2>
         <p className="text-sm text-[var(--text-muted)]">
-          Envie o print da sua grade no SUAP. O SincronIF traduz os códigos
-          N12, N34 e N56 para os horários reais do campus (17:20–18:50,
-          18:50–20:20 e 20:30–22:00) e vincula matrículas oficiais ou locais
-          mescláveis.
+          Envie o print da sua grade no SUAP para conferir e confirmar seus horários.
         </p>
       </header>
 
@@ -587,7 +584,7 @@ export default function ImportadorPrintSuap({
               oficiais ·{" "}
               {resultadoExtracao.total_matriculas_locais_criadas +
                 resultadoExtracao.total_matriculas_locais_mescladas}{" "}
-              locais mescláveis
+              da grade pessoal
             </div>
           </div>
 
