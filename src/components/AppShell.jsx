@@ -313,7 +313,7 @@ export default function AppShell({
             SincronIF · IFBA Campus Irecê
           </span>
           <span>
-            Agenda Acadêmica Multi-Curso · ADS &amp; MIND
+            Agenda Acadêmica · Cursos Superiores
           </span>
         </div>
       </footer>

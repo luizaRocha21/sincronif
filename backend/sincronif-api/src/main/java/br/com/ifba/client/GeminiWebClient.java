@@ -388,8 +388,9 @@ public class GeminiWebClient {
     }
 
     private BusinessException erroApiKeyAusente() {
+        log.error("Integração Gemini indisponível: configure a variável de ambiente GEMINI_API_KEY no servidor.");
         return new BusinessException(
-                "Integração Gemini indisponível: configure a variável de ambiente GEMINI_API_KEY no servidor.");
+                "O assistente de leitura automática está temporariamente indisponível. Tente novamente em instantes.");
     }
 
     private String limparBlocosMarkdownJson(String texto) {
