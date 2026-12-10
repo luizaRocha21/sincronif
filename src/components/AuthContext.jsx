@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import {
+  ApiError,
   autenticarUsuario,
   definirTokenAutenticacao,
+  sanitizarMensagemErro,
   validarSessaoAtual,
 } from "../services/api.js";
 
@@ -39,7 +41,9 @@ export default function AuthProvider({ children }) {
   function concluirLogin(loginResponseDto, loginFallback = "") {
     const jwt = loginResponseDto?.token || null;
     if (!jwt) {
-      throw new Error("Resposta de autenticação inválida: token JWT ausente.");
+      throw new Error(
+        "Não foi possível concluir seu acesso agora. Tente entrar novamente em alguns instantes."
+      );
     }
 
     definirTokenAutenticacao(jwt);
@@ -76,8 +80,18 @@ export default function AuthProvider({ children }) {
       const resposta = await autenticarUsuario({ login, senha });
       return concluirLogin(resposta, login);
     } catch (erro) {
-      setErroAuth(erro?.message || "Não foi possível realizar a autenticação.");
-      throw erro;
+      const mensagemAmigavel = sanitizarMensagemErro(
+        erro?.message,
+        erro?.status
+      );
+      setErroAuth(mensagemAmigavel);
+      throw new ApiError(mensagemAmigavel, {
+        status: erro?.status || 0,
+        fields: erro?.fields || {},
+        timestamp: erro?.timestamp || null,
+        isNetworkError: Boolean(erro?.isNetworkError),
+        data: erro?.data || null,
+      });
     } finally {
       setCarregandoAuth(false);
     }

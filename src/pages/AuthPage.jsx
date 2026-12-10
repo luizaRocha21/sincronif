@@ -13,7 +13,11 @@ import { useAuth } from "../components/AuthContext.jsx";
 import { useTheme } from "../components/ThemeContext.jsx";
 import SincronIFLogo from "../components/SincronIFLogo.jsx";
 import ThemeSwitcher from "../components/ThemeSwitcher.jsx";
-import { autenticarComGoogle, registrarUsuario } from "../services/api.js";
+import {
+  autenticarComGoogle,
+  registrarUsuario,
+  sanitizarMensagemErro,
+} from "../services/api.js";
 
 const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim();
 const GOOGLE_GSI_SCRIPT_URL = "https://accounts.google.com/gsi/client";
@@ -76,9 +80,11 @@ export default function AuthPage({
 
   const tratarCredencialGoogle = useCallback(
     async (respostaGsi) => {
-      const idToken = respostaGsi?.credential;
-      if (!idToken) {
-        setErroGeral("Não foi possível obter a credencial da conta Google.");
+      const credencialGoogle = respostaGsi?.credential;
+      if (!credencialGoogle) {
+        setErroGeral(
+          "Não foi possível concluir o acesso com sua conta Google. Tente novamente."
+        );
         return;
       }
 
@@ -87,12 +93,15 @@ export default function AuthPage({
       setErrosCampos({});
 
       try {
-        const respostaApi = await autenticarComGoogle(idToken);
-        const dadosUsuario = concluirLogin(respostaApi);
+        const respostaLogin = await autenticarComGoogle(credencialGoogle);
+        const dadosUsuario = concluirLogin(respostaLogin);
         finalizarAutenticacao(dadosUsuario);
       } catch (erro) {
         setErroGeral(
-          erro?.message || "Não foi possível autenticar com a conta Google."
+          sanitizarMensagemErro(
+            erro?.message,
+            erro?.status
+          ) || "Não foi possível entrar com sua conta Google agora. Tente novamente."
         );
       } finally {
         setEnviandoGoogle(false);
@@ -227,7 +236,10 @@ export default function AuthPage({
       });
       finalizarAutenticacao(dadosUsuario);
     } catch (erro) {
-      setErroGeral(erro?.message || "Credenciais inválidas.");
+      setErroGeral(
+        sanitizarMensagemErro(erro?.message, erro?.status) ||
+          "E-mail ou senha inválidos. Verifique seus dados e tente novamente."
+      );
       if (erro?.fields && Object.keys(erro.fields).length > 0) {
         setErrosCampos(erro.fields);
       }
@@ -274,7 +286,8 @@ export default function AuthPage({
       finalizarAutenticacao(dadosUsuario);
     } catch (erro) {
       setErroGeral(
-        erro?.message || "Não foi possível concluir o cadastro agora."
+        sanitizarMensagemErro(erro?.message, erro?.status) ||
+          "Não foi possível concluir o cadastro agora. Tente novamente em instantes."
       );
       if (erro?.fields && Object.keys(erro.fields).length > 0) {
         setErrosCampos(erro.fields);
@@ -642,23 +655,22 @@ export default function AuthPage({
             </form>
           )}
 
-          {/* Divisor "ou" */}
-          <div className="my-6 flex items-center gap-3" aria-hidden="true">
-            <span className="h-px flex-1 bg-[var(--border-subtle)]" />
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              ou
-            </span>
-            <span className="h-px flex-1 bg-[var(--border-subtle)]" />
-          </div>
+          {/* Acesso Google (exibido apenas quando ativo no ambiente) */}
+          {GOOGLE_CLIENT_ID && (
+            <>
+              <div className="my-6 flex items-center gap-3" aria-hidden="true">
+                <span className="h-px flex-1 bg-[var(--border-subtle)]" />
+                <span className="text-xs font-medium text-[var(--text-muted)]">
+                  ou
+                </span>
+                <span className="h-px flex-1 bg-[var(--border-subtle)]" />
+              </div>
 
-          {/* Acesso Google */}
-          <div>
-            {GOOGLE_CLIENT_ID ? (
               <div className="flex flex-col items-center gap-2">
                 {enviandoGoogle && (
                   <p className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
                     <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
-                    <span>Validando conta Google...</span>
+                    <span>Entrando com sua conta Google...</span>
                   </p>
                 )}
                 <div
@@ -667,54 +679,17 @@ export default function AuthPage({
                 />
                 {!googlePronto && !erroCarregamentoGoogle && (
                   <p className="text-xs text-[var(--text-muted)]">
-                    Carregando botão de acesso Google...
+                    Carregando acesso com Google...
                   </p>
                 )}
                 {erroCarregamentoGoogle && (
                   <p className="text-center text-xs text-[var(--color-danger)]">
-                    Não foi possível carregar o script do Google Identity Services.
+                    O acesso com Google está indisponível no momento. Tente entrar com e-mail e senha.
                   </p>
                 )}
               </div>
-            ) : (
-              <div>
-                <button
-                  type="button"
-                  disabled
-                  aria-disabled="true"
-                  className="inline-flex w-full min-h-[46px] cursor-not-allowed items-center justify-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 py-3 text-sm font-medium text-[var(--text-muted)] opacity-75"
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    className="h-4 w-4 shrink-0"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <path
-                      fill="currentColor"
-                      d="M21.8 12.23c0-.72-.06-1.41-.18-2.07H12v3.92h5.5a4.7 4.7 0 0 1-2.04 3.08v2.56h3.3c1.93-1.78 3.04-4.4 3.04-7.49Z"
-                    />
-                    <path
-                      fill="currentColor"
-                      d="M12 22c2.76 0 5.08-.91 6.77-2.48l-3.3-2.56c-.92.62-2.09.99-3.47.99-2.67 0-4.93-1.8-5.74-4.22H2.85v2.64A10.22 10.22 0 0 0 12 22Z"
-                    />
-                    <path
-                      fill="currentColor"
-                      d="M6.26 13.73a6.14 6.14 0 0 1 0-3.46V7.63H2.85a10.22 10.22 0 0 0 0 8.74l3.41-2.64Z"
-                    />
-                    <path
-                      fill="currentColor"
-                      d="M12 6.05c1.5 0 2.85.52 3.91 1.53l2.93-2.93C17.07 2.99 14.76 2 12 2A10.22 10.22 0 0 0 2.85 7.63l3.41 2.64C7.07 7.85 9.33 6.05 12 6.05Z"
-                    />
-                  </svg>
-                  <span>Continuar com Google</span>
-                </button>
-                <p className="mt-2 text-center text-xs text-[var(--text-muted)]">
-                  Configure VITE_GOOGLE_CLIENT_ID para ativar o acesso Google
-                </p>
-              </div>
-            )}
-          </div>
+            </>
+          )}
         </section>
       </main>
     </div>

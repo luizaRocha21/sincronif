@@ -485,7 +485,7 @@ export default function ResumoDiaEstudante() {
                         ? mapaDisciplinas.get(oferta.disciplina_id)
                         : null;
                       const infoStatus = STATUS_DESCRICAO[sessao.status] || {
-                        rotulo: sessao.status,
+                        rotulo: "Programada",
                         classe: "text-[var(--text-secondary)]",
                         ponto: "bg-[var(--color-sage)]",
                       };

@@ -44,9 +44,19 @@ const ABAS_ADMIN = [
 ];
 
 const TURNOS = ["MATUTINO", "VESPERTINO", "NOTURNO", "INTEGRAL"];
+const ROTULOS_TURNO = {
+  MATUTINO: "Matutino",
+  VESPERTINO: "Vespertino",
+  NOTURNO: "Noturno",
+  INTEGRAL: "Integral",
+};
+function formatarTurno(turno) {
+  return ROTULOS_TURNO[turno] || "Não informado";
+}
+
 const MAX_CSV_BYTES = 2 * 1024 * 1024;
 const EXEMPLO_CSV =
-  "diario_suap,matricula_suap,nome,email\nADS-2026-1-PRG04,2024101001,Maria Silva,maria.silva@ifba.edu.br";
+  "diario_suap,matricula_suap,nome,email\nADS-2026-1-BD01,2024101001,Maria Silva,maria.silva@ifba.edu.br";
 
 function formatarHora(valor) {
   if (!valor) {
@@ -175,7 +185,7 @@ export default function PainelAdminInstitucional() {
     } catch (erro) {
       setErroGeral(
         erro?.message ||
-          "Não foi possível carregar os cadastros institucionais da API."
+          "Não foi possível carregar os cadastros institucionais agora."
       );
     } finally {
       setCarregando(false);
@@ -382,10 +392,10 @@ export default function PainelAdminInstitucional() {
     try {
       const resposta = await gerarSessoesOferta(ofertaId);
       setMensagemSucesso(
-        `Oferta #${ofertaId}: ${resposta?.total_sessoes_geradas ?? 0} sessão(ões) gerada(s) (${resposta?.total_sessoes_ignoradas_existentes ?? 0} já existente(s)).`
+        `Oferta #${ofertaId}: ${resposta?.total_sessoes_geradas ?? 0} aula(s) gerada(s) (${resposta?.total_sessoes_ignoradas_existentes ?? 0} já existente(s)).`
       );
     } catch (erro) {
-      tratarErroApi(erro, "Não foi possível gerar as sessões para esta oferta.");
+      tratarErroApi(erro, "Não foi possível gerar as aulas para esta oferta.");
     } finally {
       setGerandoOfertaId(null);
     }
@@ -506,7 +516,7 @@ export default function PainelAdminInstitucional() {
     } catch (erro) {
       tratarErroApi(
         erro,
-        "A importação falhou e foi revertida integralmente (rollback transacional)."
+        "A importação não pôde ser concluída e nenhuma alteração foi aplicada. Verifique o arquivo e tente novamente."
       );
     } finally {
       setEnviando(false);
@@ -659,7 +669,7 @@ export default function PainelAdminInstitucional() {
                 >
                   {TURNOS.map((t) => (
                     <option key={t} value={t}>
-                      {t}
+                      {formatarTurno(t)}
                     </option>
                   ))}
                 </select>
@@ -726,7 +736,7 @@ export default function PainelAdminInstitucional() {
                       <td className="py-3 px-4 font-mono tabular-nums text-[var(--text-secondary)]">
                         {curso.codigo}
                       </td>
-                      <td className="py-3 px-4 text-[var(--text-secondary)]">{curso.turnoPadrao}</td>
+                      <td className="py-3 px-4 text-[var(--text-secondary)]">{formatarTurno(curso.turnoPadrao)}</td>
                       <td className="py-3 px-4 text-right">
                         <button
                           type="button"
@@ -789,7 +799,7 @@ export default function PainelAdminInstitucional() {
                 >
                   {TURNOS.map((t) => (
                     <option key={t} value={t}>
-                      {t}
+                      {formatarTurno(t)}
                     </option>
                   ))}
                 </select>
@@ -814,7 +824,7 @@ export default function PainelAdminInstitucional() {
                   {formatarHora(resultadoTraducao.horaFim)}
                 </span>
                 <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
-                <span>{resultadoTraducao.turno}</span>
+                <span>{formatarTurno(resultadoTraducao.turno)}</span>
                 {resultadoTraducao.descricao && (
                   <>
                     <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
@@ -866,7 +876,7 @@ export default function PainelAdminInstitucional() {
                 >
                   {TURNOS.map((t) => (
                     <option key={t} value={t}>
-                      {t}
+                      {formatarTurno(t)}
                     </option>
                   ))}
                 </select>
@@ -937,7 +947,7 @@ export default function PainelAdminInstitucional() {
                       <td className="py-3 px-4 font-mono font-semibold text-[var(--color-primary)]">
                         {faixa.codigo}
                       </td>
-                      <td className="py-3 px-4 text-[var(--text-secondary)]">{faixa.turno}</td>
+                      <td className="py-3 px-4 text-[var(--text-secondary)]">{formatarTurno(faixa.turno)}</td>
                       <td className="py-3 px-4 font-mono tabular-nums text-[var(--text-primary)]">
                         {formatarHora(faixa.horaInicio)}–{formatarHora(faixa.horaFim)}
                       </td>
@@ -1067,7 +1077,7 @@ export default function PainelAdminInstitucional() {
                   type="text"
                   value={ofertaForm.diarioSuap}
                   onChange={handleAlterarOfertaCampo}
-                  placeholder="Ex.: ADS-2026-1-PRG04"
+                  placeholder="Ex.: ADS-2026-1-BD01"
                   className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] font-mono text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
@@ -1161,7 +1171,7 @@ export default function PainelAdminInstitucional() {
                             <span>
                               {gerandoOfertaId === oferta.id
                                 ? "Gerando..."
-                                : "Gerar sessões"}
+                                : "Gerar aulas"}
                             </span>
                           </button>
                           <button
@@ -1215,7 +1225,7 @@ export default function PainelAdminInstitucional() {
                   <option value="">Selecione...</option>
                   {estudantes.map((e) => (
                     <option key={e.id} value={e.id}>
-                      Matrícula {e.matriculaSuap} (ID #{e.id})
+                      Matrícula {e.matriculaSuap}
                     </option>
                   ))}
                 </select>
@@ -1384,7 +1394,7 @@ export default function PainelAdminInstitucional() {
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-[var(--text-primary)]">
-                  Importação Transacional de Matrículas (CSV SUAP)
+                  Importação em Lote de Matrículas (CSV SUAP)
                 </h2>
                 <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)]">
                   Envie um arquivo <span className="font-mono">.csv</span> (até 2 MB) ou
@@ -1392,7 +1402,7 @@ export default function PainelAdminInstitucional() {
                   <span className="font-mono text-[var(--text-primary)]">
                     diario_suap,matricula_suap,nome,email
                   </span>
-                  . Em caso de erro em qualquer linha, o lote inteiro sofre rollback.
+                  . Se houver erro em qualquer linha, nenhuma matrícula do arquivo é importada.
                 </p>
               </div>
               <button
@@ -1409,7 +1419,7 @@ export default function PainelAdminInstitucional() {
                 htmlFor="csv-arquivo-matriculas"
                 className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
               >
-                Arquivo CSV (UTF-8)
+                Arquivo CSV
               </label>
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <input

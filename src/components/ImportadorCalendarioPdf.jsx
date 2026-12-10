@@ -11,6 +11,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
+import { sanitizarMensagemErro } from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
@@ -48,6 +49,13 @@ function criarIdLocal() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function obterRotuloDiaSemana(diaEnum) {
+  const encontrado = DIAS_SEMANA_SABADO.find(
+    (item) => item.enumValue === String(diaEnum || "").toUpperCase()
+  );
+  return encontrado ? encontrado.label : "Segunda-feira";
+}
+
 async function extrairRespostaErro(response) {
   const texto = await response.text();
   let corpo = null;
@@ -59,10 +67,10 @@ async function extrairRespostaErro(response) {
 
   return {
     status: response.status,
-    mensagem:
-      corpo?.message ||
-      corpo?.error ||
-      `Falha na comunicação com o servidor (HTTP ${response.status}).`,
+    mensagem: sanitizarMensagemErro(
+      corpo?.message || corpo?.error,
+      response.status
+    ),
     fields:
       corpo?.fields && typeof corpo.fields === "object" ? corpo.fields : {},
   };
@@ -265,11 +273,11 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
         Array.isArray(dados.avisos_revisao) ? dados.avisos_revisao : []
       );
       setMensagemSucesso(
-        "PDF processado com sucesso. Revise os dados abaixo antes de publicar na Camada 1."
+        "PDF processado com sucesso. Revise os dados abaixo antes de publicar no Calendário Institucional."
       );
     } catch {
       setErroGeral(
-        "Erro de rede ao enviar o PDF do calendário para extração."
+        "Não foi possível enviar o PDF do calendário agora. Tente novamente em alguns instantes."
       );
     } finally {
       setExtraindo(false);
@@ -376,7 +384,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
     }
 
     setPublicando(true);
-    setProgressoPublicacao("Publicando período letivo na Camada 1...");
+    setProgressoPublicacao("Publicando período letivo no Calendário Institucional...");
 
     const headersJson = {
       "Content-Type": "application/json",
@@ -430,7 +438,10 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               modalidadeId: modalidadeAlvo,
               dataReferencia: dia.data_referencia,
               tipoDia: dia.tipo_dia,
-              titulo: dia.titulo?.trim() || dia.tipo_dia,
+              titulo:
+                dia.titulo?.trim() ||
+                TIPOS_DIA_OPCOES.find((opt) => opt.value === dia.tipo_dia)?.label ||
+                "Evento institucional",
               descricao: dia.descricao?.trim() || null,
               ehDiaLetivo: Boolean(dia.eh_dia_letivo),
             }),
@@ -440,7 +451,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
         if (!respDia.ok) {
           const erro = await extrairRespostaErro(respDia);
           setErroGeral(
-            `Erro ao publicar dia ${dia.data_referencia}: ${erro.mensagem}`
+            `Não foi possível publicar o dia ${dia.data_referencia}: ${erro.mensagem}`
           );
           setErrosCampos(erro.fields);
           return;
@@ -464,7 +475,9 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               modalidadeId: modalidadeAlvo,
               dataReferencia: sabado.data_sabado,
               tipoDia: "SABADO_LETIVO",
-              titulo: `Sábado Letivo (Referência ${sabado.dia_semana_referencia})`,
+              titulo: `Sábado Letivo (Referência ${obterRotuloDiaSemana(
+                sabado.dia_semana_referencia
+              )})`,
               descricao: sabado.observacao?.trim() || null,
               ehDiaLetivo: true,
             }),
@@ -508,7 +521,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
 
       setPublicadoComSucesso(true);
       setMensagemSucesso(
-        `Camada 1 publicada: período ${periodoSalvo.codigo}, ${diasPublicados} dia(s) especial(is) e ${sabadosPublicados} sábado(s) letivo(s).`
+        `Calendário Institucional publicado: período ${periodoSalvo.codigo}, ${diasPublicados} dia(s) especial(is) e ${sabadosPublicados} sábado(s) letivo(s).`
       );
       if (typeof onPublicado === "function") {
         onPublicado({
@@ -519,7 +532,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
       }
     } catch {
       setErroGeral(
-        "Erro de rede ao publicar o calendário revisado na Camada 1."
+        "Não foi possível publicar o calendário revisado agora. Tente novamente em alguns instantes."
       );
     } finally {
       setPublicando(false);
@@ -532,14 +545,15 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
       <header className="flex flex-col gap-1 border-b border-[var(--border-subtle)] pb-4">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--color-primary)]">
           <CalendarDays className="h-4 w-4" aria-hidden="true" />
-          <span>Camada 1 · Calendário Institucional (RF05)</span>
+          <span>Calendário Institucional · IFBA Campus Irecê</span>
         </div>
         <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
           Importador de Calendário Acadêmico em PDF
         </h2>
         <p className="text-sm text-[var(--text-secondary)]">
-          Envie o PDF oficial do IFBA Campus Irecê para extração assistida por
-          IA, revise todas as datas em tabela editável e publique na Camada 1.
+          Envie o PDF oficial do IFBA Campus Irecê para leitura automática das
+          datas, revise tudo na tabela editável e publique no Calendário
+          Institucional.
         </p>
       </header>
 
@@ -587,8 +601,8 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               1. Envio do PDF Oficial
             </h3>
             <p className="text-xs text-[var(--text-muted)]">
-              O arquivo é armazenado no Supabase Storage e analisado para montar
-              a prévia revisável.
+              O arquivo é salvo com segurança e analisado para montar a prévia
+              revisável das datas.
             </p>
           </div>
           <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
@@ -704,19 +718,11 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                 2. Revisão Editável antes da Publicação
               </h3>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Bucket:{" "}
-                <span className="font-mono text-[var(--text-secondary)]">
-                  {metadadosExtracao.storage_bucket || "—"}
-                </span>{" "}
-                · Objeto:{" "}
-                <span className="font-mono text-[var(--text-secondary)]">
-                  {metadadosExtracao.storage_object_path || "—"}
-                </span>{" "}
-                · Status:{" "}
+                Status:{" "}
                 <span className="font-semibold text-[var(--color-primary)]">
                   {publicadoComSucesso
-                    ? "Publicado na Camada 1"
-                    : "Aguardando revisão humana"}
+                    ? "Publicado no Calendário Institucional"
+                    : "Aguardando revisão antes da publicação"}
                 </span>
               </p>
             </div>
@@ -1093,7 +1099,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
             <span className="text-xs text-[var(--text-muted)]">
               {progressoPublicacao ||
-                "A publicação grava o período, os dias especiais e os sábados letivos na Camada 1."}
+                "A publicação grava o período, os dias especiais e os sábados letivos no Calendário Institucional."}
             </span>
             <button
               type="submit"
@@ -1108,7 +1114,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               ) : (
                 <>
                   <Send className="h-4 w-4" aria-hidden="true" />
-                  <span>Publicar na Camada 1</span>
+                  <span>Publicar no Calendário Institucional</span>
                 </>
               )}
             </button>

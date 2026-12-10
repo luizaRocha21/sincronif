@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
+import { sanitizarMensagemErro } from "../services/api.js";
 import MinhaRotinaForm from "./MinhaRotinaForm.jsx";
 
 const API_BASE_URL = (
@@ -25,9 +26,27 @@ const CATEGORIAS_EVENTO = [
   { value: "ATIVIDADE_COMPLEMENTAR", label: "Atividade Complementar (100h)" },
 ];
 
+const ROTULOS_MARCO_TCC = {
+  CARTA_ACEITE: "Carta de Aceite",
+  PLANO_TCC: "Plano de TCC",
+  VERSAO_PRELIMINAR: "Versão Preliminar",
+  DEFESA: "Defesa",
+  ENTREGA_FINAL: "Entrega Final",
+};
+
+function formatarCodigoMarcoTcc(codigo) {
+  if (!codigo) return "";
+  if (ROTULOS_MARCO_TCC[codigo]) return ROTULOS_MARCO_TCC[codigo];
+  return String(codigo)
+    .toLowerCase()
+    .split("_")
+    .map((p) => (p ? p[0].toUpperCase() + p.slice(1) : ""))
+    .join(" ");
+}
+
 function rotuloCategoria(categoria) {
   const encontrado = CATEGORIAS_EVENTO.find((c) => c.value === categoria);
-  return encontrado ? encontrado.label : categoria || "Geral";
+  return encontrado ? encontrado.label : "Compromisso Geral";
 }
 
 function formatarHoraCurta(hora) {
@@ -66,10 +85,10 @@ async function extrairRespostaErro(response) {
 
   return {
     status: response.status,
-    mensagem:
-      corpo?.message ||
-      corpo?.error ||
-      `Falha ao comunicar com o servidor (HTTP ${response.status}).`,
+    mensagem: sanitizarMensagemErro(
+      corpo?.message || corpo?.error,
+      response.status
+    ),
     fields:
       corpo?.fields && typeof corpo.fields === "object" ? corpo.fields : {},
   };
@@ -153,7 +172,9 @@ export default function AgendaPessoalCamada4() {
       const data = await response.json();
       setEventos(Array.isArray(data?.content) ? data.content : []);
     } catch {
-      setErroGeral("Não foi possível carregar sua agenda pessoal (Camada 4).");
+      setErroGeral(
+        "Não foi possível carregar sua agenda pessoal agora. Tente novamente em alguns instantes."
+      );
     } finally {
       setCarregandoEventos(false);
     }
@@ -273,13 +294,15 @@ export default function AgendaPessoalCamada4() {
         descricao: "",
         carga_horaria_horas: "",
       }));
-      setMensagemSucesso("Compromisso salvo na sua Camada 4.");
+      setMensagemSucesso("Compromisso salvo na sua agenda pessoal.");
       await Promise.all([
         carregarEventos(filtroCategoria),
         carregarProgressoComplementar(),
       ]);
     } catch {
-      setErroGeral("Erro de rede ao salvar compromisso pessoal.");
+      setErroGeral(
+        "Não foi possível salvar o compromisso pessoal agora. Tente novamente em alguns instantes."
+      );
     } finally {
       setSalvandoEvento(false);
     }
@@ -318,7 +341,9 @@ export default function AgendaPessoalCamada4() {
         carregarProgressoComplementar(),
       ]);
     } catch {
-      setErroGeral("Erro de rede ao atualizar status do evento.");
+      setErroGeral(
+        "Não foi possível atualizar o status do compromisso agora. Tente novamente em alguns instantes."
+      );
     }
   }
 
@@ -340,7 +365,9 @@ export default function AgendaPessoalCamada4() {
         carregarProgressoComplementar(),
       ]);
     } catch {
-      setErroGeral("Erro de rede ao excluir evento pessoal.");
+      setErroGeral(
+        "Não foi possível remover o compromisso pessoal agora. Tente novamente em alguns instantes."
+      );
     }
   }
 
@@ -399,7 +426,9 @@ export default function AgendaPessoalCamada4() {
       );
       await carregarEventos(filtroCategoria);
     } catch {
-      setErroGeral("Erro de rede ao gerar marcos de TCC.");
+      setErroGeral(
+        "Não foi possível gerar os marcos de TCC agora. Tente novamente em alguns instantes."
+      );
     } finally {
       setGerandoTcc(false);
     }
@@ -454,7 +483,9 @@ export default function AgendaPessoalCamada4() {
         carregarEventos(filtroCategoria),
       ]);
     } catch {
-      setErroGeral("Erro de rede ao registrar horas complementares/estágio.");
+      setErroGeral(
+        "Não foi possível registrar as horas agora. Tente novamente em alguns instantes."
+      );
     } finally {
       setSalvandoHoras(false);
     }
@@ -490,7 +521,7 @@ export default function AgendaPessoalCamada4() {
         <div>
           <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--color-primary)]">
             <Clock className="h-4 w-4" />
-            <span>Camada 4 · Agenda Privada Isolada por Usuário</span>
+            <span>Agenda Pessoal · Privada</span>
           </div>
           <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)]">
             Agenda Pessoal, TCC e Horas Complementares
@@ -498,7 +529,7 @@ export default function AgendaPessoalCamada4() {
         </div>
 
         <nav
-          aria-label="Seções da Camada 4"
+          aria-label="Seções da Agenda Pessoal"
           className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-1"
         >
           {[
@@ -570,7 +601,7 @@ export default function AgendaPessoalCamada4() {
                   Novo Compromisso Pessoal
                 </h3>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Visível apenas para você na Camada 4.
+                  Visível apenas para você na sua agenda pessoal.
                 </p>
               </div>
 
@@ -703,7 +734,7 @@ export default function AgendaPessoalCamada4() {
                 ) : (
                   <>
                     <Plus className="h-4 w-4" />
-                    <span>Adicionar à Camada 4</span>
+                    <span>Adicionar à agenda pessoal</span>
                   </>
                 )}
               </button>
@@ -996,7 +1027,7 @@ export default function AgendaPessoalCamada4() {
                         <p className="mt-0.5 font-mono text-xs tabular-nums text-[var(--color-primary)]">
                           Prazo: {marco.data_evento}
                           {marco.codigo_marco_tcc
-                            ? ` · ${marco.codigo_marco_tcc}`
+                            ? ` · ${formatarCodigoMarcoTcc(marco.codigo_marco_tcc)}`
                             : ""}
                           {" · "}
                           {marco.concluido ? "Entregue" : "Pendente"}

@@ -9,6 +9,7 @@ import {
   ScanLine,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
+import { sanitizarMensagemErro } from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
@@ -38,6 +39,13 @@ function formatarHoraCurta(hora) {
   return String(hora).slice(0, 5);
 }
 
+function formatarDiaSemanaCurto(diaEnum) {
+  const encontrado = DIAS_SEMANA_GRADE.find(
+    (d) => d.key === String(diaEnum || "").toUpperCase()
+  );
+  return encontrado ? encontrado.label : diaEnum || "";
+}
+
 async function extrairRespostaErro(response) {
   const texto = await response.text();
   let corpo = null;
@@ -49,10 +57,10 @@ async function extrairRespostaErro(response) {
 
   return {
     status: response.status,
-    mensagem:
-      corpo?.message ||
-      corpo?.error ||
-      `Falha ao comunicar com a API (HTTP ${response.status}).`,
+    mensagem: sanitizarMensagemErro(
+      corpo?.message || corpo?.error,
+      response.status
+    ),
     fields:
       corpo?.fields && typeof corpo.fields === "object" ? corpo.fields : {},
   };
@@ -222,7 +230,9 @@ export default function ImportadorPrintSuap({
         "Print do SUAP processado. Confira os horários corrigidos (17:20–22:00) e confirme sua grade."
       );
     } catch {
-      setErroGeral("Erro de rede ao enviar o print do SUAP.");
+      setErroGeral(
+        "Não foi possível enviar a imagem agora. Tente novamente em alguns instantes."
+      );
     } finally {
       setExtraindo(false);
     }
@@ -338,7 +348,9 @@ export default function ImportadorPrintSuap({
         });
       }
     } catch {
-      setErroGeral("Erro de rede ao confirmar a grade importada.");
+      setErroGeral(
+        "Não foi possível confirmar sua grade agora. Tente novamente em alguns instantes."
+      );
     } finally {
       setConfirmando(false);
     }
@@ -387,7 +399,7 @@ export default function ImportadorPrintSuap({
       <header className="flex flex-col gap-1 border-b border-[var(--border-subtle)] pb-4">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--color-primary)]">
           <Clock className="h-4 w-4" aria-hidden="true" />
-          <span>Horário Real Campus Irecê · 17:20–22:00 (RF07)</span>
+          <span>Horário Real Campus Irecê · 17:20–22:00</span>
         </div>
         <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
           Importador de Grade por Print do SUAP
@@ -681,7 +693,7 @@ export default function ImportadorPrintSuap({
                       <th className="py-2 pr-3">Disciplina / Diário</th>
                       <th className="py-2 pr-3">Vínculo</th>
                       <th className="py-2 pr-3">Horários Corrigidos</th>
-                      <th className="py-2 text-right">Alertas Push</th>
+                      <th className="py-2 text-right">Notificações</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -716,7 +728,7 @@ export default function ImportadorPrintSuap({
                         <td className="py-2.5 pr-3 text-xs text-[var(--text-secondary)]">
                           <span className="font-semibold text-[var(--color-primary)]">
                             {item.mesclavel
-                              ? "Local mesclável (PRINT_SUAP_LOCAL)"
+                              ? "Grade pessoal (importada do print)"
                               : "Matrícula Oficial"}
                           </span>
                           {Array.isArray(item.codigos_nao_reconhecidos) &&
@@ -733,7 +745,7 @@ export default function ImportadorPrintSuap({
                             ? item.horarios_resolvidos
                                 .map(
                                   (h) =>
-                                    `${h.dia_semana} ${h.codigo_faixa} (${formatarHoraCurta(
+                                    `${formatarDiaSemanaCurto(h.dia_semana)} ${h.codigo_faixa} (${formatarHoraCurta(
                                       h.hora_inicio
                                     )}–${formatarHoraCurta(h.hora_fim)})`
                                 )

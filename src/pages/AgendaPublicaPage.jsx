@@ -27,10 +27,10 @@ const MESES_PT_BR = [
   "Dezembro",
 ];
 
-const ROTULOS_CAMADA = {
-  CAMADA_1: "Camada 1 · Institucional",
-  CAMADA_2A: "Camada 2A · Aulas",
-  CAMADA_2B: "Camada 2B · Curso",
+const ROTULOS_ORIGEM = {
+  CAMADA_1: "Institucional",
+  CAMADA_2A: "Aulas",
+  CAMADA_2B: "Curso e DA",
 };
 
 const ROTULOS_STATUS = {
@@ -324,7 +324,7 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
         <section className="flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-sm font-semibold text-[var(--color-primary)]">
-              Consulta Pública · Camadas 1, 2A e 2B
+              IFBA Campus Irecê · Calendário Aberto
             </p>
             <h1 className="mt-1 font-[var(--font-display)] text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
               Agenda Pública do Mês
@@ -647,8 +647,8 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
               <p className="mt-1 text-xs tabular-nums text-[var(--text-muted)]">
                 {eventosDoDia.length}{" "}
                 {eventosDoDia.length === 1
-                  ? "registro público nesta data"
-                  : "registros públicos nesta data"}
+                  ? "evento nesta data"
+                  : "eventos nesta data"}
               </p>
             </div>
 
@@ -664,7 +664,7 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
             ) : eventosDoDia.length === 0 ? (
               <div className="mt-5">
                 <p className="text-sm text-[var(--text-secondary)]">
-                  Nenhum evento público registrado para esta data com o filtro atual.
+                  Nenhum evento programado para esta data com o filtro atual.
                 </p>
 
                 {diasComEventosNoMes.length > 0 && (
@@ -697,10 +697,10 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
               <ul className="mt-4 divide-y divide-[var(--border-subtle)]">
                 {eventosDoDia.map((evento) => {
                   const categoria = classificarCategoriaVisual(evento);
-                  const rotuloCamada =
-                    ROTULOS_CAMADA[evento.camada] || evento.camada || "Agenda pública";
+                  const rotuloOrigem =
+                    ROTULOS_ORIGEM[evento.camada] || "Calendário do Campus";
                   const rotuloStatus =
-                    ROTULOS_STATUS[evento.status] || evento.status || "Confirmado";
+                    ROTULOS_STATUS[evento.status] || "Confirmado";
 
                   return (
                     <li key={evento.id} className="py-4 first:pt-0 last:pb-0">
@@ -726,7 +726,7 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                       </h4>
 
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
-                        <span>{rotuloCamada}</span>
+                        <span>{rotuloOrigem}</span>
                         <span aria-hidden="true">·</span>
                         <span>{evento.cursoCodigo || "Campus"}</span>
                         <span aria-hidden="true">·</span>

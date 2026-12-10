@@ -8,7 +8,10 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { obterTokenAutenticacao } from "../services/api.js";
+import {
+  obterTokenAutenticacao,
+  sanitizarMensagemErro,
+} from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
@@ -136,16 +139,17 @@ export default function ModalVisibilidadeCruzada({
 
       if (!resposta.ok) {
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível consultar alunos impactados (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
 
       setDadosImpacto(data);
     } catch (err) {
       setErro(
-        err?.message || "Erro ao carregar a lista de estudantes impactados pelo evento."
+        sanitizarMensagemErro(
+          err?.message ||
+            "Não foi possível carregar a lista de estudantes impactados pelo evento."
+        )
       );
       setDadosImpacto(null);
     } finally {
@@ -253,7 +257,7 @@ export default function ModalVisibilidadeCruzada({
           <div>
             <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
               <span className="font-semibold text-[var(--color-primary)]">
-                Visibilidade Cruzada (RF14)
+                Estudantes Impactados
               </span>
               {dataEventoExibicao && (
                 <>
@@ -296,8 +300,8 @@ export default function ModalVisibilidadeCruzada({
             />
             <span>
               Exibição restrita aos estudantes matriculados nas suas turmas impactados por este
-              evento da Camada 2. Dados sensíveis (cidade, transporte, NAPNE e agenda pessoal)
-              são omitidos conforme a LGPD.
+              evento. Dados pessoais sensíveis (cidade, transporte, atendimento especializado e
+              agenda pessoal) permanecem protegidos.
             </span>
           </div>
 

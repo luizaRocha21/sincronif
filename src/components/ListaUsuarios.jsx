@@ -4,16 +4,16 @@ import { listarUsuarios } from "../services/api.js";
 import PaginacaoControles from "./PaginacaoControles.jsx";
 
 const ROTULOS_PAPEL = {
-  SUPER_ADMIN: "Super Administrador",
-  ADMIN_CURSO: "Admin. de Curso",
+  SUPER_ADMIN: "Administração Geral",
+  ADMIN_CURSO: "Coordenação de Curso",
   DOCENTE: "Docente",
   REPRESENTANTE_TURMA: "Representante de Turma",
-  MEMBRO_DA: "Membro DA",
+  MEMBRO_DA: "Diretório Acadêmico (DA)",
   ESTUDANTE: "Estudante",
 };
 
 function formatarPapel(papel) {
-  return ROTULOS_PAPEL[papel] || papel || "Não informado";
+  return ROTULOS_PAPEL[papel] || "Não informado";
 }
 
 function obterIniciais(nomeCompleto) {
@@ -160,7 +160,7 @@ export default function ListaUsuarios({ chaveAtualizacao = 0, onNovoUsuario }) {
             </h2>
             <p className="mt-1 text-sm text-[var(--text-secondary)] tabular-nums">
               {carregando
-                ? "Consultando registros no servidor..."
+                ? "Carregando usuários..."
                 : `${totalElementos} ${totalElementos === 1 ? "conta registrada" : "contas registradas"} no campus`}
             </p>
           </div>

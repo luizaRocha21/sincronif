@@ -18,13 +18,21 @@ import SincronIFLogo from "./SincronIFLogo.jsx";
 import ThemeSwitcher from "./ThemeSwitcher.jsx";
 
 export const ROTULOS_PAPEL = {
-  ESTUDANTE: "Estudante",
-  REPRESENTANTE_TURMA: "Estudante",
+  SUPER_ADMIN: "Administração Geral",
+  ADMIN_CURSO: "Coordenação de Curso",
   MEMBRO_DA: "Diretório Acadêmico",
   DOCENTE: "Docente",
-  ADMIN_CURSO: "Coordenação",
-  SUPER_ADMIN: "Super Admin",
+  ESTUDANTE: "Estudante",
+  REPRESENTANTE_TURMA: "Estudante",
 };
+
+export function obterRotuloPapel(papelPrincipal, possuiMandatoDa = false) {
+  const papelNormalizado = String(papelPrincipal || "").toUpperCase();
+  if (ROTULOS_PAPEL[papelNormalizado]) {
+    return ROTULOS_PAPEL[papelNormalizado];
+  }
+  return possuiMandatoDa ? "Diretório Acadêmico" : "Estudante";
+}
 
 const MENUS_POR_PAPEL = {
   ESTUDANTE: [
@@ -34,7 +42,7 @@ const MENUS_POR_PAPEL = {
   ],
   MEMBRO_DA: [
     { id: "minha-agenda", rotulo: "Minha Agenda", icone: CalendarDays },
-    { id: "eventos-da", rotulo: "Eventos do DA (Camada 2B)", icone: Users },
+    { id: "eventos-da", rotulo: "Eventos Estudantis", icone: Users },
     { id: "rotina-suap", rotulo: "Minha Rotina & SUAP", icone: GraduationCap },
     { id: "materiais-ia", rotulo: "Materiais & IA", icone: BookOpen },
   ],
@@ -46,13 +54,13 @@ const MENUS_POR_PAPEL = {
   ],
   ADMIN_CURSO: [
     { id: "minha-agenda", rotulo: "Minha Agenda", icone: CalendarDays },
-    { id: "calendario-ia", rotulo: "Calendário & IA", icone: FileText },
+    { id: "calendario-ia", rotulo: "Calendário do Campus", icone: FileText },
     { id: "gestao-academica", rotulo: "Gestão Acadêmica", icone: Settings2 },
     { id: "usuarios-auditoria", rotulo: "Usuários & Auditoria", icone: LayoutDashboard },
   ],
   SUPER_ADMIN: [
     { id: "minha-agenda", rotulo: "Minha Agenda", icone: CalendarDays },
-    { id: "calendario-ia", rotulo: "Calendário & IA", icone: FileText },
+    { id: "calendario-ia", rotulo: "Calendário do Campus", icone: FileText },
     { id: "gestao-academica", rotulo: "Gestão Acadêmica", icone: Settings2 },
     { id: "usuarios-auditoria", rotulo: "Usuários & Auditoria", icone: LayoutDashboard },
   ],
@@ -108,9 +116,7 @@ export default function AppShell({
     usuario.mandatosDaVigentesCursos.length > 0;
 
   const papelPrincipal = usuario?.papelPrincipal || "ESTUDANTE";
-  const rotuloPapel =
-    ROTULOS_PAPEL[papelPrincipal] ||
-    (possuiMandatoDa ? "Diretório Acadêmico" : "Estudante");
+  const rotuloPapel = obterRotuloPapel(papelPrincipal, possuiMandatoDa);
 
   const itensMenu = obterMenusPorPapel(papelPrincipal, possuiMandatoDa);
   const nomeUsuario = usuario?.nomeCompleto || usuario?.login || "Usuário";
@@ -291,7 +297,7 @@ export default function AppShell({
             className="h-3.5 w-3.5 shrink-0 text-[var(--color-warning)]"
           />
           <span>
-            Modo offline ativo — exibindo os últimos dados disponíveis em cache.
+            Sem conexão no momento — exibindo as informações mais recentes salvas.
           </span>
         </div>
       )}
@@ -307,7 +313,7 @@ export default function AppShell({
             SincronIF · IFBA Campus Irecê
           </span>
           <span>
-            Gestão Acadêmica Multi-Curso (ADS &amp; MIND) · Conformidade LGPD
+            Agenda Acadêmica Multi-Curso · ADS &amp; MIND
           </span>
         </div>
       </footer>

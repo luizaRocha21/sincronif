@@ -186,7 +186,7 @@ export default function MinhaRotinaForm({
 
     if (!perfilBase?.id) {
       setErroGeral(
-        "Nenhum perfil estudantil vinculado foi localizado para salvar a rotina. Cadastre ou selecione um perfil estudantil no servidor."
+        "Não encontramos um perfil de estudante vinculado à sua conta. Procure a coordenação do curso para concluir seu vínculo."
       );
       return;
     }
@@ -217,7 +217,7 @@ export default function MinhaRotinaForm({
       await atualizarPerfilEstudante(payload);
       setPerfilBase(payload);
       setSucesso(
-        "Sua rotina de deslocamento foi salva. Os alertas agregados de cutoff considerarão seu novo horário de saída."
+        "Sua rotina de deslocamento foi salva. Os avisos antes do embarque considerarão seu novo horário de saída."
       );
       if (onSalvo) {
         onSalvo(payload);
@@ -250,19 +250,19 @@ export default function MinhaRotinaForm({
           Minha Rotina de Deslocamento
         </h2>
         <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-          Informe sua cidade, horário de saída e meio de transporte para calibrar
-          os alertas de cutoff antes do embarque.
+          Informe sua cidade, horário de saída e meio de transporte para receber
+          avisos no momento certo antes do embarque.
         </p>
       </div>
 
-      {/* Garantia de privacidade LGPD */}
+      {/* Garantia de privacidade */}
       <div className="mb-6 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] px-4 py-3 text-xs sm:text-sm text-[var(--text-secondary)] flex items-start gap-2.5">
         <ShieldCheck
           className="w-4 h-4 shrink-0 text-[var(--color-primary)] mt-0.5"
           aria-hidden="true"
         />
         <span>
-          <strong className="text-[var(--text-primary)]">Privacidade garantida (LGPD):</strong> docentes nunca visualizam
+          <strong className="text-[var(--text-primary)]">Privacidade garantida:</strong> docentes nunca visualizam
           seu nome, cidade ou transporte individual. Apenas contagens anônimas e o
           menor horário de saída da turma são exibidos.
         </span>

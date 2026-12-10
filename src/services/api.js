@@ -47,6 +47,64 @@ async function parseJsonSafe(response) {
   }
 }
 
+const MENSAGEM_ERRO_CONEXAO =
+  "Não foi possível carregar as informações agora. O servidor pode estar iniciando — tente novamente em alguns instantes.";
+const MENSAGEM_ERRO_NAO_AUTENTICADO =
+  "Sua sessão expirou ou requer acesso. Entre novamente para continuar.";
+const MENSAGEM_ERRO_SEM_PERMISSAO =
+  "Você não tem permissão para realizar esta ação.";
+const MENSAGEM_ERRO_INSTABILIDADE =
+  "Ocorreu uma instabilidade temporária. Tente novamente em instantes.";
+const MENSAGEM_ERRO_VALIDACAO =
+  "Revise as informações preenchidas e tente novamente.";
+
+const PADRAO_ERRO_TECNICO =
+  /(https?:\/\/|localhost:\d+|failed to fetch|networkerror|load failed|err_connection|econnrefused|cors|bearer|authorization|jwt|idtoken|oauth|http\s*\d{3}|internal server error|bad gateway|service unavailable|gateway timeout|api está em execução|unexpected token|syntaxerror|typeerror|exception|stacktrace|<!doctype|<html)/i;
+
+/**
+ * Converte mensagens técnicas de rede, servidor ou protocolo em textos amigáveis.
+ */
+export function sanitizarMensagemErro(mensagemBruta, status = 0) {
+  if (status === 401) {
+    return MENSAGEM_ERRO_NAO_AUTENTICADO;
+  }
+
+  if (status === 403) {
+    return MENSAGEM_ERRO_SEM_PERMISSAO;
+  }
+
+  if (status >= 500) {
+    return MENSAGEM_ERRO_INSTABILIDADE;
+  }
+
+  const texto = typeof mensagemBruta === "string" ? mensagemBruta.trim() : "";
+
+  if (!texto) {
+    if (status === 400) {
+      return MENSAGEM_ERRO_VALIDACAO;
+    }
+    if (status === 404) {
+      return "As informações solicitadas não foram encontradas.";
+    }
+    return status === 0 ? MENSAGEM_ERRO_CONEXAO : MENSAGEM_ERRO_INSTABILIDADE;
+  }
+
+  if (PADRAO_ERRO_TECNICO.test(texto)) {
+    if (/(failed to fetch|networkerror|load failed|err_connection|econnrefused|cors|localhost:|api está em execução)/i.test(texto)) {
+      return MENSAGEM_ERRO_CONEXAO;
+    }
+    if (/(bearer|authorization|jwt)/i.test(texto)) {
+      return MENSAGEM_ERRO_NAO_AUTENTICADO;
+    }
+    if (status === 400) {
+      return MENSAGEM_ERRO_VALIDACAO;
+    }
+    return MENSAGEM_ERRO_INSTABILIDADE;
+  }
+
+  return texto;
+}
+
 /**
  * Executa uma requisição HTTP centralizada via fetch.
  *
@@ -85,13 +143,10 @@ export async function apiRequest(endpoint, options = {}) {
       headers,
     });
   } catch {
-    throw new ApiError(
-      `Não foi possível conectar ao servidor SincronIF (${API_BASE_URL}). Verifique se a API está em execução.`,
-      {
-        status: 0,
-        isNetworkError: true,
-      }
-    );
+    throw new ApiError(MENSAGEM_ERRO_CONEXAO, {
+      status: 0,
+      isNetworkError: true,
+    });
   }
 
   // 204 No Content (PUT /update, DELETE /delete/{id})
@@ -106,12 +161,12 @@ export async function apiRequest(endpoint, options = {}) {
     return data;
   }
 
-  // 400 Bad Request (BusinessException ou MethodArgumentNotValidException com fields)
+  // 400 Bad Request (validação ou regra de negócio)
   if (response.status === 400) {
-    const message =
-      data?.error ||
-      data?.message ||
-      "Erro de validação nos dados informados. Revise os campos destacados.";
+    const message = sanitizarMensagemErro(
+      data?.error || data?.message,
+      400
+    );
     throw new ApiError(message, {
       status: 400,
       fields: data?.fields || {},
@@ -125,11 +180,31 @@ export async function apiRequest(endpoint, options = {}) {
     return data;
   }
 
-  // Demais erros (401, 403, 404, 500, etc.)
-  const fallbackMessage =
-    data?.error ||
-    data?.message ||
-    `Erro inesperado ao comunicar com o servidor (HTTP ${response.status}).`;
+  // 401 Não autenticado / sessão expirada
+  if (response.status === 401) {
+    throw new ApiError(MENSAGEM_ERRO_NAO_AUTENTICADO, {
+      status: 401,
+      fields: data?.fields || {},
+      timestamp: data?.timestamp || null,
+      data,
+    });
+  }
+
+  // 403 Sem permissão
+  if (response.status === 403) {
+    throw new ApiError(MENSAGEM_ERRO_SEM_PERMISSAO, {
+      status: 403,
+      fields: data?.fields || {},
+      timestamp: data?.timestamp || null,
+      data,
+    });
+  }
+
+  // 500 ou demais erros inesperados
+  const fallbackMessage = sanitizarMensagemErro(
+    data?.error || data?.message,
+    response.status
+  );
 
   throw new ApiError(fallbackMessage, {
     status: response.status,

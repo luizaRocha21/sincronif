@@ -7,7 +7,10 @@ import {
   Loader2,
   X,
 } from "lucide-react";
-import { obterTokenAutenticacao } from "../services/api.js";
+import {
+  obterTokenAutenticacao,
+  sanitizarMensagemErro,
+} from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
@@ -110,9 +113,7 @@ export default function BotaoProvaEstendida({
 
       if (!resposta.ok) {
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível estender a prova (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
 
@@ -127,7 +128,11 @@ export default function BotaoProvaEstendida({
         onProvaEstendida(data);
       }
     } catch (err) {
-      setErro(err?.message || "Falha ao registrar extensão de prova.");
+      setErro(
+        sanitizarMensagemErro(
+          err?.message || "Não foi possível registrar a extensão da prova."
+        )
+      );
     } finally {
       setEnviando(false);
     }
@@ -182,7 +187,7 @@ export default function BotaoProvaEstendida({
                 {eventoTitulo ? ` — ${eventoTitulo}` : ""}
               </p>
               <p className="mt-0.5 text-[var(--text-muted)]">
-                Docentes do horário seguinte com alunos em comum receberão alerta Web Push automaticamente.
+                Docentes do horário seguinte com alunos em comum receberão uma notificação automaticamente.
               </p>
             </div>
             <button
@@ -277,7 +282,7 @@ export default function BotaoProvaEstendida({
             <strong className="font-mono tabular-nums text-[var(--text-primary)]">
               {resultadoExtensao.total_docentes_notificados ?? 0}
             </strong>{" "}
-            · Envios Web Push:{" "}
+            · Notificações enviadas:{" "}
             <strong className="font-mono tabular-nums text-[var(--text-primary)]">
               {resultadoExtensao.total_notificacoes_push_enviadas ?? 0}
             </strong>

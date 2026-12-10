@@ -33,7 +33,7 @@ export const LANDING_AGENDA_PAGES = [
     numero: 2,
     aba: "Rotina",
     corAbaChave: "primary",
-    selo: "Transporte Intermunicipal · Cutoff",
+    selo: "Transporte Intermunicipal",
     titulo: "Saiba antes de sair de casa",
     subtitulo:
       "Pensado para quem pega estrada entre cidades da região de Irecê: visualize o status real de cada aula antes do horário limite de embarque.",
@@ -53,10 +53,10 @@ export const LANDING_AGENDA_PAGES = [
       {
         id: "cutoff",
         tom: "warning",
-        etiquetaStatus: "Aviso de Cutoff · Prova",
+        etiquetaStatus: "Aviso de Embarque · Prova",
         horario: "20h20 · Sala 07",
         disciplina: "Banco de Dados II (ADS)",
-        docente: "Avaliação parcial · Cutoff de saída às 17h30",
+        docente: "Avaliação parcial · Limite de saída às 17h30",
         detalheTransporte:
           "Faltam 25 min para o limite do seu ônibus. Verifique recados antes de embarcar.",
       },
@@ -87,11 +87,11 @@ export const LANDING_AGENDA_PAGES = [
         selo: "Sem login",
         titulo: "Agenda Pública do Mês (ADS e MIND)",
         descricao:
-          "Consulte o calendário institucional oficial, feriados, eventos do campus e agenda do DA em modo somente leitura, 100% compatível com a LGPD.",
+          "Consulte o calendário oficial, feriados, eventos do campus e atividades estudantis sem precisar fazer login.",
         pontos: [
           "Filtro rápido por curso (ADS ou MIND)",
           "Navegação mensal leve e responsiva",
-          "Zero exposição de dados pessoais",
+          "Consulta aberta com privacidade preservada",
         ],
       },
       {

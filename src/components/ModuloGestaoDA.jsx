@@ -12,7 +12,10 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
-import { obterTokenAutenticacao } from "../services/api.js";
+import {
+  obterTokenAutenticacao,
+  sanitizarMensagemErro,
+} from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
@@ -27,6 +30,28 @@ const ESTADO_FORM_INICIAL = {
   local_evento: "",
   status: "PREVISTO",
   impacta_outros_horarios: false,
+};
+
+const ROTULOS_TIPO_EVENTO = {
+  EVENTO_ESTUDANTIL: "Evento estudantil",
+  EVENTO_CURSO: "Evento do curso",
+  PROVA_PRESENCIAL: "Prova presencial",
+  AVALIACAO: "Avaliação",
+  ENTREGA_TRABALHO: "Entrega de trabalho",
+  SEMINARIO: "Seminário",
+  DEFESA_TCC: "Defesa de TCC",
+  PALESTRA: "Palestra",
+  REUNIAO: "Reunião",
+  ATIVIDADE_EXTENSAO: "Atividade de extensão",
+  OUTRO: "Evento do curso",
+};
+
+const ROTULOS_STATUS_EVENTO = {
+  PREVISTO: "Previsto",
+  CONFIRMADO: "Confirmado",
+  EM_ALINHAMENTO: "Em alinhamento",
+  REMARCADO: "Remarcado",
+  CANCELADO: "Cancelado",
 };
 
 const MAPA_CHAVES_CAMPO = {
@@ -240,15 +265,15 @@ export default function ModuloGestaoDA({
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível carregar eventos da Camada 2B (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
       setEventosCamada2B(Array.isArray(data?.content) ? data.content : []);
     } catch (err) {
       setErro(
-        err?.message || "Erro ao carregar eventos da Camada 2B do curso."
+        sanitizarMensagemErro(
+          err?.message || "Não foi possível carregar os eventos estudantis do curso."
+        )
       );
     } finally {
       setCarregandoEventos(false);
@@ -358,7 +383,7 @@ export default function ModuloGestaoDA({
 
       if (resposta.status === 204) {
         setAvisoSucesso(
-          `Evento estudantil "${payload.titulo}" atualizado na Camada 2B.`
+          `Evento estudantil "${payload.titulo}" atualizado na agenda do curso.`
         );
         handleCancelarFormulario();
         await carregarEventosCamada2B();
@@ -380,19 +405,21 @@ export default function ModuloGestaoDA({
 
       if (!resposta.ok) {
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível salvar o evento do DA (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
 
       setAvisoSucesso(
-        `Evento estudantil "${data?.titulo || payload.titulo}" publicado na Camada 2B do curso.`
+        `Evento estudantil "${data?.titulo || payload.titulo}" publicado nos eventos do curso.`
       );
       handleCancelarFormulario();
       await carregarEventosCamada2B();
     } catch (err) {
-      setErro(err?.message || "Erro ao salvar evento estudantil do DA.");
+      setErro(
+        sanitizarMensagemErro(
+          err?.message || "Não foi possível salvar o evento estudantil."
+        )
+      );
     } finally {
       setSalvando(false);
     }
@@ -417,17 +444,19 @@ export default function ModuloGestaoDA({
       if (resposta.status !== 204 && !resposta.ok) {
         const data = await resposta.json().catch(() => null);
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível excluir o evento (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
 
       setEventoEmExclusaoId(null);
-      setAvisoSucesso(`Evento #${eventoId} removido da Camada 2B.`);
+      setAvisoSucesso("Evento estudantil removido da agenda do curso.");
       await carregarEventosCamada2B();
     } catch (err) {
-      setErro(err?.message || "Erro ao excluir evento estudantil.");
+      setErro(
+        sanitizarMensagemErro(
+          err?.message || "Não foi possível excluir o evento estudantil."
+        )
+      );
     } finally {
       setExcluindoId(null);
     }
@@ -473,10 +502,10 @@ export default function ModuloGestaoDA({
             )}
           </div>
           <h2 className="mt-1 text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-tight">
-            Gestão do Diretório Acadêmico (Camada 2B)
+            Gestão do Diretório Acadêmico
           </h2>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Publique, edite e gerencie eventos estudantis diretamente na Camada 2B do seu curso.
+            Publique, edite e gerencie eventos estudantis diretamente na agenda do seu curso.
           </p>
         </div>
 
@@ -552,8 +581,8 @@ export default function ModuloGestaoDA({
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[var(--text-primary)]">
               {formulario.id
-                ? `Editar evento estudantil #${formulario.id}`
-                : "Publicar evento estudantil na Camada 2B"}
+                ? "Editar evento estudantil"
+                : "Publicar evento estudantil"}
             </h3>
             <button
               type="button"
@@ -736,18 +765,18 @@ export default function ModuloGestaoDA({
                 ) : (
                   <Save className="w-4 h-4" aria-hidden="true" />
                 )}
-                <span>{formulario.id ? "Salvar alterações" : "Publicar na Camada 2B"}</span>
+                <span>{formulario.id ? "Salvar alterações" : "Publicar evento"}</span>
               </button>
             </div>
           </div>
         </form>
       )}
 
-      {/* Listagem de eventos da Camada 2B do curso */}
+      {/* Listagem de eventos do curso */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
           <span className="font-semibold text-[var(--text-primary)]">
-            Agenda da Camada 2B — {obterNomeCurso(cursoSelecionadoId)}
+            Eventos do Curso — {obterNomeCurso(cursoSelecionadoId)}
           </span>
           <span className="font-mono tabular-nums">
             {eventosCamada2B.length} evento(s)
@@ -763,7 +792,7 @@ export default function ModuloGestaoDA({
         ) : eventosCamada2B.length === 0 ? (
           <div className="border border-[var(--border-subtle)] rounded-xl p-8 text-center space-y-2">
             <p className="text-sm font-medium text-[var(--text-primary)]">
-              Nenhum evento publicado na Camada 2B deste curso.
+              Nenhum evento estudantil publicado para este curso.
             </p>
             <p className="text-xs text-[var(--text-muted)]">
               Use &ldquo;Novo evento estudantil&rdquo; para divulgar atividades do Diretório Acadêmico.
@@ -807,12 +836,12 @@ export default function ModuloGestaoDA({
                       </td>
                       <td className="py-3 px-4 text-xs text-[var(--text-secondary)] whitespace-nowrap">
                         {evento.propagado_camada_2b
-                          ? "Propagado (Camada 3)"
-                          : evento.tipo_evento}
+                          ? "Avaliação / Disciplina"
+                          : ROTULOS_TIPO_EVENTO[evento.tipo_evento] || "Evento do curso"}
                       </td>
                       <td className="py-3 px-4 text-xs whitespace-nowrap">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] font-medium">
-                          {evento.status}
+                          {ROTULOS_STATUS_EVENTO[evento.status] || "Previsto"}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">

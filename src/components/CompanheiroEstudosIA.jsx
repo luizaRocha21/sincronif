@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
+import { sanitizarMensagemErro } from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
@@ -46,6 +47,61 @@ function alternativaCorrespondeGabarito(alternativa, gabarito) {
   return letraAlt.length === 1 && letraAlt === letraGab;
 }
 
+const ROTULOS_PRIORIDADE = {
+  ALTA: "Alta",
+  MEDIA: "Média",
+  BAIXA: "Baixa",
+};
+
+const ROTULOS_TIPO_MATERIAL = {
+  PDF: "PDF",
+  SLIDE: "Slide",
+  SLIDES: "Slides",
+  LISTA_EXERCICIOS: "Lista de exercícios",
+  ATIVIDADE: "Atividade",
+  PROVA_ANTERIOR: "Prova anterior",
+  RESUMO: "Resumo",
+  LINK: "Link",
+  VIDEO: "Vídeo",
+  OUTRO: "Material",
+};
+
+const ROTULOS_TIPO_QUESTAO = {
+  OBJETIVA: "Objetiva",
+  DISCURSIVA: "Discursiva",
+  MULTIPLA_ESCOLHA: "Múltipla escolha",
+  VERDADEIRO_FALSO: "Verdadeiro ou Falso",
+};
+
+const ROTULOS_DIFICULDADE = {
+  FACIL: "Fácil",
+  MEDIO: "Médio",
+  MEDIA: "Média",
+  DIFICIL: "Difícil",
+};
+
+function formatarPrioridade(valor) {
+  return ROTULOS_PRIORIDADE[valor] || "Média";
+}
+
+function formatarTipoMaterial(valor) {
+  if (!valor) return "Material";
+  if (ROTULOS_TIPO_MATERIAL[valor]) return ROTULOS_TIPO_MATERIAL[valor];
+  return String(valor)
+    .toLowerCase()
+    .split("_")
+    .map((p) => (p ? p[0].toUpperCase() + p.slice(1) : ""))
+    .join(" ");
+}
+
+function formatarTipoQuestao(valor) {
+  return ROTULOS_TIPO_QUESTAO[valor] || "Objetiva";
+}
+
+function formatarDificuldade(valor) {
+  return ROTULOS_DIFICULDADE[valor] || "Médio";
+}
+
 async function extrairRespostaErro(response) {
   const texto = await response.text();
   let corpo = null;
@@ -57,10 +113,10 @@ async function extrairRespostaErro(response) {
 
   return {
     status: response.status,
-    mensagem:
-      corpo?.message ||
-      corpo?.error ||
-      `Falha ao comunicar com a API (HTTP ${response.status}).`,
+    mensagem: sanitizarMensagemErro(
+      corpo?.message || corpo?.error,
+      response.status
+    ),
     fields:
       corpo?.fields && typeof corpo.fields === "object" ? corpo.fields : {},
   };
@@ -264,11 +320,13 @@ export default function CompanheiroEstudosIA() {
       setBlocosPlano(blocos);
       setMensagemSucesso(
         dados.salvo_na_camada_4
-          ? `Plano gerado e salvo na Camada 4 (${blocos.length} bloco(s) editáveis).`
-          : `Prévia gerada com ${blocos.length} bloco(s). Edite e salve os blocos desejados na Camada 4.`
+          ? `Plano gerado e salvo na sua agenda pessoal (${blocos.length} bloco(s) editáveis).`
+          : `Prévia gerada com ${blocos.length} bloco(s). Edite e salve os blocos desejados na sua agenda pessoal.`
       );
     } catch {
-      setErroGeral("Erro de rede ao gerar plano de estudos semanal.");
+      setErroGeral(
+        "Não foi possível gerar o plano de estudos semanal agora. Tente novamente em alguns instantes."
+      );
     } finally {
       setGerandoPlano(false);
     }
@@ -339,9 +397,13 @@ export default function CompanheiroEstudosIA() {
             : item
         )
       );
-      setMensagemSucesso(`Bloco "${bloco.titulo}" sincronizado na Camada 4.`);
+      setMensagemSucesso(
+        `Bloco "${bloco.titulo}" salvo na sua agenda pessoal.`
+      );
     } catch {
-      setErroGeral("Erro de rede ao salvar bloco na Camada 4.");
+      setErroGeral(
+        "Não foi possível salvar o bloco na sua agenda pessoal agora. Tente novamente em alguns instantes."
+      );
     } finally {
       setSalvandoBlocoKey("");
     }
@@ -361,7 +423,9 @@ export default function CompanheiroEstudosIA() {
           return;
         }
       } catch {
-        setErroGeral("Erro de rede ao remover bloco da Camada 4.");
+        setErroGeral(
+          "Não foi possível remover o bloco da sua agenda pessoal agora. Tente novamente em alguns instantes."
+        );
         return;
       }
     }
@@ -384,7 +448,7 @@ export default function CompanheiroEstudosIA() {
 
     if (!ofertaId) {
       setErrosCampos({
-        ofertaId: "Selecione uma disciplina/oferta para gerar o guia RAG.",
+        ofertaId: "Selecione uma disciplina para gerar o guia de revisão.",
       });
       return;
     }
@@ -418,12 +482,14 @@ export default function CompanheiroEstudosIA() {
       setRespostasSimulado({});
       setSimuladoCorrigido(false);
       setMensagemSucesso(
-        `Guia ancorado gerado com ${dados.total_materiais_rag_utilizados ?? 0} material(is) do Classroom e ${
+        `Guia de revisão gerado com ${dados.total_materiais_rag_utilizados ?? 0} material(is) da disciplina e ${
           Array.isArray(dados.simulado) ? dados.simulado.length : 0
         } questão(ões) de simulado.`
       );
     } catch {
-      setErroGeral("Erro de rede ao gerar guia de revisão via RAG.");
+      setErroGeral(
+        "Não foi possível gerar o guia de revisão agora. Tente novamente em alguns instantes."
+      );
     } finally {
       setGerandoGuia(false);
     }
@@ -470,7 +536,7 @@ export default function CompanheiroEstudosIA() {
         <div>
           <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--color-primary)]">
             <Sparkles className="h-4 w-4" />
-            <span>Companheiro de Estudos IA · RAG pgvector & Camada 4</span>
+            <span>Companheiro de Estudos · Plano, Revisão e Simulado</span>
           </div>
           <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)]">
             Plano Semanal, Resumo Ancorado e Simulado
@@ -549,9 +615,9 @@ export default function CompanheiroEstudosIA() {
               </h3>
             </div>
             <p className="text-xs text-[var(--text-muted)]">
-              Cruza provas, prazos do Classroom, marcos de TCC, sua rotina de
+              Cruza provas, atividades da turma, marcos de TCC, sua rotina de
               transporte e janelas disponíveis para gerar blocos editáveis na
-              Camada 4.
+              sua agenda pessoal.
             </p>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -659,7 +725,7 @@ export default function CompanheiroEstudosIA() {
                     onChange={handleFormPlanoChange}
                     className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                   />
-                  <span>Salvar automaticamente na Camada 4</span>
+                  <span>Salvar automaticamente na agenda pessoal</span>
                 </label>
                 <label className="inline-flex items-center gap-2 cursor-pointer">
                   <input
@@ -725,7 +791,7 @@ export default function CompanheiroEstudosIA() {
           <div className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
               <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                Blocos de Estudo Editáveis (Camada 4)
+                Blocos de Estudo Editáveis
               </h3>
               <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
                 {blocosPlano.length} bloco(s)
@@ -735,7 +801,7 @@ export default function CompanheiroEstudosIA() {
             {blocosPlano.length === 0 ? (
               <p className="rounded-xl border border-dashed border-[var(--border-subtle)] py-8 text-center text-sm text-[var(--text-muted)]">
                 Gere um plano semanal acima para criar blocos editáveis na sua
-                Camada 4.
+                agenda pessoal.
               </p>
             ) : (
               <div className="divide-y divide-[var(--border-subtle)]">
@@ -863,7 +929,7 @@ export default function CompanheiroEstudosIA() {
                           <span>
                             {bloco.evento_pessoal_id
                               ? "Salvar edição"
-                              : "Salvar na Camada 4"}
+                              : "Salvar na agenda"}
                           </span>
                         </button>
 
@@ -883,7 +949,7 @@ export default function CompanheiroEstudosIA() {
                         {bloco.disciplina_nome
                           ? `${bloco.disciplina_nome} · `
                           : ""}
-                        Prioridade {bloco.prioridade}
+                        Prioridade {formatarPrioridade(bloco.prioridade)}
                         {bloco.motivo_agendamento
                           ? ` · ${bloco.motivo_agendamento}`
                           : ""}
@@ -905,7 +971,7 @@ export default function CompanheiroEstudosIA() {
           <div className="flex items-center gap-2 text-[var(--color-primary)]">
             <BookOpen className="h-5 w-5" />
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              Gerar Guia de Revisão Ancorado (RAG pgvector + Ementa)
+              Gerar Guia de Revisão com Materiais da Turma
             </h3>
           </div>
 
@@ -993,7 +1059,7 @@ export default function CompanheiroEstudosIA() {
               {gerandoGuia ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Consultando materiais RAG...</span>
+                  <span>Consultando materiais da disciplina...</span>
                 </>
               ) : (
                 <>
@@ -1023,7 +1089,7 @@ export default function CompanheiroEstudosIA() {
                 </p>
               </div>
               <span className="font-mono text-xs tabular-nums text-[var(--color-primary)] font-semibold">
-                {guiaRevisao.total_materiais_rag_utilizados ?? 0} materiais RAG
+                {guiaRevisao.total_materiais_rag_utilizados ?? 0} material(is) utilizado(s)
               </span>
             </div>
 
@@ -1105,7 +1171,7 @@ export default function CompanheiroEstudosIA() {
 
             <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-6">
               <h4 className="text-sm font-semibold text-[var(--text-primary)]">
-                Dicas Práticas e Fontes Recuperadas (pgvector)
+                Dicas Práticas e Materiais Consultados
               </h4>
 
               {Array.isArray(guiaRevisao.dicas_estudo) &&
@@ -1121,7 +1187,7 @@ export default function CompanheiroEstudosIA() {
                 guiaRevisao.materiais_referenciados.length > 0 && (
                   <div className="border-t border-[var(--border-subtle)] pt-3">
                     <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                      Materiais do Classroom utilizados
+                      Materiais da disciplina utilizados
                     </p>
                     <ul className="divide-y divide-[var(--border-subtle)] text-xs">
                       {guiaRevisao.materiais_referenciados.map((mat) => (
@@ -1133,12 +1199,7 @@ export default function CompanheiroEstudosIA() {
                             {mat.titulo}
                           </span>
                           <span className="shrink-0 font-mono tabular-nums text-[var(--text-muted)]">
-                            {mat.tipo_material}
-                            {mat.distancia_vetorial != null
-                              ? ` · dist ${Number(
-                                  mat.distancia_vetorial
-                                ).toFixed(3)}`
-                              : ""}
+                            {formatarTipoMaterial(mat.tipo_material)}
                           </span>
                         </li>
                       ))}
@@ -1204,8 +1265,8 @@ export default function CompanheiroEstudosIA() {
                           Questão {questao.numero}
                         </span>
                         <span className="font-mono">
-                          {questao.tipo || "OBJETIVA"} ·{" "}
-                          {questao.nivel_dificuldade || "MEDIO"}
+                          {formatarTipoQuestao(questao.tipo)} ·{" "}
+                          {formatarDificuldade(questao.nivel_dificuldade)}
                           {questao.topico_relacionado
                             ? ` · ${questao.topico_relacionado}`
                             : ""}

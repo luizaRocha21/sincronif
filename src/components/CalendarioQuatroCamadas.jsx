@@ -12,7 +12,10 @@ import {
   RefreshCw,
   Users,
 } from "lucide-react";
-import { obterTokenAutenticacao } from "../services/api.js";
+import {
+  obterTokenAutenticacao,
+  sanitizarMensagemErro,
+} from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
@@ -35,12 +38,51 @@ const MESES_PT_BR = [
   "Dezembro",
 ];
 
+const ROTULOS_TIPO_EVENTO = {
+  PROVA_PRESENCIAL: "Prova presencial",
+  AVALIACAO: "Avaliação",
+  ENTREGA_TRABALHO: "Entrega de trabalho",
+  SEMINARIO: "Seminário",
+  DEFESA_TCC: "Defesa de TCC",
+  EVENTO_ESTUDANTIL: "Evento estudantil",
+  EVENTO_CURSO: "Evento do curso",
+  EVENTO_CAMPUS: "Evento institucional",
+  PALESTRA: "Palestra",
+  REUNIAO: "Reunião",
+  ATIVIDADE_EXTENSAO: "Atividade de extensão",
+  OUTRO: "Evento acadêmico",
+};
+
+const ROTULOS_DIA_SEMANA = {
+  SEGUNDA: "Segunda-feira",
+  TERCA: "Terça-feira",
+  QUARTA: "Quarta-feira",
+  QUINTA: "Quinta-feira",
+  SEXTA: "Sexta-feira",
+  SABADO: "Sábado",
+  DOMINGO: "Domingo",
+};
+
+function formatarTipoEvento(tipo) {
+  if (!tipo) {
+    return "";
+  }
+  return ROTULOS_TIPO_EVENTO[tipo] || "Evento acadêmico";
+}
+
+function formatarDiaSemana(dia) {
+  if (!dia) {
+    return "Letivo";
+  }
+  return ROTULOS_DIA_SEMANA[dia] || "Letivo";
+}
+
 const CONFIG_CAMADAS = [
   {
     id: "CAMADA_1",
-    codigo: "1",
-    nome: "Camada 1 · Institucional",
-    descricao: "Feriados, recessos, sábados de referência e eventos do campus",
+    codigo: "Inst.",
+    nome: "Calendário Institucional",
+    descricao: "Feriados, recessos, sábados letivos e eventos do campus",
     classeAtiva:
       "border-[var(--border-strong)] bg-[var(--text-primary)] text-[var(--bg-surface)]",
     classeEtiqueta:
@@ -48,9 +90,9 @@ const CONFIG_CAMADAS = [
   },
   {
     id: "CAMADA_2A",
-    codigo: "2A",
-    nome: "Camada 2A · Aulas",
-    descricao: "Sessões diárias de aula, confirmações e reposições",
+    codigo: "Aula",
+    nome: "Aulas",
+    descricao: "Aulas diárias, confirmações e reposições",
     classeAtiva:
       "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--text-on-primary)]",
     classeEtiqueta:
@@ -58,9 +100,9 @@ const CONFIG_CAMADAS = [
   },
   {
     id: "CAMADA_2B",
-    codigo: "2B",
-    nome: "Camada 2B · Geral do Curso",
-    descricao: "Eventos do curso, DA e provas propagadas automaticamente",
+    codigo: "Curso",
+    nome: "Eventos do Curso",
+    descricao: "Eventos do curso, do Diretório Acadêmico e avaliações em destaque",
     classeAtiva:
       "border-[var(--color-secondary)] bg-[var(--color-secondary)] text-[var(--text-on-primary)]",
     classeEtiqueta:
@@ -68,8 +110,8 @@ const CONFIG_CAMADAS = [
   },
   {
     id: "CAMADA_3",
-    codigo: "3",
-    nome: "Camada 3 · Disciplina",
+    codigo: "Aval.",
+    nome: "Aulas e Avaliações",
     descricao: "Provas presenciais, entregas, seminários e defesas",
     classeAtiva:
       "border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--text-primary)]",
@@ -78,8 +120,8 @@ const CONFIG_CAMADAS = [
   },
   {
     id: "CAMADA_4",
-    codigo: "4",
-    nome: "Camada 4 · Pessoal",
+    codigo: "Pessoal",
+    nome: "Agenda Pessoal",
     descricao: "Compromissos privados (visíveis apenas para você)",
     classeAtiva:
       "border-[var(--color-primary)] bg-[var(--color-sage-soft)] text-[var(--text-primary)]",
@@ -253,7 +295,7 @@ async function buscarListaPaginada(endpoint, token) {
   if (!resposta.ok) {
     const corpo = await resposta.json().catch(() => null);
     throw new Error(
-      corpo?.error || corpo?.message || `Erro HTTP ${resposta.status} em ${endpoint}`
+      sanitizarMensagemErro(corpo?.error || corpo?.message, resposta.status)
     );
   }
   const data = await resposta.json();
@@ -363,7 +405,7 @@ export default function CalendarioQuatroCamadas({
       if (res.status === "fulfilled") {
         return res.value;
       }
-      falhas.push(res.reason?.message || "Falha ao consultar API");
+      falhas.push(sanitizarMensagemErro(res.reason?.message));
       return fallback;
     };
 
@@ -378,11 +420,11 @@ export default function CalendarioQuatroCamadas({
 
     if (falhas.length === resultados.length) {
       setErroCarga(
-        `Não foi possível carregar o calendário a partir de ${API_BASE_URL}. Verifique a conexão com a API.`
+        "Não foi possível carregar o calendário agora. O servidor pode estar iniciando — tente novamente em alguns instantes."
       );
     } else if (falhas.length > 0) {
       setErroCarga(
-        `Algumas camadas não puderam ser carregadas (${falhas[0]}). Exibindo os dados disponíveis.`
+        "Algumas informações do calendário não puderam ser carregadas agora. Exibindo os dados disponíveis."
       );
     }
 
@@ -410,9 +452,13 @@ export default function CalendarioQuatroCamadas({
         lista.push({
           chave: `c1-dia-${dia.id}`,
           camadaId: "CAMADA_1",
-          camadaCodigo: "1",
+          camadaCodigo: "Inst.",
+          camadaNome: "Calendário Institucional",
           data: dia.dataReferencia,
-          titulo: dia.titulo || dia.tipoDia || "Dia do calendário base",
+          titulo:
+            dia.titulo ||
+            BADGES_STATUS[dia.tipoDia]?.texto ||
+            "Dia do calendário institucional",
           subtitulo: dia.descricao || (dia.ehDiaLetivo ? "Dia letivo" : "Sem aula letiva"),
           status: dia.tipoDia || "INSTITUCIONAL",
           horario: "",
@@ -430,9 +476,10 @@ export default function CalendarioQuatroCamadas({
         lista.push({
           chave: `c1-sabado-${sabado.id}`,
           camadaId: "CAMADA_1",
-          camadaCodigo: "1",
+          camadaCodigo: "Inst.",
+          camadaNome: "Calendário Institucional",
           data: sabado.dataSabado,
-          titulo: `Sábado de referência (${sabado.diaSemanaReferencia || "Letivo"})`,
+          titulo: `Sábado letivo (${formatarDiaSemana(sabado.diaSemanaReferencia)})`,
           subtitulo: sabado.observacao || "Sábado letivo institucional",
           status: "SABADO_REFERENCIA",
           horario: "",
@@ -451,10 +498,11 @@ export default function CalendarioQuatroCamadas({
         lista.push({
           chave: `c1-ev-${evento.id}`,
           camadaId: "CAMADA_1",
-          camadaCodigo: "1",
+          camadaCodigo: "Inst.",
+          camadaNome: "Calendário Institucional",
           data: evento.data_evento,
           titulo: evento.titulo,
-          subtitulo: evento.local_evento || evento.tipo_evento,
+          subtitulo: evento.local_evento || formatarTipoEvento(evento.tipo_evento),
           status: evento.status || "PREVISTO",
           horario: faixa
             ? `${formatarHoraCurta(faixa.horaInicio)}–${formatarHoraCurta(faixa.horaFim)}`
@@ -477,13 +525,13 @@ export default function CalendarioQuatroCamadas({
         lista.push({
           chave: `c2a-sessao-${sessao.id}`,
           camadaId: "CAMADA_2A",
-          camadaCodigo: "2A",
+          camadaCodigo: "Aula",
+          camadaNome: "Aulas",
           data: sessao.data_aula,
-          titulo:
-            sessao.conteudo_programatico || `Aula · Oferta #${sessao.oferta_disciplina_id}`,
+          titulo: sessao.conteudo_programatico || "Aula programada",
           subtitulo: sessao.sala_utilizada
             ? `Sala ${sessao.sala_utilizada}`
-            : `Sessão #${sessao.id}`,
+            : "Aula regular",
           status: sessao.status || "PENDENTE",
           horario: faixa
             ? `${formatarHoraCurta(faixa.horaInicio)}–${formatarHoraCurta(faixa.horaFim)}`
@@ -505,10 +553,11 @@ export default function CalendarioQuatroCamadas({
         lista.push({
           chave: `c2b-ev-${evento.id}`,
           camadaId: "CAMADA_2B",
-          camadaCodigo: "2B",
+          camadaCodigo: "Curso",
+          camadaNome: "Eventos do Curso",
           data: evento.data_evento,
           titulo: evento.titulo,
-          subtitulo: evento.local_evento || evento.tipo_evento,
+          subtitulo: evento.local_evento || formatarTipoEvento(evento.tipo_evento),
           status: evento.status || "PREVISTO",
           horario: faixa
             ? `${formatarHoraCurta(faixa.horaInicio)}–${formatarHoraCurta(faixa.horaFim)}`
@@ -531,10 +580,11 @@ export default function CalendarioQuatroCamadas({
         lista.push({
           chave: `c3-ev-${evento.id}`,
           camadaId: "CAMADA_3",
-          camadaCodigo: "3",
+          camadaCodigo: "Aval.",
+          camadaNome: "Aulas e Avaliações",
           data: evento.data_evento,
           titulo: evento.titulo,
-          subtitulo: evento.local_evento || evento.tipo_evento,
+          subtitulo: evento.local_evento || formatarTipoEvento(evento.tipo_evento),
           status: evento.status || "PREVISTO",
           horario: faixa
             ? `${formatarHoraCurta(faixa.horaInicio)}–${formatarHoraCurta(faixa.horaFim)}`
@@ -556,10 +606,11 @@ export default function CalendarioQuatroCamadas({
         lista.push({
           chave: `c4-${item.id}`,
           camadaId: "CAMADA_4",
-          camadaCodigo: "4",
+          camadaCodigo: "Pessoal",
+          camadaNome: "Agenda Pessoal",
           data: item.data,
           titulo: item.titulo,
-          subtitulo: "Compromisso privado (Camada 4)",
+          subtitulo: "Compromisso privado (Agenda Pessoal)",
           status: "PRIVADO",
           horario:
             item.horaInicio && item.horaFim
@@ -699,7 +750,7 @@ export default function CalendarioQuatroCamadas({
 
   function renderizarBadgeStatus(status) {
     const config = BADGES_STATUS[status] || {
-      texto: status || "Indefinido",
+      texto: "Programado",
       classe:
         "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
     };
@@ -714,17 +765,17 @@ export default function CalendarioQuatroCamadas({
 
   return (
     <section
-      aria-label="Calendário acadêmico de quatro camadas"
+      aria-label="Calendário acadêmico integrado"
       className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 space-y-6 shadow-[var(--shadow-surface)]"
     >
       {/* Cabeçalho e controles principais */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[var(--border-subtle)]">
         <div>
           <h2 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-tight">
-            Calendário em Quatro Camadas
+            Calendário Acadêmico
           </h2>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Ative ou oculte camadas institucionais, de curso, disciplina e agenda pessoal.
+            Ative ou oculte eventos institucionais, aulas, eventos do curso, avaliações e agenda pessoal.
           </p>
         </div>
 
@@ -822,7 +873,7 @@ export default function CalendarioQuatroCamadas({
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-[var(--text-secondary)]">
-            Camadas visíveis
+            Categorias visíveis
           </span>
           <span className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
             {itensDoMes.length} registro(s) em {MESES_PT_BR[mesVisivel]}/{anoVisivel}
@@ -831,7 +882,7 @@ export default function CalendarioQuatroCamadas({
 
         <div
           role="group"
-          aria-label="Alternar visibilidade das camadas do calendário"
+          aria-label="Alternar visibilidade das categorias do calendário"
           className="flex flex-wrap items-center gap-2"
         >
           {CONFIG_CAMADAS.map((camada) => {
@@ -989,8 +1040,8 @@ export default function CalendarioQuatroCamadas({
                                 "bg-[var(--bg-surface-muted)] text-[var(--text-primary)] border-[var(--border-subtle)]"
                               }`}
                             >
-                              <span className="font-mono font-semibold mr-1">
-                                C{item.camadaCodigo}
+                              <span className="font-semibold mr-1">
+                                {item.camadaCodigo}
                               </span>
                               {item.titulo}
                             </div>
@@ -1024,7 +1075,7 @@ export default function CalendarioQuatroCamadas({
                 className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Lock className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
-                <span>+ Camada 4</span>
+                <span>+ Agenda Pessoal</span>
               </button>
             </div>
 
@@ -1034,7 +1085,7 @@ export default function CalendarioQuatroCamadas({
                 className="p-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] space-y-3"
               >
                 <p className="text-xs font-semibold text-[var(--color-primary)]">
-                  Compromisso privado (Camada 4 — visível apenas para você)
+                  Compromisso privado (visível apenas para você)
                 </p>
                 <div>
                   <label
@@ -1107,10 +1158,10 @@ export default function CalendarioQuatroCamadas({
               <div className="py-8 text-center space-y-2">
                 <Calendar className="w-5 h-5 mx-auto text-[var(--text-muted)]" aria-hidden="true" />
                 <p className="text-sm font-medium text-[var(--text-primary)]">
-                  Sem registros para as camadas ativas nesta data.
+                  Nenhum evento para as categorias selecionadas nesta data.
                 </p>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Ative outras camadas acima ou selecione outro dia no calendário.
+                  Ative outras categorias acima ou selecione outro dia no calendário.
                 </p>
               </div>
             ) : (
@@ -1120,8 +1171,8 @@ export default function CalendarioQuatroCamadas({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-                          <span className="font-mono font-semibold text-[var(--text-primary)]">
-                            Camada {item.camadaCodigo}
+                          <span className="font-semibold text-[var(--text-primary)]">
+                            {item.camadaNome}
                           </span>
                           {item.horario && (
                             <>
@@ -1136,7 +1187,7 @@ export default function CalendarioQuatroCamadas({
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="text-[var(--color-primary)] font-medium">
-                                Propagado p/ 2B
+                                Visível no curso
                               </span>
                             </>
                           )}
@@ -1183,7 +1234,7 @@ export default function CalendarioQuatroCamadas({
                             className="text-xs font-semibold text-[var(--color-primary)] hover:underline inline-flex items-center gap-1.5 cursor-pointer"
                           >
                             <Users className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Ver alunos impactados (RF14)</span>
+                            <span>Ver alunos impactados</span>
                           </button>
                         </div>
                       )}
@@ -1198,15 +1249,15 @@ export default function CalendarioQuatroCamadas({
         <div className="border border-[var(--border-subtle)] rounded-xl overflow-x-auto">
           {itensDoMes.length === 0 ? (
             <div className="p-8 text-center text-sm text-[var(--text-secondary)]">
-              Nenhum evento ou sessão encontrado neste mês para as camadas selecionadas.
+              Nenhum evento ou aula encontrado neste mês para as categorias selecionadas.
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[var(--bg-surface-muted)] border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]">
                   <th className="py-3 px-4">Data</th>
-                  <th className="py-3 px-4">Camada</th>
-                  <th className="py-3 px-4">Evento / Sessão</th>
+                  <th className="py-3 px-4">Categoria</th>
+                  <th className="py-3 px-4">Evento / Aula</th>
                   <th className="py-3 px-4">Horário</th>
                   <th className="py-3 px-4 text-right">Status</th>
                 </tr>
@@ -1220,8 +1271,8 @@ export default function CalendarioQuatroCamadas({
                     <td className="py-3 px-4 font-mono tabular-nums text-xs text-[var(--text-secondary)] whitespace-nowrap">
                       {formatarDataBr(item.data)}
                     </td>
-                    <td className="py-3 px-4 text-xs font-mono font-semibold text-[var(--text-secondary)] whitespace-nowrap">
-                      Camada {item.camadaCodigo}
+                    <td className="py-3 px-4 text-xs font-semibold text-[var(--text-secondary)] whitespace-nowrap">
+                      {item.camadaNome}
                     </td>
                     <td className="py-3 px-4">
                       <button

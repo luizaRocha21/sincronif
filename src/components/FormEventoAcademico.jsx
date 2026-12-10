@@ -11,17 +11,66 @@ import {
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
-import { obterTokenAutenticacao } from "../services/api.js";
+import {
+  obterTokenAutenticacao,
+  sanitizarMensagemErro,
+} from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
 ).replace(/\/+$/, "");
 
 const OPCOES_CAMADA = [
-  { valor: "GERAL_CAMPUS", rotulo: "Camada 1 — Geral do Campus" },
-  { valor: "GERAL_CURSO", rotulo: "Camada 2B — Geral do Curso" },
-  { valor: "DISCIPLINA", rotulo: "Camada 3 — Disciplina" },
+  { valor: "GERAL_CAMPUS", rotulo: "Calendário Institucional (Campus)" },
+  { valor: "GERAL_CURSO", rotulo: "Eventos do Curso" },
+  { valor: "DISCIPLINA", rotulo: "Aulas e Avaliações (Disciplina)" },
 ];
+
+const ROTULOS_SEVERIDADE = {
+  CRITICA: "Crítico",
+  ALTA: "Alto",
+  MODERADA: "Moderado",
+  BAIXA: "Leve",
+  INFO: "Informativo",
+};
+
+const ROTULOS_CATEGORIA_CONFLITO = {
+  SOBREPOSICAO_HORARIO: "Sobreposição de horário",
+  CARGA_AVALIATIVA: "Carga avaliativa no dia",
+  CARGA_DIARIA: "Carga diária",
+  INDISPONIBILIDADE_DOCENTE: "Indisponibilidade docente",
+  CALENDARIO_INSTITUCIONAL: "Calendário institucional",
+  FERIADO: "Feriado ou recesso",
+  AGENDA_PESSOAL: "Agenda pessoal",
+};
+
+const ROTULOS_DIA_SEMANA = {
+  SEGUNDA: "Seg",
+  TERCA: "Ter",
+  QUARTA: "Qua",
+  QUINTA: "Qui",
+  SEXTA: "Sex",
+  SABADO: "Sáb",
+  DOMINGO: "Dom",
+};
+
+const ROTULOS_CLASSIFICACAO = {
+  VERDE: "Ideal",
+  AMARELO: "Com atenção",
+};
+
+function formatarCategoriaConflito(categoria) {
+  if (!categoria) {
+    return "Conflito de agenda";
+  }
+  if (ROTULOS_CATEGORIA_CONFLITO[categoria]) {
+    return ROTULOS_CATEGORIA_CONFLITO[categoria];
+  }
+  return String(categoria)
+    .toLowerCase()
+    .replace(/_/g, " ")
+    .replace(/^\w/, (c) => c.toUpperCase());
+}
 
 const OPCOES_TIPO_EVENTO = [
   { valor: "PROVA_PRESENCIAL", rotulo: "Prova Presencial" },
@@ -278,7 +327,7 @@ export default function FormEventoAcademico({
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
         setErroConflito(
-          data?.error || data?.message || "Não foi possível verificar conflitos agora."
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
         setAnaliseConflito(null);
         return;
@@ -286,7 +335,7 @@ export default function FormEventoAcademico({
       setAnaliseConflito(data);
     } catch {
       setErroConflito(
-        `Falha de conexão ao consultar o motor de conflitos (${API_BASE_URL}).`
+        "Não foi possível verificar conflitos agora. Tente novamente em alguns instantes."
       );
       setAnaliseConflito(null);
     } finally {
@@ -410,7 +459,7 @@ export default function FormEventoAcademico({
 
     if (!resposta.ok) {
       throw new Error(
-        data?.error || data?.message || `Erro HTTP ${resposta.status} ao salvar evento.`
+        sanitizarMensagemErro(data?.error || data?.message, resposta.status)
       );
     }
 
@@ -436,7 +485,11 @@ export default function FormEventoAcademico({
         onEventoSalvo(eventoSalvo);
       }
     } catch (erro) {
-      setErroGeral(erro?.message || "Não foi possível salvar o evento acadêmico.");
+      setErroGeral(
+        sanitizarMensagemErro(
+          erro?.message || "Não foi possível salvar o evento acadêmico."
+        )
+      );
     } finally {
       setEnviando(false);
     }
@@ -465,15 +518,15 @@ export default function FormEventoAcademico({
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível sugerir datas (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
       setSugestoesDatas(data);
     } catch (erro) {
       setErroSugestoes(
-        erro?.message || "Erro ao consultar o motor de sugestão de datas."
+        sanitizarMensagemErro(
+          erro?.message || "Não foi possível buscar sugestões de datas agora."
+        )
       );
     } finally {
       setBuscandoSugestoes(false);
@@ -489,7 +542,7 @@ export default function FormEventoAcademico({
         : anterior.faixa_horario_id,
     }));
     setMensagemSucesso(
-      `Slot ${formatarDataBr(opcao.data)} (${opcao.faixa_horario_codigo || "Faixa"}) aplicado ao formulário.`
+      `Data ${formatarDataBr(opcao.data)} (${opcao.faixa_horario_codigo || "horário"}) aplicada ao formulário.`
     );
   }
 
@@ -569,21 +622,23 @@ export default function FormEventoAcademico({
       }
       if (!resposta.ok) {
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível abrir negociação (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
 
       setMensagemSucesso(
-        `Thread de negociação #${data.id} aberta. O evento #${eventoAlvo.id} foi colocado em EM_ALINHAMENTO.`
+        "Negociação de conflito aberta. O evento entrou em alinhamento."
       );
       setMostrarPainelNegociacao(false);
       if (onNegociacaoAberta) {
         onNegociacaoAberta(data, eventoAlvo);
       }
     } catch (erro) {
-      setErroGeral(erro?.message || "Não foi possível abrir a negociação de conflito.");
+      setErroGeral(
+        sanitizarMensagemErro(
+          erro?.message || "Não foi possível abrir a negociação de conflito."
+        )
+      );
     } finally {
       setAbrindoNegociacao(false);
     }
@@ -621,7 +676,7 @@ export default function FormEventoAcademico({
             {formulario.id ? "Editar evento acadêmico" : "Novo evento acadêmico"}
           </h2>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Checagem determinística de conflitos em tempo real e sugestões de datas sem sobreposição.
+            Verificação automática de conflitos em tempo real e sugestões de datas sem sobreposição.
           </p>
         </div>
 
@@ -698,7 +753,7 @@ export default function FormEventoAcademico({
               htmlFor="evento-camada"
               className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
-              Camada <span className="text-[var(--color-danger)]">*</span>
+              Categoria <span className="text-[var(--color-danger)]">*</span>
             </label>
             <select
               id="evento-camada"
@@ -837,7 +892,7 @@ export default function FormEventoAcademico({
               }
               className={obterClasseInput("oferta_disciplina_id")}
             >
-              <option value="">Selecione uma oferta (Camada 3)</option>
+              <option value="">Selecione uma oferta de disciplina</option>
               {ofertasFiltradas.map((oferta) => (
                 <option key={oferta.id} value={oferta.id}>
                   {oferta.codigo_oferta || `Oferta #${oferta.id}`}
@@ -1047,7 +1102,7 @@ export default function FormEventoAcademico({
               className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
             />
             <span className="text-sm text-[var(--text-secondary)]">
-              Impacta outros horários (propaga automaticamente para a Camada 2B do curso)
+              Impacta outros horários (exibe aviso na agenda geral do curso)
             </span>
           </label>
         </div>
@@ -1058,7 +1113,7 @@ export default function FormEventoAcademico({
             <div className="flex items-center gap-2">
               <Search className="w-4 h-4 text-[var(--text-secondary)] shrink-0" aria-hidden="true" />
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                Verificação determinística de conflitos
+                Verificação automática de conflitos
               </h3>
             </div>
             <button
@@ -1099,7 +1154,10 @@ export default function FormEventoAcademico({
                     }
                   >
                     {analiseConflito.possui_conflito
-                      ? `Conflito (${analiseConflito.severidade_maxima || "DETECTADO"})`
+                      ? `Conflito (${
+                          ROTULOS_SEVERIDADE[analiseConflito.severidade_maxima] ||
+                          "Detectado"
+                        })`
                       : "Sem conflitos detectados"}
                   </span>
                 </span>
@@ -1120,7 +1178,7 @@ export default function FormEventoAcademico({
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  Camada 4:{" "}
+                  Agenda pessoal:{" "}
                   <strong className="text-[var(--text-primary)]">
                     {analiseConflito.disponivel_docente_camada_4 ? "Livre" : "Indisponível"}
                   </strong>
@@ -1131,7 +1189,7 @@ export default function FormEventoAcademico({
                 <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--color-sage-soft)] px-3 py-2 text-xs text-[var(--text-primary)] flex items-center gap-2">
                   <ShieldAlert className="w-4 h-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
                   <span>
-                    Alerta NAPNE (agregado LGPD):{" "}
+                    Aviso de atendimento especializado (anônimo):{" "}
                     <strong className="font-mono tabular-nums">
                       {analiseConflito.qtd_estudantes_napne ?? 0}
                     </strong>{" "}
@@ -1153,7 +1211,7 @@ export default function FormEventoAcademico({
                             {conflito.mensagem}
                           </p>
                           <p className="text-[var(--text-muted)]">
-                            {conflito.categoria}
+                            {formatarCategoriaConflito(conflito.categoria)}
                             {conflito.norma_referencia
                               ? ` · ${conflito.norma_referencia}`
                               : ""}
@@ -1169,7 +1227,7 @@ export default function FormEventoAcademico({
                               : "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]"
                           }`}
                         >
-                          {conflito.severidade}
+                          {ROTULOS_SEVERIDADE[conflito.severidade] || "Atenção"}
                         </span>
                       </li>
                     ))}
@@ -1207,7 +1265,7 @@ export default function FormEventoAcademico({
               </div>
               {sugestoesDatas && (
                 <span className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
-                  VERDE: {sugestoesDatas.total_opcoes_verde ?? 0} · AMARELO:{" "}
+                  Ideais: {sugestoesDatas.total_opcoes_verde ?? 0} · Com atenção:{" "}
                   {sugestoesDatas.total_opcoes_amarelo ?? 0}
                 </span>
               )}
@@ -1221,7 +1279,7 @@ export default function FormEventoAcademico({
               Array.isArray(sugestoesDatas.opcoes) &&
               (sugestoesDatas.opcoes.length === 0 ? (
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Nenhum slot disponível na janela analisada.
+                  Nenhuma data disponível na janela analisada.
                 </p>
               ) : (
                 <div className="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] rounded-xl">
@@ -1233,7 +1291,8 @@ export default function FormEventoAcademico({
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
-                            {formatarDataBr(opcao.data)} ({opcao.dia_semana})
+                            {formatarDataBr(opcao.data)} (
+                            {ROTULOS_DIA_SEMANA[opcao.dia_semana] || opcao.dia_semana})
                           </span>
                           <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
                           <span className="font-mono tabular-nums text-[var(--text-secondary)]">
@@ -1251,11 +1310,12 @@ export default function FormEventoAcademico({
                                 : "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]"
                             }`}
                           >
-                            {opcao.classificacao} · {opcao.score}/100
+                            {ROTULOS_CLASSIFICACAO[opcao.classificacao] || "Disponível"} ·{" "}
+                            {opcao.score}/100
                           </span>
                           {opcao.eh_sabado_referencia && (
                             <span className="text-[var(--color-primary)] font-medium">
-                              Sábado de referência
+                              Sábado letivo
                             </span>
                           )}
                         </div>
@@ -1340,11 +1400,10 @@ export default function FormEventoAcademico({
             />
             <div>
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                Abrir negociação de conflito (EM_ALINHAMENTO)
+                Abrir negociação de conflito
               </h3>
               <p className="text-xs text-[var(--text-secondary)]">
-                O evento será salvo/colocado em alinhamento e uma thread será aberta em{" "}
-                <span className="font-mono">/negociacoes-conflito</span>.
+                O evento será colocado em alinhamento e uma conversa será aberta na Central de Mediação.
               </p>
             </div>
           </div>
@@ -1407,7 +1466,7 @@ export default function FormEventoAcademico({
               {abrindoNegociacao ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                  <span>Abrindo thread...</span>
+                  <span>Abrindo negociação...</span>
                 </>
               ) : (
                 <>

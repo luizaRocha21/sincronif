@@ -12,7 +12,10 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { obterTokenAutenticacao } from "../services/api.js";
+import {
+  obterTokenAutenticacao,
+  sanitizarMensagemErro,
+} from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
@@ -79,6 +82,47 @@ const STATUS_NEGOCIACAO_ABERTOS = new Set([
 ]);
 
 const STATUS_ACORDO_FINAIS = new Set(["APROVADA", "REJEITADA", "CANCELADA"]);
+
+const ROTULOS_STATUS_EVENTO = {
+  PREVISTO: "Previsto",
+  EM_ALINHAMENTO: "Em alinhamento",
+  CONFIRMADO: "Confirmado",
+  REMARCADO: "Remarcado",
+  CANCELADO: "Cancelado",
+};
+
+const ROTULOS_STATUS_SESSAO = {
+  PENDENTE: "Pendente",
+  CONFIRMADA: "Confirmada",
+  NEGADA: "Negada",
+  ASSINCRONA: "Assíncrona",
+  REPOSICAO: "Reposição",
+  ANTECIPACAO: "Antecipação",
+  LIBERADA_ACORDO: "Liberada por acordo",
+  CANCELADA_DOCENTE: "Cancelada pelo docente",
+  CANCELADA_INSTITUCIONAL: "Cancelada pelo campus",
+};
+
+const ROTULOS_TIPO_ACORDO = {
+  LIBERACAO_HORARIO: "Liberação de horário",
+  TROCA_HORARIO: "Troca de horário",
+  REPOSICAO_ACORDADA: "Reposição acordada",
+};
+
+const ROTULOS_DIA_SEMANA = {
+  SEGUNDA: "Seg",
+  TERCA: "Ter",
+  QUARTA: "Qua",
+  QUINTA: "Qui",
+  SEXTA: "Sex",
+  SABADO: "Sáb",
+  DOMINGO: "Dom",
+};
+
+const ROTULOS_CLASSIFICACAO = {
+  VERDE: "Livre",
+  AMARELO: "Com atenção",
+};
 
 function montarHeaders(token, comJson = true) {
   const headers = { Accept: "application/json" };
@@ -213,9 +257,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível carregar negociações (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
       const lista = Array.isArray(data?.content) ? data.content : [];
@@ -228,7 +270,9 @@ export default function CentralMediacaoDocente({ token = null }) {
       });
     } catch (erro) {
       setErroNegociacoes(
-        erro?.message || "Erro ao consultar threads de negociação de conflito."
+        sanitizarMensagemErro(
+          erro?.message || "Não foi possível carregar as negociações de conflito."
+        )
       );
     } finally {
       setCarregandoNegociacoes(false);
@@ -255,15 +299,15 @@ export default function CentralMediacaoDocente({ token = null }) {
         const data = await resposta.json().catch(() => null);
         if (!resposta.ok) {
           throw new Error(
-            data?.error ||
-              data?.message ||
-              `Erro ao listar mensagens (HTTP ${resposta.status}).`
+            sanitizarMensagemErro(data?.error || data?.message, resposta.status)
           );
         }
         setMensagens(Array.isArray(data?.content) ? data.content : []);
       } catch (erro) {
         setErroNegociacoes(
-          erro?.message || "Não foi possível carregar as mensagens desta thread."
+          sanitizarMensagemErro(
+            erro?.message || "Não foi possível carregar as mensagens desta negociação."
+          )
         );
         setMensagens([]);
       } finally {
@@ -283,7 +327,7 @@ export default function CentralMediacaoDocente({ token = null }) {
         async (r) => {
           const d = await r.json().catch(() => null);
           if (!r.ok) {
-            throw new Error(d?.error || `HTTP ${r.status}`);
+            throw new Error(sanitizarMensagemErro(d?.error, r.status));
           }
           return Array.isArray(d?.content) ? d.content : [];
         }
@@ -293,7 +337,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       }).then(async (r) => {
         const d = await r.json().catch(() => null);
         if (!r.ok) {
-          throw new Error(d?.error || `HTTP ${r.status}`);
+          throw new Error(sanitizarMensagemErro(d?.error, r.status));
         }
         return Array.isArray(d?.content) ? d.content : [];
       }),
@@ -302,7 +346,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       }).then(async (r) => {
         const d = await r.json().catch(() => null);
         if (!r.ok) {
-          throw new Error(d?.error || `HTTP ${r.status}`);
+          throw new Error(sanitizarMensagemErro(d?.error, r.status));
         }
         return Array.isArray(d?.content) ? d.content : [];
       }),
@@ -331,7 +375,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       acordosRes.status === "rejected"
     ) {
       setErroReposicoes(
-        `Não foi possível consultar sessões e acordos de liberação em ${API_BASE_URL}.`
+        "Não foi possível carregar as aulas e acordos de liberação agora. Tente novamente em alguns instantes."
       );
     }
     setCarregandoReposicoes(false);
@@ -410,9 +454,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       }
       if (!resposta.ok) {
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível enviar mensagem (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
 
@@ -420,11 +462,13 @@ export default function CentralMediacaoDocente({ token = null }) {
       setConteudoMensagem("");
       setDataPropostaAlternativa("");
       setEhPropostaOficial(false);
-      setAvisoNegociacoes("Mensagem registrada na thread de negociação.");
+      setAvisoNegociacoes("Mensagem enviada na negociação.");
       carregarNegociacoes();
     } catch (erro) {
       setErroNegociacoes(
-        erro?.message || "Falha ao enviar mensagem na negociação."
+        sanitizarMensagemErro(
+          erro?.message || "Não foi possível enviar a mensagem na negociação."
+        )
       );
     } finally {
       setEnviandoMensagem(false);
@@ -459,9 +503,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível concluir a negociação (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
 
@@ -469,13 +511,17 @@ export default function CentralMediacaoDocente({ token = null }) {
       setParecerConclusao("");
       setNovaDataEventoPrincipal("");
       setAvisoNegociacoes(
-        `Negociação #${negociacaoSelecionada.id} concluída. Evento #${data.evento_principal_id} atualizado para ${data.status_evento_principal}.`
+        `Negociação concluída. Evento atualizado para "${
+          ROTULOS_STATUS_EVENTO[data?.status_evento_principal] || "atualizado"
+        }".`
       );
       await carregarNegociacoes();
       await carregarMensagensThread(negociacaoSelecionada.id);
     } catch (erro) {
       setErroNegociacoes(
-        erro?.message || "Erro ao concluir a negociação de conflito."
+        sanitizarMensagemErro(
+          erro?.message || "Não foi possível concluir a negociação de conflito."
+        )
       );
     } finally {
       setConcluindoNegociacao(false);
@@ -488,7 +534,7 @@ export default function CentralMediacaoDocente({ token = null }) {
     setOpcoesReposicao(null);
 
     if (!sessaoOrigemId) {
-      setErroOpcoes("Selecione uma sessão de aula de origem para calcular o ranking.");
+      setErroOpcoes("Selecione uma aula de origem para buscar os melhores horários.");
       return;
     }
 
@@ -506,15 +552,15 @@ export default function CentralMediacaoDocente({ token = null }) {
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível calcular opções de reposição (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
       setOpcoesReposicao(data);
     } catch (erro) {
       setErroOpcoes(
-        erro?.message || "Erro ao consultar o motor de reposições."
+        sanitizarMensagemErro(
+          erro?.message || "Não foi possível buscar horários sugeridos para reposição."
+        )
       );
     } finally {
       setCalculandoOpcoes(false);
@@ -560,26 +606,23 @@ export default function CentralMediacaoDocente({ token = null }) {
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível aceitar o acordo (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
 
-      const sessaoGeradaId = data?.sessao_gerada?.id;
       const totalNotificados = data?.total_usuarios_notificados ?? 0;
       const totalPush = data?.total_push_enviados ?? 0;
 
       setAvisoReposicoes(
-        `Acordo #${acordoEmAceite.id} aceito! Sessão REPOSICAO #${
-          sessaoGeradaId ?? "—"
-        } criada automaticamente (${totalNotificados} envolvido(s), ${totalPush} push enviado(s)).`
+        `Acordo aceito! Aula de reposição agendada automaticamente (${totalNotificados} pessoa(s) envolvida(s), ${totalPush} notificação(ões) enviada(s)).`
       );
       setAcordoEmAceite(null);
       await carregarDadosReposicoes();
     } catch (erro) {
       setErroReposicoes(
-        erro?.message || "Erro ao aceitar o acordo de liberação."
+        sanitizarMensagemErro(
+          erro?.message || "Não foi possível aceitar o acordo de liberação."
+        )
       );
     } finally {
       setProcessandoAcordoId(null);
@@ -614,20 +657,18 @@ export default function CentralMediacaoDocente({ token = null }) {
       if (resposta.status !== 204 && !resposta.ok) {
         const data = await resposta.json().catch(() => null);
         throw new Error(
-          data?.error ||
-            data?.message ||
-            `Não foi possível recusar o acordo (HTTP ${resposta.status}).`
+          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
 
       setAcordoEmRecusaId(null);
-      setAvisoReposicoes(
-        `Acordo de liberação #${acordo.id} recusado e marcado como REJEITADA.`
-      );
+      setAvisoReposicoes("Acordo de liberação recusado.");
       await carregarDadosReposicoes();
     } catch (erro) {
       setErroReposicoes(
-        erro?.message || "Erro ao recusar o acordo de liberação."
+        sanitizarMensagemErro(
+          erro?.message || "Não foi possível recusar o acordo de liberação."
+        )
       );
     } finally {
       setProcessandoAcordoId(null);
@@ -636,7 +677,7 @@ export default function CentralMediacaoDocente({ token = null }) {
 
   function renderizarBadge(mapa, valor) {
     const cfg = mapa[valor] || {
-      texto: valor || "Indefinido",
+      texto: "Em andamento",
       classe: "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
     };
     return (
@@ -740,7 +781,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                 }`}
                 aria-hidden="true"
               />
-              <span>Atualizar threads</span>
+              <span>Atualizar negociações</span>
             </button>
           </div>
 
@@ -765,10 +806,10 @@ export default function CentralMediacaoDocente({ token = null }) {
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Lista lateral de threads */}
+            {/* Lista lateral de negociações */}
             <div className="lg:col-span-5 border border-[var(--border-subtle)] rounded-xl overflow-hidden bg-[var(--bg-surface)]">
               <div className="px-4 py-3 bg-[var(--bg-surface-muted)] border-b border-[var(--border-subtle)] flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
-                <span>Threads de conflito</span>
+                <span>Negociações de conflito</span>
                 <span className="font-mono tabular-nums">{negociacoes.length}</span>
               </div>
 
@@ -799,7 +840,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-mono tabular-nums font-semibold text-[var(--text-secondary)]">
-                              Thread #{neg.id} · Evento #{neg.evento_principal_id}
+                              Negociação #{neg.id}
                             </span>
                             {renderizarBadge(BADGES_NEGOCIACAO, neg.status)}
                           </div>
@@ -880,7 +921,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                       className="p-4 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] space-y-3"
                     >
                       <p className="text-xs font-semibold text-[var(--text-primary)]">
-                        Encerramento transacional (atualiza status dos eventos em EM_ALINHAMENTO)
+                        Encerramento da negociação (atualiza automaticamente o status dos eventos em alinhamento)
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
@@ -1143,7 +1184,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                   htmlFor="sessao-origem-reposicao"
                   className="block text-xs font-semibold text-[var(--text-secondary)] mb-1"
                 >
-                  Ranking de slots para reposição (VERDE / AMARELO)
+                  Sugestões de horários para reposição
                 </label>
                 <select
                   id="sessao-origem-reposicao"
@@ -1151,11 +1192,11 @@ export default function CentralMediacaoDocente({ token = null }) {
                   onChange={(e) => setSessaoOrigemId(e.target.value)}
                   className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)]"
                 >
-                  <option value="">Selecione a sessão de aula a repor</option>
+                  <option value="">Selecione a aula a repor</option>
                   {sessoesOrigem.map((sessao) => (
                     <option key={sessao.id} value={sessao.id}>
-                      Sessão #{sessao.id} · {formatarDataBr(sessao.data_aula)} · Oferta #
-                      {sessao.oferta_disciplina_id} ({sessao.status})
+                      Aula de {formatarDataBr(sessao.data_aula)} (
+                      {ROTULOS_STATUS_SESSAO[sessao.status] || "Agendada"})
                     </option>
                   ))}
                 </select>
@@ -1171,7 +1212,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                 ) : (
                   <Sparkles className="w-4 h-4" aria-hidden="true" />
                 )}
-                <span>Calcular ranking VERDE/AMARELO</span>
+                <span>Sugerir horários de reposição</span>
               </button>
             </form>
 
@@ -1190,7 +1231,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                     </strong>
                   </span>
                   <span className="font-mono tabular-nums">
-                    VERDE: {opcoesReposicao.total_opcoes_verde ?? 0} · AMARELO:{" "}
+                    Horários livres: {opcoesReposicao.total_opcoes_verde ?? 0} · Com atenção:{" "}
                     {opcoesReposicao.total_opcoes_amarelo ?? 0}
                   </span>
                 </div>
@@ -1205,7 +1246,8 @@ export default function CentralMediacaoDocente({ token = null }) {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-mono tabular-nums font-semibold text-[var(--text-primary)]">
-                            {formatarDataBr(opcao.data)} ({opcao.dia_semana})
+                            {formatarDataBr(opcao.data)} (
+                            {ROTULOS_DIA_SEMANA[opcao.dia_semana] || opcao.dia_semana})
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold font-mono tabular-nums text-[var(--text-primary)] ${
@@ -1214,7 +1256,8 @@ export default function CentralMediacaoDocente({ token = null }) {
                                 : "bg-[var(--color-warning-soft)] border-[var(--color-warning)]"
                             }`}
                           >
-                            {opcao.classificacao} · {opcao.score}/100
+                            {ROTULOS_CLASSIFICACAO[opcao.classificacao] || "Disponível"} ·{" "}
+                            {opcao.score}/100
                           </span>
                         </div>
 
@@ -1226,7 +1269,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                               )})`
                             : ""}
                           {opcao.eh_sabado_referencia
-                            ? " · Sábado de referência"
+                            ? " · Sábado letivo"
                             : ""}
                         </p>
 
@@ -1241,7 +1284,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                   </div>
                 ) : (
                   <p className="text-xs text-[var(--text-muted)]">
-                    Nenhuma opção VERDE ou AMARELO disponível nesta janela.
+                    Nenhum horário disponível nesta janela.
                   </p>
                 )}
               </div>
@@ -1253,10 +1296,10 @@ export default function CentralMediacaoDocente({ token = null }) {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                  Acordos de Liberação (nível AMARELO)
+                  Acordos de Liberação de Horário
                 </h3>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Ao aceitar a liberação, o sistema cria automaticamente a sessão REPOSICAO e notifica os envolvidos.
+                  Ao aceitar a liberação, o sistema agenda automaticamente a aula de reposição e notifica os envolvidos.
                 </p>
               </div>
               <button
@@ -1306,11 +1349,11 @@ export default function CentralMediacaoDocente({ token = null }) {
                               Acordo #{acordo.id}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span>{acordo.tipo_acordo || "LIBERACAO_HORARIO"}</span>
+                            <span>
+                              {ROTULOS_TIPO_ACORDO[acordo.tipo_acordo] || "Liberação de horário"}
+                            </span>
                             <span aria-hidden="true">·</span>
                             <span>Data: {formatarDataBr(acordo.data_acordo)}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>Sessão ref. #{acordo.sessao_aula_id}</span>
                           </div>
                           {acordo.atividade_compensatoria && (
                             <p className="text-sm text-[var(--text-secondary)]">
@@ -1318,8 +1361,8 @@ export default function CentralMediacaoDocente({ token = null }) {
                             </p>
                           )}
                           {acordo.sessao_gerada_id && (
-                            <p className="text-xs font-mono tabular-nums font-semibold text-[var(--color-primary)]">
-                              Sessão REPOSICAO gerada: #{acordo.sessao_gerada_id}
+                            <p className="text-xs font-semibold text-[var(--color-primary)]">
+                              Aula de reposição agendada automaticamente
                             </p>
                           )}
                         </div>
@@ -1362,7 +1405,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                         >
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-xs font-semibold text-[var(--text-primary)]">
-                              Confirmar aceite do Acordo #{acordo.id} e gerar sessão REPOSICAO
+                              Confirmar aceite do acordo e agendar aula de reposição
                             </p>
                             <button
                               type="button"
@@ -1467,7 +1510,7 @@ export default function CentralMediacaoDocente({ token = null }) {
           {solicitacoes.length > 0 && (
             <div className="space-y-2.5 pt-2 border-t border-[var(--border-subtle)]">
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                Solicitações de Reposição (nível AMARELO)
+                Solicitações de Reposição
               </h3>
               <div className="border border-[var(--border-subtle)] rounded-xl overflow-x-auto">
                 <table className="w-full text-left border-collapse">

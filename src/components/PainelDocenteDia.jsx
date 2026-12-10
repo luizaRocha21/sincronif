@@ -241,11 +241,11 @@ export default function PainelDocenteDia() {
         });
       }
 
-      const rotulo = ROTULOS_STATUS[novoStatus]?.texto || novoStatus;
+      const rotulo = ROTULOS_STATUS[novoStatus]?.texto || "Atualizada";
       const detalheCascata = resposta?.recalculo_cascata_executado
-        ? ` Recálculo em cascata RF12 atualizou ${resposta.total_alertas_atualizados_no_dia} alerta(s) do dia.`
+        ? " Os alertas de deslocamento do dia foram atualizados automaticamente."
         : "";
-      setAvisoOperacao(`Sessão #${sessaoId} marcada como ${rotulo}.${detalheCascata}`);
+      setAvisoOperacao(`Aula marcada como ${rotulo}.${detalheCascata}`);
     } catch (erro) {
       setErroOperacao(
         erro?.message || "Não foi possível alterar o status da sessão de aula."
@@ -280,7 +280,7 @@ export default function PainelDocenteDia() {
       alerta?.menor_saida_aula_unica || alerta?.menor_horario_saida
     );
     const infoStatus = ROTULOS_STATUS[sessao.status] || {
-      texto: sessao.status,
+      texto: "Agendada",
       classe: "text-[var(--text-secondary)]",
       ponto: "bg-[var(--color-sage)]",
     };
@@ -331,7 +331,7 @@ export default function PainelDocenteDia() {
             />
             <div className="text-xs sm:text-sm text-[var(--text-secondary)]">
               <span className="font-semibold text-[var(--text-primary)]">
-                Aula Única (dados anônimos LGPD):
+                Aula Única (impacto anônimo de deslocamento):
               </span>{" "}
               <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
                 {qtdAulaUnica}
@@ -531,11 +531,10 @@ export default function PainelDocenteDia() {
         ) : sessoesFiltradas.length === 0 ? (
           <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-8 text-center">
             <p className="text-sm font-medium text-[var(--text-primary)]">
-              Nenhuma sessão de aula encontrada para esta data e filtro de curso.
+              Nenhuma aula prevista para esta data.
             </p>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Altere a data selecionada ou gere as sessões da oferta no backend para
-              visualizar os cartões de confirmação.
+              Selecione outro dia ou curso para visualizar as aulas do turno.
             </p>
           </div>
         ) : (
@@ -622,7 +621,7 @@ export default function PainelDocenteDia() {
                         Hoje:{" "}
                         <span className="font-medium text-[var(--text-primary)]">
                           {sessoesDaOfertaHoje
-                            .map((s) => ROTULOS_STATUS[s.status]?.texto || s.status)
+                            .map((s) => ROTULOS_STATUS[s.status]?.texto || "Agendada")
                             .join(", ")}
                         </span>
                       </span>

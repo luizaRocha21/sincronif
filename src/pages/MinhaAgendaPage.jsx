@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../components/AuthContext.jsx";
 import {
-  ROTULOS_PAPEL,
+  obterRotuloPapel,
   resolverChavePapelMenu,
 } from "../components/AppShell.jsx";
 import {
@@ -43,11 +43,11 @@ const MESES_PT_BR = [
   "Dezembro",
 ];
 
-const ROTULOS_CAMADA = {
-  CAMADA_1: "Camada 1 · Institucional",
-  CAMADA_2A: "Camada 2A · Aulas",
-  CAMADA_2B: "Camada 2B · Curso",
-  CAMADA_4: "Camada 4 · Pessoal",
+const ROTULOS_ORIGEM = {
+  CAMADA_1: "Institucional",
+  CAMADA_2A: "Aulas",
+  CAMADA_2B: "Curso e DA",
+  CAMADA_4: "Pessoal",
 };
 
 const ROTULOS_STATUS = {
@@ -228,8 +228,8 @@ function obterAtalhosPorPapel(chavePapel) {
       return [
         {
           id: "da-propor",
-          titulo: "Propor evento estudantil",
-          descricao: "Publique atividades do Diretório Acadêmico na Camada 2B.",
+          titulo: "Eventos Estudantis",
+          descricao: "Publique atividades e comunicados do Diretório Acadêmico para os cursos.",
           destinoView: "eventos-da",
           icone: Users,
         },
@@ -254,8 +254,8 @@ function obterAtalhosPorPapel(chavePapel) {
       return [
         {
           id: "admin-pdf",
-          titulo: "Importar calendário PDF",
-          descricao: "Extraia datas oficiais do calendário do campus com auxílio de IA.",
+          titulo: "Calendário do Campus",
+          descricao: "Importe e atualize as datas oficiais do calendário do campus.",
           destinoView: "calendario-ia",
           icone: FileUp,
         },
@@ -313,8 +313,10 @@ export default function MinhaAgendaPage({ onNavegar }) {
     usuario?.papelPrincipal,
     possuiMandatoDa
   );
-  const rotuloPapel =
-    ROTULOS_PAPEL[usuario?.papelPrincipal] || "Estudante";
+  const rotuloPapel = obterRotuloPapel(
+    usuario?.papelPrincipal,
+    possuiMandatoDa
+  );
   const atalhosRapidos = useMemo(
     () => obterAtalhosPorPapel(chavePapel),
     [chavePapel]
@@ -957,10 +959,10 @@ export default function MinhaAgendaPage({ onNavegar }) {
             <ul className="mt-4 divide-y divide-[var(--border-subtle)]">
               {eventosDoDia.map((evento) => {
                 const cat = classificarEventoAgenda(evento);
-                const rotuloCamada =
-                  ROTULOS_CAMADA[evento.camada] || evento.camada || "Agenda";
+                const rotuloOrigem =
+                  ROTULOS_ORIGEM[evento.camada] || "Agenda";
                 const rotuloStatus =
-                  ROTULOS_STATUS[evento.status] || evento.status || "Confirmado";
+                  ROTULOS_STATUS[evento.status] || "Confirmado";
 
                 return (
                   <li key={evento.id} className="py-3.5 first:pt-0 last:pb-0">
@@ -986,7 +988,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
                     </h3>
 
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
-                      <span>{rotuloCamada}</span>
+                      <span>{rotuloOrigem}</span>
                       <span aria-hidden="true">·</span>
                       <span>{evento.cursoCodigo || "Campus"}</span>
                       <span aria-hidden="true">·</span>
@@ -1037,7 +1039,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
                 </div>
 
                 <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-primary)]">
-                  <span>Abrir módulo</span>
+                  <span>Acessar</span>
                   <ArrowRight
                     aria-hidden="true"
                     className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
