@@ -9,10 +9,10 @@ export const LANDING_AGENDA_PAGES = [
     numero: 1,
     aba: "Início",
     corAbaChave: "mandacaru",
-    selo: "IFBA Campus Irecê · ADS & MIND",
+    selo: "IFBA Campus Irecê · Cursos Superiores",
     titulo: "Esteja sincronizado com os eventos do IFBA",
     subtitulo:
-      "Acompanhe aulas confirmadas, avaliações, prazos do calendário e avisos do Campus Irecê (ADS e MIND) em uma agenda institucional clara e acessível.",
+      "Acompanhe aulas confirmadas, avaliações, prazos do calendário e avisos dos Cursos Superiores do Campus Irecê em uma agenda institucional clara e acessível.",
     destaques: [
       {
         titulo: "Tempo real",
@@ -20,7 +20,7 @@ export const LANDING_AGENDA_PAGES = [
       },
       {
         titulo: "Multi-curso",
-        descricao: "Organizado por curso e turma para ADS e MIND.",
+        descricao: "Organizado por curso e turma para os cursos superiores.",
       },
       {
         titulo: "Gratuito",
@@ -77,7 +77,7 @@ export const LANDING_AGENDA_PAGES = [
     numero: 3,
     aba: "Acessar",
     corAbaChave: "sol",
-    selo: "Comece Agora · ADS & MIND",
+    selo: "Comece Agora · Cursos Superiores",
     titulo: "Sua agenda acadêmica pronta para começar",
     subtitulo:
       "Explore imediatamente os eventos públicos do mês do IFBA Campus Irecê ou entre com sua conta para personalizar sua rotina acadêmica.",
@@ -85,11 +85,11 @@ export const LANDING_AGENDA_PAGES = [
       {
         id: "publico",
         selo: "Acesso aberto",
-        titulo: "Agenda Pública do Mês (ADS e MIND)",
+        titulo: "Agenda Pública do Mês",
         descricao:
           "Consulte o calendário oficial, feriados, eventos do campus e atividades estudantis.",
         pontos: [
-          "Filtro rápido por curso (ADS ou MIND)",
+          "Filtro rápido por curso superior",
           "Navegação mensal leve e responsiva",
           "Calendário mensal sempre atualizado",
         ],

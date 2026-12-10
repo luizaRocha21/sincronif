@@ -4,8 +4,6 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   ClipboardCheck,
   Clock,
   FileUp,
@@ -16,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "../components/AuthContext.jsx";
+import MonthYearPicker from "../components/MonthYearPicker.jsx";
 import {
   obterRotuloPapel,
   resolverChavePapelMenu,
@@ -501,22 +500,9 @@ export default function MinhaAgendaPage({ onNavegar }) {
     [eventosPorDia, diaSelecionado]
   );
 
-  function irMesAnterior() {
-    if (mes === 1) {
-      setMes(12);
-      setAno((atual) => atual - 1);
-    } else {
-      setMes((atual) => atual - 1);
-    }
-  }
-
-  function irProximoMes() {
-    if (mes === 12) {
-      setMes(1);
-      setAno((atual) => atual + 1);
-    } else {
-      setMes((atual) => atual + 1);
-    }
+  function tratarAlterarMesAno(novoMes, novoAno) {
+    setMes(novoMes);
+    setAno(novoAno);
   }
 
   function irParaHoje() {
@@ -597,37 +583,12 @@ export default function MinhaAgendaPage({ onNavegar }) {
 
       {/* Controles da agenda (Mês, Visão Mensal/Semanal e Filtro de curso) */}
       <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-surface)] md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={irMesAnterior}
-            aria-label="Mês anterior"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-alt)]"
-          >
-            <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-          </button>
-
-          <span className="min-w-[165px] text-center font-[var(--font-display)] text-base font-bold text-[var(--text-primary)]">
-            {MESES_PT_BR[mes - 1]} de {ano}
-          </span>
-
-          <button
-            type="button"
-            onClick={irProximoMes}
-            aria-label="Próximo mês"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-alt)]"
-          >
-            <ChevronRight aria-hidden="true" className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={irParaHoje}
-            className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
-          >
-            Hoje
-          </button>
-        </div>
+        <MonthYearPicker
+          mes={mes}
+          ano={ano}
+          onChange={tratarAlterarMesAno}
+          onHoje={irParaHoje}
+        />
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Alternador Mensal / Semanal */}

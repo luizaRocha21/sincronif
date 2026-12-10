@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   RefreshCw,
 } from "lucide-react";
+import MonthYearPicker from "../components/MonthYearPicker.jsx";
 import PublicNavbar from "../components/PublicNavbar.jsx";
 import { listarAgendaPublicaMes } from "../services/api.js";
 
@@ -227,11 +226,6 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
     ];
   }, [cursosApi]);
 
-  const anosDisponiveis = useMemo(() => {
-    const anoBase = hoje.getFullYear();
-    return [anoBase - 1, anoBase, anoBase + 1, anoBase + 2];
-  }, [hoje]);
-
   const celulasMes = useMemo(() => gerarCelulasMes(ano, mes), [ano, mes]);
 
   const eventosPorDia = useMemo(() => {
@@ -259,22 +253,9 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
       .slice(0, 6);
   }, [eventosPorDia]);
 
-  function irParaMesAnterior() {
-    if (mes === 1) {
-      setMes(12);
-      setAno((atual) => atual - 1);
-    } else {
-      setMes((atual) => atual - 1);
-    }
-  }
-
-  function irParaProximoMes() {
-    if (mes === 12) {
-      setMes(1);
-      setAno((atual) => atual + 1);
-    } else {
-      setMes((atual) => atual + 1);
-    }
+  function tratarAlterarMesAno(novoMes, novoAno) {
+    setMes(novoMes);
+    setAno(novoAno);
   }
 
   function voltarParaHoje() {
@@ -282,14 +263,6 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
     setAno(agora.getFullYear());
     setMes(agora.getMonth() + 1);
     setDiaSelecionado(obterHojeIso());
-  }
-
-  function tratarAlterarMes(evento) {
-    setMes(Number(evento.target.value));
-  }
-
-  function tratarAlterarAno(evento) {
-    setAno(Number(evento.target.value));
   }
 
   function tratarSelecionarCurso(codigo) {
@@ -369,66 +342,13 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
           aria-label="Controles de período e filtro por curso"
           className="mt-6 flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-surface)] md:flex-row md:items-center md:justify-between"
         >
-          {/* Navegação e seletores de mês e ano */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={irParaMesAnterior}
-              aria-label="Mês anterior"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-surface-alt)]"
-            >
-              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-            </button>
-
-            <label className="sr-only" htmlFor="filtro-mes-publico">
-              Mês
-            </label>
-            <select
-              id="filtro-mes-publico"
-              value={mes}
-              onChange={tratarAlterarMes}
-              className="min-h-[40px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm font-medium text-[var(--text-primary)]"
-            >
-              {MESES_PT_BR.map((nomeMes, indice) => (
-                <option key={nomeMes} value={indice + 1}>
-                  {nomeMes}
-                </option>
-              ))}
-            </select>
-
-            <label className="sr-only" htmlFor="filtro-ano-publico">
-              Ano
-            </label>
-            <select
-              id="filtro-ano-publico"
-              value={ano}
-              onChange={tratarAlterarAno}
-              className="min-h-[40px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm font-medium tabular-nums text-[var(--text-primary)]"
-            >
-              {anosDisponiveis.map((anoOpcao) => (
-                <option key={anoOpcao} value={anoOpcao}>
-                  {anoOpcao}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              onClick={irParaProximoMes}
-              aria-label="Próximo mês"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-surface-alt)]"
-            >
-              <ChevronRight aria-hidden="true" className="h-4 w-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={voltarParaHoje}
-              className="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-surface-hover)]"
-            >
-              Hoje
-            </button>
-          </div>
+          {/* Navegação e seletor próprio de mês e ano */}
+          <MonthYearPicker
+            mes={mes}
+            ano={ano}
+            onChange={tratarAlterarMesAno}
+            onHoje={voltarParaHoje}
+          />
 
           {/* Filtro rápido de curso (Todos / ADS / MIND) + atualizar */}
           <div className="flex flex-wrap items-center gap-2.5">

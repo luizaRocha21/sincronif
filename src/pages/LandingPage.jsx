@@ -3,7 +3,7 @@ import PublicNavbar from "../components/PublicNavbar.jsx";
 import { TopographicBackdrop } from "../components/SertaoTechArt.jsx";
 
 /**
- * Landing Page pública do SincronIF (IFBA Campus Irecê — ADS & MIND).
+ * Landing Page pública do SincronIF (IFBA Campus Irecê — Cursos Superiores).
  * Apresenta a Grande Agenda Interativa como protagonista sobre fundo topográfico
  * adaptado automaticamente aos temas Claro, Escuro e Alto Contraste.
  */
