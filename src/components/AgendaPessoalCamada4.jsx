@@ -38,6 +38,23 @@ function hojeIso() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function classeLarguraBarra(percentual) {
+  const valor = Math.max(0, Math.min(100, Number(percentual || 0)));
+  if (valor <= 0) return "w-0";
+  if (valor < 10) return "w-1/12";
+  if (valor < 18) return "w-2/12";
+  if (valor < 28) return "w-3/12";
+  if (valor < 38) return "w-4/12";
+  if (valor < 48) return "w-5/12";
+  if (valor < 56) return "w-6/12";
+  if (valor < 65) return "w-7/12";
+  if (valor < 73) return "w-8/12";
+  if (valor < 81) return "w-9/12";
+  if (valor < 89) return "w-10/12";
+  if (valor < 97) return "w-11/12";
+  return "w-full";
+}
+
 async function extrairRespostaErro(response) {
   const texto = await response.text();
   let corpo = null;
@@ -469,20 +486,20 @@ export default function AgendaPessoalCamada4() {
 
   return (
     <section className="space-y-6">
-      <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[#1B5E3A]">
+          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--color-primary)]">
             <Clock className="h-4 w-4" />
             <span>Camada 4 · Agenda Privada Isolada por Usuário</span>
           </div>
-          <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900">
+          <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)]">
             Agenda Pessoal, TCC e Horas Complementares
           </h2>
         </div>
 
         <nav
           aria-label="Seções da Camada 4"
-          className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1"
+          className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-1"
         >
           {[
             { id: "ROTINA", label: "Rotina & Agenda" },
@@ -493,10 +510,10 @@ export default function AgendaPessoalCamada4() {
               key={aba.id}
               type="button"
               onClick={() => handleSelecionarAba(aba.id)}
-              className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors ${
+              className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
                 abaAtiva === aba.id
-                  ? "bg-white text-[#1B5E3A] shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-[var(--bg-surface)] text-[var(--color-primary)] shadow-[var(--shadow-surface)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
               {aba.label}
@@ -508,13 +525,13 @@ export default function AgendaPessoalCamada4() {
       {erroGeral && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="flex items-start gap-3 rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-danger)]" />
           <div className="space-y-1">
             <p className="font-medium">{erroGeral}</p>
             {Object.keys(errosCampos).length > 0 && (
-              <ul className="list-disc pl-4 text-xs text-red-700">
+              <ul className="list-disc pl-4 text-xs text-[var(--text-secondary)]">
                 {Object.entries(errosCampos).map(([campo, detalhe]) =>
                   detalhe ? (
                     <li key={campo}>
@@ -532,9 +549,9 @@ export default function AgendaPessoalCamada4() {
       {mensagemSucesso && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-[#EEF5F1] px-4 py-3 text-sm text-[#103A24]"
+          className="flex items-start gap-3 rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--text-primary)]"
         >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1B5E3A]" />
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success)]" />
           <p className="font-medium">{mensagemSucesso}</p>
         </div>
       )}
@@ -546,13 +563,13 @@ export default function AgendaPessoalCamada4() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <form
               onSubmit={handleCriarEventoSubmit}
-              className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-5"
+              className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-5"
             >
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-[var(--text-primary)]">
                   Novo Compromisso Pessoal
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   Visível apenas para você na Camada 4.
                 </p>
               </div>
@@ -560,7 +577,7 @@ export default function AgendaPessoalCamada4() {
               <div>
                 <label
                   htmlFor="evt-categoria"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Categoria
                 </label>
@@ -569,7 +586,7 @@ export default function AgendaPessoalCamada4() {
                   name="categoria"
                   value={novoEvento.categoria}
                   onChange={handleNovoEventoChange}
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   {CATEGORIAS_EVENTO.map((cat) => (
                     <option key={cat.value} value={cat.value}>
@@ -582,7 +599,7 @@ export default function AgendaPessoalCamada4() {
               <div>
                 <label
                   htmlFor="evt-titulo"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Título
                 </label>
@@ -594,10 +611,10 @@ export default function AgendaPessoalCamada4() {
                   value={novoEvento.titulo}
                   onChange={handleNovoEventoChange}
                   placeholder="Ex.: Revisar lista de Banco de Dados"
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 {errosCampos.titulo && (
-                  <p className="mt-1 text-xs text-red-600">
+                  <p className="mt-1 text-xs text-[var(--color-danger)]">
                     {errosCampos.titulo}
                   </p>
                 )}
@@ -607,7 +624,7 @@ export default function AgendaPessoalCamada4() {
                 <div>
                   <label
                     htmlFor="evt-data"
-                    className="mb-1 block text-xs font-medium text-slate-600"
+                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     Data
                   </label>
@@ -618,13 +635,13 @@ export default function AgendaPessoalCamada4() {
                     required
                     value={novoEvento.data_evento}
                     onChange={handleNovoEventoChange}
-                    className="min-h-[44px] w-full rounded-lg border border-slate-300 px-2.5 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="evt-inicio"
-                    className="mb-1 block text-xs font-medium text-slate-600"
+                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     Início
                   </label>
@@ -634,13 +651,13 @@ export default function AgendaPessoalCamada4() {
                     type="time"
                     value={novoEvento.hora_inicio}
                     onChange={handleNovoEventoChange}
-                    className="min-h-[44px] w-full rounded-lg border border-slate-300 px-2.5 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="evt-fim"
-                    className="mb-1 block text-xs font-medium text-slate-600"
+                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     Fim
                   </label>
@@ -650,7 +667,7 @@ export default function AgendaPessoalCamada4() {
                     type="time"
                     value={novoEvento.hora_fim}
                     onChange={handleNovoEventoChange}
-                    className="min-h-[44px] w-full rounded-lg border border-slate-300 px-2.5 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                   />
                 </div>
               </div>
@@ -658,7 +675,7 @@ export default function AgendaPessoalCamada4() {
               <div>
                 <label
                   htmlFor="evt-descricao"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Observações
                 </label>
@@ -669,14 +686,14 @@ export default function AgendaPessoalCamada4() {
                   value={novoEvento.descricao}
                   onChange={handleNovoEventoChange}
                   placeholder="Detalhes ou material de apoio..."
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={salvandoEvento}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#1B5E3A] px-4 text-sm font-semibold text-white hover:bg-[#154B2E] disabled:opacity-60"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
               >
                 {salvandoEvento ? (
                   <>
@@ -692,16 +709,16 @@ export default function AgendaPessoalCamada4() {
               </button>
             </form>
 
-            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-7">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <h3 className="text-base font-semibold text-slate-900">
+            <div className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+                <h3 className="text-base font-semibold text-[var(--text-primary)]">
                   Compromissos Privados
                 </h3>
                 <select
                   aria-label="Filtrar por categoria"
                   value={filtroCategoria}
                   onChange={handleFiltroCategoriaChange}
-                  className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[38px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   <option value="">Todas as categorias</option>
                   {CATEGORIAS_EVENTO.map((cat) => (
@@ -713,16 +730,16 @@ export default function AgendaPessoalCamada4() {
               </div>
 
               {carregandoEventos ? (
-                <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#1B5E3A]" />
+                <div className="flex items-center justify-center gap-2 py-10 text-sm text-[var(--text-muted)]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--color-primary)]" />
                   <span>Carregando agenda pessoal...</span>
                 </div>
               ) : eventos.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500">
+                <p className="rounded-xl border border-dashed border-[var(--border-subtle)] py-8 text-center text-sm text-[var(--text-muted)]">
                   Nenhum evento pessoal encontrado para o filtro selecionado.
                 </p>
               ) : (
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-[var(--border-subtle)]">
                   {eventos.map((item) => (
                     <li
                       key={item.id}
@@ -734,19 +751,19 @@ export default function AgendaPessoalCamada4() {
                           checked={Boolean(item.concluido)}
                           onChange={() => handleAlternarConclusaoEvento(item)}
                           aria-label={`Marcar ${item.titulo} como concluído`}
-                          className="mt-1 h-4 w-4 rounded border-slate-300 text-[#1B5E3A]"
+                          className="mt-1 h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                         />
                         <div>
                           <p
                             className={`text-sm font-semibold ${
                               item.concluido
-                                ? "text-slate-400 line-through"
-                                : "text-slate-900"
+                                ? "text-[var(--text-muted)] line-through"
+                                : "text-[var(--text-primary)]"
                             }`}
                           >
                             {item.titulo}
                           </p>
-                          <p className="mt-0.5 font-mono text-xs tabular-nums text-slate-500">
+                          <p className="mt-0.5 font-mono text-xs tabular-nums text-[var(--text-muted)]">
                             {item.data_evento}
                             {item.hora_inicio
                               ? ` · ${formatarHoraCurta(item.hora_inicio)}${
@@ -762,7 +779,7 @@ export default function AgendaPessoalCamada4() {
                               : ""}
                           </p>
                           {item.descricao && (
-                            <p className="mt-1 text-xs text-slate-600">
+                            <p className="mt-1 text-xs text-[var(--text-secondary)]">
                               {item.descricao}
                             </p>
                           )}
@@ -773,7 +790,7 @@ export default function AgendaPessoalCamada4() {
                         type="button"
                         onClick={() => handleExcluirEvento(item.id)}
                         aria-label={`Excluir ${item.titulo}`}
-                        className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-md px-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                        className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-lg px-2 text-[var(--text-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -790,15 +807,15 @@ export default function AgendaPessoalCamada4() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <form
             onSubmit={handleGerarMarcosTccSubmit}
-            className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-5"
+            className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-5"
           >
-            <div className="flex items-center gap-2 text-[#1B5E3A]">
+            <div className="flex items-center gap-2 text-[var(--color-primary)]">
               <GraduationCap className="h-5 w-5" />
-              <h3 className="text-base font-semibold text-slate-900">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
                 Gerar Marcos Automáticos de TCC
               </h3>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--text-muted)]">
               Calcula automaticamente Carta de Aceite (+15d do início), Plano de
               TCC (+30d), Versão Preliminar (-15d da defesa) e Entrega Final.
             </p>
@@ -806,7 +823,7 @@ export default function AgendaPessoalCamada4() {
             <div>
               <label
                 htmlFor="tcc-periodo"
-                className="mb-1 block text-xs font-medium text-slate-600"
+                className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
               >
                 Período Letivo de Referência
               </label>
@@ -814,7 +831,7 @@ export default function AgendaPessoalCamada4() {
                 id="tcc-periodo"
                 value={periodoTccId}
                 onChange={(e) => setPeriodoTccId(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
               >
                 {periodosLetivos.length === 0 ? (
                   <option value="">Nenhum período cadastrado</option>
@@ -827,7 +844,7 @@ export default function AgendaPessoalCamada4() {
                 )}
               </select>
               {errosCampos.periodoLetivoId && (
-                <p className="mt-1 text-xs text-red-600">
+                <p className="mt-1 text-xs text-[var(--color-danger)]">
                   {errosCampos.periodoLetivoId}
                 </p>
               )}
@@ -836,7 +853,7 @@ export default function AgendaPessoalCamada4() {
             <div>
               <label
                 htmlFor="tcc-titulo"
-                className="mb-1 block text-xs font-medium text-slate-600"
+                className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
               >
                 Título do TCC (opcional)
               </label>
@@ -847,14 +864,14 @@ export default function AgendaPessoalCamada4() {
                 value={formTcc.titulo_tcc}
                 onChange={handleFormTccChange}
                 placeholder="Ex.: Gestão Acadêmica Inteligente no IFBA"
-                className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="tcc-orientador"
-                className="mb-1 block text-xs font-medium text-slate-600"
+                className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
               >
                 Orientador(a) (opcional)
               </label>
@@ -865,7 +882,7 @@ export default function AgendaPessoalCamada4() {
                 value={formTcc.orientador_nome}
                 onChange={handleFormTccChange}
                 placeholder="Prof. Dr. ..."
-                className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
               />
             </div>
 
@@ -873,7 +890,7 @@ export default function AgendaPessoalCamada4() {
               <div>
                 <label
                   htmlFor="tcc-defesa"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Data Prevista da Defesa
                 </label>
@@ -883,13 +900,13 @@ export default function AgendaPessoalCamada4() {
                   type="date"
                   value={formTcc.data_defesa_prevista}
                   onChange={handleFormTccChange}
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-2.5 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
               <div>
                 <label
                   htmlFor="tcc-entrega"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Data da Entrega Final
                 </label>
@@ -899,18 +916,18 @@ export default function AgendaPessoalCamada4() {
                   type="date"
                   value={formTcc.data_entrega_final}
                   onChange={handleFormTccChange}
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-2.5 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
             </div>
 
-            <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+            <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
               <input
                 type="checkbox"
                 name="sobrescrever_existentes"
                 checked={formTcc.sobrescrever_existentes}
                 onChange={handleFormTccChange}
-                className="h-4 w-4 rounded border-slate-300 text-[#1B5E3A]"
+                className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
               />
               <span>Recalcular e sobrescrever marcos já existentes no período</span>
             </label>
@@ -918,7 +935,7 @@ export default function AgendaPessoalCamada4() {
             <button
               type="submit"
               disabled={gerandoTcc}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#1B5E3A] px-4 text-sm font-semibold text-white hover:bg-[#154B2E] disabled:opacity-60"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
             >
               {gerandoTcc ? (
                 <>
@@ -934,25 +951,25 @@ export default function AgendaPessoalCamada4() {
             </button>
           </form>
 
-          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">
+          <div className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
                 Cronograma de Marcos de TCC
               </h3>
               {resultadoTcc && (
-                <span className="font-mono text-xs tabular-nums text-slate-500">
+                <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
                   Defesa ref.: {resultadoTcc.data_defesa_referencia}
                 </span>
               )}
             </div>
 
             {marcosTccLista.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500">
+              <p className="rounded-xl border border-dashed border-[var(--border-subtle)] py-8 text-center text-sm text-[var(--text-muted)]">
                 Nenhum marco de TCC gerado ainda. Selecione o período letivo ao
                 lado para criar os 4 prazos regulamentares.
               </p>
             ) : (
-              <ol className="divide-y divide-slate-100">
+              <ol className="divide-y divide-[var(--border-subtle)]">
                 {marcosTccLista.map((marco) => (
                   <li
                     key={marco.id}
@@ -964,19 +981,19 @@ export default function AgendaPessoalCamada4() {
                         checked={Boolean(marco.concluido)}
                         onChange={() => handleAlternarConclusaoEvento(marco)}
                         aria-label={`Concluir ${marco.titulo}`}
-                        className="mt-1 h-4 w-4 rounded border-slate-300 text-[#1B5E3A]"
+                        className="mt-1 h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                       />
                       <div>
                         <p
                           className={`text-sm font-semibold ${
                             marco.concluido
-                              ? "text-slate-400 line-through"
-                              : "text-slate-900"
+                              ? "text-[var(--text-muted)] line-through"
+                              : "text-[var(--text-primary)]"
                           }`}
                         >
                           {marco.titulo}
                         </p>
-                        <p className="mt-0.5 font-mono text-xs tabular-nums text-[#1B5E3A]">
+                        <p className="mt-0.5 font-mono text-xs tabular-nums text-[var(--color-primary)]">
                           Prazo: {marco.data_evento}
                           {marco.codigo_marco_tcc
                             ? ` · ${marco.codigo_marco_tcc}`
@@ -985,7 +1002,7 @@ export default function AgendaPessoalCamada4() {
                           {marco.concluido ? "Entregue" : "Pendente"}
                         </p>
                         {marco.descricao && (
-                          <p className="mt-1 text-xs text-slate-600">
+                          <p className="mt-1 text-xs text-[var(--text-secondary)]">
                             {marco.descricao}
                           </p>
                         )}
@@ -995,7 +1012,7 @@ export default function AgendaPessoalCamada4() {
                       type="button"
                       onClick={() => handleExcluirEvento(marco.id)}
                       aria-label={`Remover marco ${marco.titulo}`}
-                      className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-md px-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-lg px-2 text-[var(--text-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -1029,30 +1046,31 @@ export default function AgendaPessoalCamada4() {
               return (
                 <div
                   key={bloco.titulo}
-                  className="rounded-xl border border-slate-200 bg-white p-5"
+                  className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-base font-semibold text-slate-900">
+                      <h3 className="text-base font-semibold text-[var(--text-primary)]">
                         {bloco.titulo}
                       </h3>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-[var(--text-muted)]">
                         {bloco.subtitulo}
                       </p>
                     </div>
-                    <span className="font-mono text-lg font-bold tabular-nums text-[#1B5E3A]">
+                    <span className="font-mono text-lg font-bold tabular-nums text-[var(--color-primary)]">
                       {pct.toFixed(1)}%
                     </span>
                   </div>
 
-                  <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface-muted)]">
                     <div
-                      className="h-full rounded-full bg-[#1B5E3A] transition-all"
-                      style={{ width: `${pct}%` }}
+                      className={`h-full rounded-full bg-[var(--color-primary)] transition-all ${classeLarguraBarra(
+                        pct
+                      )}`}
                     />
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs tabular-nums text-slate-600">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs tabular-nums text-[var(--text-secondary)]">
                     <span>
                       Concluídas: {bloco.dados.horas_concluidas}h /{" "}
                       {bloco.dados.meta_horas}h
@@ -1063,9 +1081,9 @@ export default function AgendaPessoalCamada4() {
                     </span>
                   </div>
 
-                  <p className="mt-2 text-xs font-medium text-slate-700">
+                  <p className="mt-2 text-xs font-medium text-[var(--text-secondary)]">
                     Status:{" "}
-                    <span className="text-[#1B5E3A]">
+                    <span className="text-[var(--color-primary)]">
                       {bloco.dados.meta_atingida
                         ? "Meta integralizada"
                         : carregandoProgresso
@@ -1081,11 +1099,11 @@ export default function AgendaPessoalCamada4() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <form
               onSubmit={handleRegistrarHorasSubmit}
-              className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-5"
+              className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-5"
             >
-              <div className="flex items-center gap-2 text-[#1B5E3A]">
+              <div className="flex items-center gap-2 text-[var(--color-primary)]">
                 <Award className="h-5 w-5" />
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-[var(--text-primary)]">
                   Lançar Horas de Estágio ou AC
                 </h3>
               </div>
@@ -1093,7 +1111,7 @@ export default function AgendaPessoalCamada4() {
               <div>
                 <label
                   htmlFor="horas-categoria"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Tipo de Carga Horária
                 </label>
@@ -1102,7 +1120,7 @@ export default function AgendaPessoalCamada4() {
                   name="categoria"
                   value={formHoras.categoria}
                   onChange={handleFormHorasChange}
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   <option value="ESTAGIO">Estágio Supervisionado (200h)</option>
                   <option value="ATIVIDADE_COMPLEMENTAR">
@@ -1114,7 +1132,7 @@ export default function AgendaPessoalCamada4() {
               <div>
                 <label
                   htmlFor="horas-titulo"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Descrição da Atividade / Relatório
                 </label>
@@ -1126,10 +1144,10 @@ export default function AgendaPessoalCamada4() {
                   value={formHoras.titulo}
                   onChange={handleFormHorasChange}
                   placeholder="Ex.: Semana Acadêmica IFBA / Relatório Mensal"
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 {errosCampos.titulo && (
-                  <p className="mt-1 text-xs text-red-600">
+                  <p className="mt-1 text-xs text-[var(--color-danger)]">
                     {errosCampos.titulo}
                   </p>
                 )}
@@ -1139,7 +1157,7 @@ export default function AgendaPessoalCamada4() {
                 <div>
                   <label
                     htmlFor="horas-data"
-                    className="mb-1 block text-xs font-medium text-slate-600"
+                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     Data
                   </label>
@@ -1150,13 +1168,13 @@ export default function AgendaPessoalCamada4() {
                     required
                     value={formHoras.data_evento}
                     onChange={handleFormHorasChange}
-                    className="min-h-[44px] w-full rounded-lg border border-slate-300 px-2.5 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="horas-qtd"
-                    className="mb-1 block text-xs font-medium text-slate-600"
+                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                   >
                     Carga Horária (h)
                   </label>
@@ -1170,23 +1188,23 @@ export default function AgendaPessoalCamada4() {
                     required
                     value={formHoras.carga_horaria_horas}
                     onChange={handleFormHorasChange}
-                    className="min-h-[44px] w-full rounded-lg border border-slate-300 px-2.5 font-mono text-sm tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                   />
                   {errosCampos.cargaHorariaHoras && (
-                    <p className="mt-1 text-xs text-red-600">
+                    <p className="mt-1 text-xs text-[var(--color-danger)]">
                       {errosCampos.cargaHorariaHoras}
                     </p>
                   )}
                 </div>
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+              <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
                 <input
                   type="checkbox"
                   name="concluido"
                   checked={formHoras.concluido}
                   onChange={handleFormHorasChange}
-                  className="h-4 w-4 rounded border-slate-300 text-[#1B5E3A]"
+                  className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                 />
                 <span>Já concluída e comprovada (contabiliza imediatamente)</span>
               </label>
@@ -1194,7 +1212,7 @@ export default function AgendaPessoalCamada4() {
               <button
                 type="submit"
                 disabled={salvandoHoras}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#1B5E3A] px-4 text-sm font-semibold text-white hover:bg-[#154B2E] disabled:opacity-60"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
               >
                 {salvandoHoras ? (
                   <>
@@ -1210,22 +1228,22 @@ export default function AgendaPessoalCamada4() {
               </button>
             </form>
 
-            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-7">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="text-base font-semibold text-slate-900">
+            <div className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-7">
+              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+                <h3 className="text-base font-semibold text-[var(--text-primary)]">
                   Histórico de Lançamentos
                 </h3>
-                <span className="font-mono text-xs tabular-nums text-slate-500">
+                <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
                   {registrosHorasLista.length} registro(s)
                 </span>
               </div>
 
               {registrosHorasLista.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500">
+                <p className="rounded-xl border border-dashed border-[var(--border-subtle)] py-8 text-center text-sm text-[var(--text-muted)]">
                   Nenhum registro de Estágio ou Atividade Complementar lançado.
                 </p>
               ) : (
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-[var(--border-subtle)]">
                   {registrosHorasLista.map((reg) => (
                     <li
                       key={reg.id}
@@ -1237,13 +1255,13 @@ export default function AgendaPessoalCamada4() {
                           checked={Boolean(reg.concluido)}
                           onChange={() => handleAlternarConclusaoEvento(reg)}
                           aria-label={`Alternar conclusão de ${reg.titulo}`}
-                          className="mt-1 h-4 w-4 rounded border-slate-300 text-[#1B5E3A]"
+                          className="mt-1 h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                         />
                         <div>
-                          <p className="text-sm font-semibold text-slate-900">
+                          <p className="text-sm font-semibold text-[var(--text-primary)]">
                             {reg.titulo}
                           </p>
-                          <p className="mt-0.5 font-mono text-xs tabular-nums text-slate-500">
+                          <p className="mt-0.5 font-mono text-xs tabular-nums text-[var(--text-muted)]">
                             {reg.data_evento} · {rotuloCategoria(reg.categoria)}{" "}
                             · {reg.carga_horaria_horas ?? 0}h ·{" "}
                             {reg.concluido ? "Validada" : "Planejada"}
@@ -1254,7 +1272,7 @@ export default function AgendaPessoalCamada4() {
                         type="button"
                         onClick={() => handleExcluirEvento(reg.id)}
                         aria-label={`Excluir registro ${reg.titulo}`}
-                        className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-md px-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                        className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-lg px-2 text-[var(--text-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

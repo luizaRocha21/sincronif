@@ -237,32 +237,32 @@ export default function MinhaRotinaForm({
   return (
     <section
       aria-labelledby="titulo-minha-rotina"
-      className="max-w-2xl bg-white border border-slate-200 rounded-xl p-6 sm:p-8"
+      className="max-w-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 sm:p-8 shadow-[var(--shadow-surface)]"
     >
       <div className="mb-6">
-        <p className="text-xs font-medium text-[#1B5E3A]">
+        <p className="text-xs font-semibold text-[var(--color-primary)]">
           Perfil Estudantil · Deslocamento Intermunicipal
         </p>
         <h2
           id="titulo-minha-rotina"
-          className="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-slate-900"
+          className="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]"
         >
           Minha Rotina de Deslocamento
         </h2>
-        <p className="mt-1.5 text-sm text-slate-600">
+        <p className="mt-1.5 text-sm text-[var(--text-muted)]">
           Informe sua cidade, horário de saída e meio de transporte para calibrar
           os alertas de cutoff antes do embarque.
         </p>
       </div>
 
       {/* Garantia de privacidade LGPD */}
-      <div className="mb-6 rounded-lg bg-[#F7F9F8] border border-slate-200 px-4 py-3 text-xs sm:text-sm text-slate-700 flex items-start gap-2.5">
+      <div className="mb-6 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] px-4 py-3 text-xs sm:text-sm text-[var(--text-secondary)] flex items-start gap-2.5">
         <ShieldCheck
-          className="w-4 h-4 shrink-0 text-[#1B5E3A] mt-0.5"
+          className="w-4 h-4 shrink-0 text-[var(--color-primary)] mt-0.5"
           aria-hidden="true"
         />
         <span>
-          <strong>Privacidade garantida (LGPD):</strong> docentes nunca visualizam
+          <strong className="text-[var(--text-primary)]">Privacidade garantida (LGPD):</strong> docentes nunca visualizam
           seu nome, cidade ou transporte individual. Apenas contagens anônimas e o
           menor horário de saída da turma são exibidos.
         </span>
@@ -271,9 +271,9 @@ export default function MinhaRotinaForm({
       {sucesso && (
         <div
           role="status"
-          className="mb-5 rounded-lg border border-[#1B5E3A]/30 bg-[#EEF5F1] px-4 py-3 text-sm text-[#14482C] flex items-center gap-2.5"
+          className="mb-5 rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-center gap-2.5"
         >
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#1B5E3A]" aria-hidden="true" />
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--color-success)]" aria-hidden="true" />
           <span>{sucesso}</span>
         </div>
       )}
@@ -281,18 +281,18 @@ export default function MinhaRotinaForm({
       {erroGeral && (
         <div
           role="alert"
-          className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-start gap-2.5"
+          className="mb-5 rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-start gap-2.5"
         >
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-danger)]" aria-hidden="true" />
           <span>{erroGeral}</span>
         </div>
       )}
 
       {carregando ? (
         <div className="space-y-4 animate-pulse">
-          <div className="h-11 bg-slate-100 rounded-lg" />
-          <div className="h-11 bg-slate-100 rounded-lg" />
-          <div className="h-11 bg-slate-100 rounded-lg" />
+          <div className="h-11 bg-[var(--bg-surface-muted)] rounded-lg" />
+          <div className="h-11 bg-[var(--bg-surface-muted)] rounded-lg" />
+          <div className="h-11 bg-[var(--bg-surface-muted)] rounded-lg" />
         </div>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-5">
@@ -300,7 +300,7 @@ export default function MinhaRotinaForm({
             <div>
               <label
                 htmlFor="rotina-cidade"
-                className="block text-sm font-medium text-slate-800 mb-1.5"
+                className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
               >
                 Cidade de residência
               </label>
@@ -313,10 +313,10 @@ export default function MinhaRotinaForm({
                 onChange={handleAlterarCidade}
                 placeholder="Ex.: Lapão, João Dourado, Irecê"
                 aria-invalid={Boolean(errosCampos.cidadeResidencia)}
-                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1B5E3A]/20 ${
+                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border text-sm text-[var(--text-primary)] bg-[var(--bg-surface)] placeholder:text-[var(--text-muted)] ${
                   errosCampos.cidadeResidencia
-                    ? "border-red-400 focus:border-red-500"
-                    : "border-slate-300 focus:border-[#1B5E3A]"
+                    ? "border-[var(--color-danger)]"
+                    : "border-[var(--border-subtle)] focus:border-[var(--color-primary)]"
                 }`}
               />
               <datalist id="lista-cidades-irece">
@@ -325,7 +325,7 @@ export default function MinhaRotinaForm({
                 ))}
               </datalist>
               {errosCampos.cidadeResidencia && (
-                <p className="mt-1 text-xs text-red-700">
+                <p className="mt-1 text-xs text-[var(--color-danger)]">
                   {errosCampos.cidadeResidencia}
                 </p>
               )}
@@ -334,7 +334,7 @@ export default function MinhaRotinaForm({
             <div>
               <label
                 htmlFor="rotina-horario-saida"
-                className="block text-sm font-medium text-slate-800 mb-1.5"
+                className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
               >
                 Horário de saída de casa
               </label>
@@ -345,14 +345,14 @@ export default function MinhaRotinaForm({
                 value={horarioSaidaCasa}
                 onChange={handleAlterarHorarioSaida}
                 aria-invalid={Boolean(errosCampos.horarioSaidaCasa)}
-                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border font-mono tabular-nums text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1B5E3A]/20 ${
+                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border font-mono tabular-nums text-sm text-[var(--text-primary)] bg-[var(--bg-surface)] ${
                   errosCampos.horarioSaidaCasa
-                    ? "border-red-400 focus:border-red-500"
-                    : "border-slate-300 focus:border-[#1B5E3A]"
+                    ? "border-[var(--color-danger)]"
+                    : "border-[var(--border-subtle)] focus:border-[var(--color-primary)]"
                 }`}
               />
               {errosCampos.horarioSaidaCasa && (
-                <p className="mt-1 text-xs text-red-700">
+                <p className="mt-1 text-xs text-[var(--color-danger)]">
                   {errosCampos.horarioSaidaCasa}
                 </p>
               )}
@@ -363,7 +363,7 @@ export default function MinhaRotinaForm({
             <div>
               <label
                 htmlFor="rotina-transporte"
-                className="block text-sm font-medium text-slate-800 mb-1.5"
+                className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
               >
                 Meio de transporte principal
               </label>
@@ -373,10 +373,10 @@ export default function MinhaRotinaForm({
                 value={meioTransporte}
                 onChange={handleAlterarMeioTransporte}
                 aria-invalid={Boolean(errosCampos.meioTransporte)}
-                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1B5E3A]/20 ${
+                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border text-sm text-[var(--text-primary)] bg-[var(--bg-surface)] ${
                   errosCampos.meioTransporte
-                    ? "border-red-400 focus:border-red-500"
-                    : "border-slate-300 focus:border-[#1B5E3A]"
+                    ? "border-[var(--color-danger)]"
+                    : "border-[var(--border-subtle)] focus:border-[var(--color-primary)]"
                 }`}
               >
                 {MEIOS_TRANSPORTE.map((opcao) => (
@@ -386,7 +386,7 @@ export default function MinhaRotinaForm({
                 ))}
               </select>
               {errosCampos.meioTransporte && (
-                <p className="mt-1 text-xs text-red-700">
+                <p className="mt-1 text-xs text-[var(--color-danger)]">
                   {errosCampos.meioTransporte}
                 </p>
               )}
@@ -395,7 +395,7 @@ export default function MinhaRotinaForm({
             <div>
               <label
                 htmlFor="rotina-tempo-min"
-                className="block text-sm font-medium text-slate-800 mb-1.5"
+                className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
               >
                 Tempo médio de deslocamento (min)
               </label>
@@ -408,14 +408,14 @@ export default function MinhaRotinaForm({
                 value={tempoMedioDeslocamentoMin}
                 onChange={handleAlterarTempoDeslocamento}
                 aria-invalid={Boolean(errosCampos.tempoMedioDeslocamentoMin)}
-                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border font-mono tabular-nums text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1B5E3A]/20 ${
+                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border font-mono tabular-nums text-sm text-[var(--text-primary)] bg-[var(--bg-surface)] ${
                   errosCampos.tempoMedioDeslocamentoMin
-                    ? "border-red-400 focus:border-red-500"
-                    : "border-slate-300 focus:border-[#1B5E3A]"
+                    ? "border-[var(--color-danger)]"
+                    : "border-[var(--border-subtle)] focus:border-[var(--color-primary)]"
                 }`}
               />
               {errosCampos.tempoMedioDeslocamentoMin && (
-                <p className="mt-1 text-xs text-red-700">
+                <p className="mt-1 text-xs text-[var(--color-danger)]">
                   {errosCampos.tempoMedioDeslocamentoMin}
                 </p>
               )}
@@ -427,9 +427,9 @@ export default function MinhaRotinaForm({
               type="checkbox"
               checked={utilizaTransporteIntermunicipal}
               onChange={handleAlterarIntermunicipal}
-              className="w-4 h-4 rounded border-slate-300 accent-[#1B5E3A]"
+              className="w-4 h-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
             />
-            <span className="text-sm text-slate-800">
+            <span className="text-sm text-[var(--text-primary)]">
               Utilizo transporte intermunicipal para chegar ao IFBA Campus Irecê
             </span>
           </label>
@@ -438,7 +438,7 @@ export default function MinhaRotinaForm({
             <button
               type="submit"
               disabled={salvando}
-              className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] active:bg-[#103A24] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] disabled:opacity-60 text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center gap-2 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Save className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{salvando ? "Salvando rotina..." : "Salvar rotina"}</span>

@@ -1,20 +1,249 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="escuro"], [data-theme="escuro"] *));
 
-@theme {
+:root {
+  color-scheme: light;
+
+  /* Superfícies — Tema Claro padrão (creme + superfícies suaves) */
+  --bg-canvas: #F6F4EC;
+  --bg-page: #F6F4EC;
+  --bg-surface: #FDFCF7;
+  --bg-surface-alt: #EFECE1;
+  --bg-surface-muted: #EFECE1;
+  --bg-surface-hover: #E7E3D4;
+
+  /* Identidade — Verde oliva mutado e sálvia */
+  --color-primary: #566134;
+  --color-primary-hover: #47502A;
+  --color-primary-active: #394121;
+  --color-secondary: #647339;
+  --color-sage: #828F68;
+  --color-sage-muted: #B4BE98;
+  --color-sage-soft: #E2EACF;
+
+  /* Tipografia — Carvão */
+  --text-primary: #18201C;
+  --text-secondary: #3E4A43;
+  --text-muted: #5C6860;
+  --text-on-primary: #FDFCF7;
+
+  /* Bordas */
+  --border-subtle: #DCD8C8;
+  --border-strong: #B4BE98;
+
+  /* Semânticas mutadas */
+  --color-success: #4F7A4D;
+  --color-success-soft: #E6F0E5;
+  --color-warning: #C89B3C;
+  --color-warning-soft: #F7EFDA;
+  --color-danger: #B85042;
+  --color-danger-soft: #F6E4E1;
+
+  /* Verdes complementares IFBA e acentos sutis do Sertão */
+  --green-ifba: #2F7D32;
+  --green-mandacaru: #2D4F3C;
+  --green-folha: #739559;
+  --green-nevoa: #DCE8D5;
+  --sertao-sol: #C88A2E;
+  --sertao-barro: #B84A39;
+  --sertao-agua: #4F8A8B;
+
+  /* Auxiliares visuais da Grande Agenda Interativa */
+  --agenda-grid-line: rgba(86, 97, 52, 0.08);
+  --agenda-grid-dot: rgba(45, 79, 60, 0.14);
+  --agenda-flip-shadow: rgba(24, 32, 28, 0.22);
+  --agenda-curl-face: #E7E3D4;
+  --agenda-curl-back: #DCE8D5;
+  --agenda-curl-shadow: rgba(24, 32, 28, 0.14);
+
+  /* Foco e elevação */
+  --focus-ring-color: #566134;
+  --focus-ring-width: 2px;
+  --shadow-surface: 0 1px 2px rgba(24, 32, 28, 0.06);
+  --shadow-popover: 0 10px 28px rgba(24, 32, 28, 0.12);
+}
+
+[data-theme="escuro"] {
+  color-scheme: dark;
+
+  /* Superfícies — Tema Escuro */
+  --bg-canvas: #141916;
+  --bg-page: #141916;
+  --bg-surface: #1D2420;
+  --bg-surface-alt: #262F29;
+  --bg-surface-muted: #262F29;
+  --bg-surface-hover: #2F3A33;
+
+  /* Identidade — Oliva luminoso */
+  --color-primary: #8FA360;
+  --color-primary-hover: #A0B472;
+  --color-primary-active: #7D9050;
+  --color-secondary: #B4BE98;
+  --color-sage: #828F68;
+  --color-sage-muted: #5A6748;
+  --color-sage-soft: #263022;
+
+  /* Tipografia */
+  --text-primary: #F2F1EA;
+  --text-secondary: #CDD0C5;
+  --text-muted: #9DA498;
+  --text-on-primary: #141916;
+
+  /* Bordas */
+  --border-subtle: #313D36;
+  --border-strong: #4A5A50;
+
+  /* Semânticas */
+  --color-success: #7EC47B;
+  --color-success-soft: #1D301E;
+  --color-warning: #E3BA59;
+  --color-warning-soft: #332B18;
+  --color-danger: #E07A6B;
+  --color-danger-soft: #38201D;
+
+  /* Verdes complementares IFBA e acentos sutis do Sertão */
+  --green-ifba: #4CAF50;
+  --green-mandacaru: #243D30;
+  --green-folha: #6F8F57;
+  --green-nevoa: #233025;
+  --sertao-sol: #E3A84B;
+  --sertao-barro: #E06D5B;
+  --sertao-agua: #6BB5B6;
+
+  /* Auxiliares visuais da Grande Agenda Interativa */
+  --agenda-grid-line: rgba(180, 190, 152, 0.08);
+  --agenda-grid-dot: rgba(180, 190, 152, 0.16);
+  --agenda-flip-shadow: rgba(0, 0, 0, 0.58);
+  --agenda-curl-face: #2F3A33;
+  --agenda-curl-back: #233025;
+  --agenda-curl-shadow: rgba(0, 0, 0, 0.45);
+
+  /* Foco e elevação */
+  --focus-ring-color: #B4BE98;
+  --focus-ring-width: 2px;
+  --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-popover: 0 14px 32px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="alto-contraste"] {
+  color-scheme: dark;
+
+  /* Superfícies — WCAG AAA Alto Contraste */
+  --bg-canvas: #000000;
+  --bg-page: #000000;
+  --bg-surface: #0A0A0A;
+  --bg-surface-alt: #0A0A0A;
+  --bg-surface-muted: #0A0A0A;
+  --bg-surface-hover: #1A1A1A;
+
+  /* Identidade — Destaque primário máximo contraste */
+  --color-primary: #A3FF12;
+  --color-primary-hover: #BEFF57;
+  --color-primary-active: #8BE600;
+  --color-secondary: #FFFFFF;
+  --color-sage: #FFFFFF;
+  --color-sage-muted: #FFFFFF;
+  --color-sage-soft: #0A0A0A;
+
+  /* Tipografia */
+  --text-primary: #FFFFFF;
+  --text-secondary: #FFFFFF;
+  --text-muted: #EBEBEB;
+  --text-on-primary: #000000;
+
+  /* Bordas sólidas #FFFFFF */
+  --border-subtle: #FFFFFF;
+  --border-strong: #FFFFFF;
+
+  /* Semânticas WCAG AAA */
+  --color-success: #A3FF12;
+  --color-success-soft: #0A0A0A;
+  --color-warning: #FFD600;
+  --color-warning-soft: #0A0A0A;
+  --color-danger: #FF4D4D;
+  --color-danger-soft: #0A0A0A;
+
+  /* Verdes de destaque e acentos do Sertão — WCAG AAA */
+  --green-ifba: #A3FF12;
+  --green-mandacaru: #0A0A0A;
+  --green-folha: #A3FF12;
+  --green-nevoa: #0A0A0A;
+  --sertao-sol: #FFD600;
+  --sertao-barro: #FF4D4D;
+  --sertao-agua: #00E5FF;
+
+  /* Auxiliares visuais da Grande Agenda Interativa */
+  --agenda-grid-line: rgba(255, 255, 255, 0.16);
+  --agenda-grid-dot: rgba(255, 255, 255, 0.28);
+  --agenda-flip-shadow: rgba(255, 255, 255, 0.22);
+  --agenda-curl-face: #1A1A1A;
+  --agenda-curl-back: #0A0A0A;
+  --agenda-curl-shadow: rgba(255, 255, 255, 0.35);
+
+  /* Anel de foco visível de 3px em #FFD600 */
+  --focus-ring-color: #FFD600;
+  --focus-ring-width: 3px;
+  --shadow-surface: none;
+  --shadow-popover: 0 0 0 2px #FFFFFF;
+}
+
+@theme inline {
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-ifba-green: #1B5E3A;
-  --color-ifba-green-hover: #154B2E;
-  --color-ifba-green-active: #103A24;
-  --color-ifba-tint: #EEF5F1;
+
+  /* Tokens semânticos integrados ao Tailwind v4 */
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-alt: var(--bg-surface-alt);
+  --color-olive-primary: var(--color-primary);
+  --color-olive-primary-hover: var(--color-primary-hover);
+  --color-olive-secondary: var(--color-secondary);
+  --color-sage: var(--color-sage);
+  --color-sage-muted: var(--color-sage-muted);
+  --color-sage-soft: var(--color-sage-soft);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-border-theme: var(--border-subtle);
+  --color-status-success: var(--color-success);
+  --color-status-warning: var(--color-warning);
+  --color-status-danger: var(--color-danger);
+
+  /* Verdes complementares e acentos do Sertão */
+  --color-green-ifba: var(--green-ifba);
+  --color-green-mandacaru: var(--green-mandacaru);
+  --color-green-folha: var(--green-folha);
+  --color-green-nevoa: var(--green-nevoa);
+  --color-sertao-sol: var(--sertao-sol);
+  --color-sertao-barro: var(--sertao-barro);
+  --color-sertao-agua: var(--sertao-agua);
+
+  /* Compatibilidade com classes utilitárias legadas do projeto */
+  --color-ifba-green: var(--color-primary);
+  --color-ifba-green-hover: var(--color-primary-hover);
+  --color-ifba-green-active: var(--color-primary-active);
+  --color-ifba-tint: var(--color-sage-soft);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: #0f172a;
-    background-color: #f7f9f8;
+    color: var(--text-primary);
+    background-color: var(--bg-canvas);
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  body {
+    color: var(--text-primary);
+    background-color: var(--bg-canvas);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  [data-theme="escuro"] body {
+    letter-spacing: 0.005em;
   }
 
   h1,
@@ -22,6 +251,229 @@
   h3,
   h4 {
     font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  table,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
+
+  [data-theme="alto-contraste"] :where(input, select, textarea, button) {
+    border-color: #FFFFFF;
   }
 }
 
+/* Animações 3D da Grande Agenda Interativa (folha de calendário de mesa) */
+@keyframes agendaFlipNext {
+  0% {
+    transform: rotateX(42deg) translateY(-10px) scale(0.985);
+    opacity: 0.15;
+    box-shadow: 0 32px 48px -14px var(--agenda-flip-shadow);
+    filter: brightness(0.96);
+  }
+  48% {
+    transform: rotateX(-6deg) translateY(2px) scale(1.002);
+    opacity: 1;
+    box-shadow: 0 14px 26px -10px var(--agenda-flip-shadow);
+    filter: brightness(1.01);
+  }
+  100% {
+    transform: rotateX(0deg) translateY(0) scale(1);
+    opacity: 1;
+    box-shadow: var(--shadow-surface);
+    filter: brightness(1);
+  }
+}
+
+@keyframes agendaFlipPrev {
+  0% {
+    transform: rotateX(-38deg) translateY(8px) scale(0.985);
+    opacity: 0.15;
+    box-shadow: 0 -22px 40px -14px var(--agenda-flip-shadow);
+    filter: brightness(0.96);
+  }
+  52% {
+    transform: rotateX(5deg) translateY(-2px) scale(1.002);
+    opacity: 1;
+    box-shadow: 0 12px 24px -10px var(--agenda-flip-shadow);
+    filter: brightness(1.01);
+  }
+  100% {
+    transform: rotateX(0deg) translateY(0) scale(1);
+    opacity: 1;
+    box-shadow: var(--shadow-surface);
+    filter: brightness(1);
+  }
+}
+
+@keyframes agendaFlipFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@layer utilities {
+  .sincronif-nav-scroll {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sincronif-nav-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sincronif-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+
+  @media (max-width: 640px) {
+    .sincronif-calendar-grid {
+      gap: 0.25rem;
+    }
+  }
+
+  /* Contêiner com perspectiva 3D realista para a virada de folhas */
+  .agenda-perspective {
+    perspective: 1800px;
+    perspective-origin: center top;
+  }
+
+  .agenda-flip-next {
+    transform-origin: top center;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+    animation: agendaFlipNext 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .agenda-flip-prev {
+    transform-origin: top center;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+    animation: agendaFlipPrev 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Efeito de canto dobrado no canto inferior direito da folha (próxima) */
+  .agenda-page-curl {
+    position: relative;
+  }
+
+  .agenda-page-curl::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 36px;
+    height: 36px;
+    pointer-events: none;
+    border-top-left-radius: 8px;
+    background: linear-gradient(
+      315deg,
+      var(--bg-canvas) 0%,
+      var(--bg-canvas) 46%,
+      var(--border-subtle) 47%,
+      var(--agenda-curl-face) 50%,
+      var(--agenda-curl-back) 100%
+    );
+    box-shadow: -3px -3px 8px var(--agenda-curl-shadow);
+    transition: width 200ms ease, height 200ms ease, box-shadow 200ms ease;
+  }
+
+  .agenda-page-curl:hover::after,
+  .agenda-page-curl:focus-visible::after {
+    width: 46px;
+    height: 46px;
+    box-shadow: -5px -5px 12px var(--agenda-curl-shadow);
+  }
+
+  [data-theme="alto-contraste"] .agenda-page-curl::after {
+    border-top: 1px solid #FFFFFF;
+    border-left: 1px solid #FFFFFF;
+    box-shadow: none;
+  }
+
+  /* Efeito espelhado de canto dobrado no canto inferior esquerdo da folha (anterior) */
+  .agenda-page-curl-prev {
+    position: relative;
+  }
+
+  .agenda-page-curl-prev::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 36px;
+    height: 36px;
+    pointer-events: none;
+    border-top-right-radius: 8px;
+    background: linear-gradient(
+      45deg,
+      var(--bg-canvas) 0%,
+      var(--bg-canvas) 46%,
+      var(--border-subtle) 47%,
+      var(--agenda-curl-face) 50%,
+      var(--agenda-curl-back) 100%
+    );
+    box-shadow: 3px -3px 8px var(--agenda-curl-shadow);
+    transition: width 200ms ease, height 200ms ease, box-shadow 200ms ease;
+  }
+
+  .agenda-page-curl-prev:hover::after,
+  .agenda-page-curl-prev:focus-visible::after {
+    width: 46px;
+    height: 46px;
+    box-shadow: 5px -5px 12px var(--agenda-curl-shadow);
+  }
+
+  [data-theme="alto-contraste"] .agenda-page-curl-prev::after {
+    border-top: 1px solid #FFFFFF;
+    border-right: 1px solid #FFFFFF;
+    box-shadow: none;
+  }
+
+  /* Textura discreta de papel pautado e pontilhado adaptável aos 3 temas */
+  .agenda-paper-grid {
+    background-image:
+      radial-gradient(circle, var(--agenda-grid-dot) 1px, transparent 1px),
+      linear-gradient(to bottom, transparent calc(100% - 1px), var(--agenda-grid-line) 100%);
+    background-size: 24px 24px, 100% 24px;
+    background-position: 0 0, 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .agenda-perspective {
+    perspective: none;
+  }
+
+  .agenda-flip-next,
+  .agenda-flip-prev {
+    transform: none !important;
+    animation-name: agendaFlipFade !important;
+    animation-duration: 0.01ms !important;
+    animation-timing-function: linear !important;
+  }
+}

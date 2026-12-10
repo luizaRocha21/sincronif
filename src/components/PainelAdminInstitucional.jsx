@@ -89,7 +89,7 @@ export default function PainelAdminInstitucional() {
     turnoPadrao: "NOTURNO",
     totalPeriodos: "6",
     cargaHorariaTotal: "2400",
-    corTemaHex: "#1B5E3A",
+    corTemaHex: "#566134",
   });
 
   // Formulário: De-Para de Horários + Tradutor SUAP
@@ -226,7 +226,7 @@ export default function PainelAdminInstitucional() {
         turnoPadrao: cursoForm.turnoPadrao,
         totalPeriodos: Number(cursoForm.totalPeriodos) || 6,
         cargaHorariaTotal: Number(cursoForm.cargaHorariaTotal) || 2400,
-        corTemaHex: cursoForm.corTemaHex || "#1B5E3A",
+        corTemaHex: cursoForm.corTemaHex || "#566134",
         ativo: true,
       });
       setMensagemSucesso(`Curso "${cursoForm.sigla.toUpperCase()}" cadastrado com sucesso.`);
@@ -238,7 +238,7 @@ export default function PainelAdminInstitucional() {
         turnoPadrao: "NOTURNO",
         totalPeriodos: "6",
         cargaHorariaTotal: "2400",
-        corTemaHex: "#1B5E3A",
+        corTemaHex: "#566134",
       });
       await carregarDadosInstitucionais();
     } catch (erro) {
@@ -520,7 +520,7 @@ export default function PainelAdminInstitucional() {
         <div
           role="tablist"
           aria-label="Módulos institucionais"
-          className="inline-flex items-center p-1 rounded-lg bg-slate-200/70 overflow-x-auto max-w-full"
+          className="inline-flex items-center p-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] overflow-x-auto max-w-full"
         >
           {ABAS_ADMIN.map((aba) => {
             const ativa = abaAtiva === aba.id;
@@ -531,10 +531,10 @@ export default function PainelAdminInstitucional() {
                 role="tab"
                 aria-selected={ativa}
                 onClick={() => handleTrocarAba(aba.id)}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-md text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                   ativa
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-surface)]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 {aba.rotulo}
@@ -547,7 +547,7 @@ export default function PainelAdminInstitucional() {
           type="button"
           onClick={carregarDadosInstitucionais}
           disabled={carregando}
-          className="min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-sm font-medium text-slate-700 inline-flex items-center gap-2 self-start whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-60 text-sm font-medium text-[var(--text-primary)] inline-flex items-center gap-2 self-start whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         >
           <RefreshCw
             className={`w-4 h-4 shrink-0 ${carregando ? "animate-spin" : ""}`}
@@ -560,9 +560,9 @@ export default function PainelAdminInstitucional() {
       {mensagemSucesso && (
         <div
           role="status"
-          className="rounded-lg border border-[#1B5E3A]/30 bg-[#EEF5F1] px-4 py-3 text-sm text-[#14482C] flex items-center gap-2.5"
+          className="rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-center gap-2.5"
         >
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#1B5E3A]" aria-hidden="true" />
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--color-success)]" aria-hidden="true" />
           <span>{mensagemSucesso}</span>
         </div>
       )}
@@ -570,9 +570,9 @@ export default function PainelAdminInstitucional() {
       {erroGeral && (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-start gap-2.5"
+          className="rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-start gap-2.5"
         >
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-danger)]" aria-hidden="true" />
           <span>{erroGeral}</span>
         </div>
       )}
@@ -583,12 +583,12 @@ export default function PainelAdminInstitucional() {
           <form
             onSubmit={handleSalvarCurso}
             noValidate
-            className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4"
+            className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 space-y-4 shadow-[var(--shadow-surface)]"
           >
-            <h2 className="text-base font-bold text-slate-900">Cadastrar Curso</h2>
+            <h2 className="text-base font-bold text-[var(--text-primary)]">Cadastrar Curso</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label htmlFor="curso-modalidade" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="curso-modalidade" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Modalidade
                 </label>
                 <select
@@ -596,7 +596,7 @@ export default function PainelAdminInstitucional() {
                   name="modalidadeId"
                   value={cursoForm.modalidadeId}
                   onChange={handleAlterarCursoCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   <option value="">Selecione...</option>
                   {modalidades.map((m) => (
@@ -606,12 +606,12 @@ export default function PainelAdminInstitucional() {
                   ))}
                 </select>
                 {errosCampos.modalidadeId && (
-                  <p className="mt-1 text-xs text-red-700">{errosCampos.modalidadeId}</p>
+                  <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">{errosCampos.modalidadeId}</p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="curso-codigo" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="curso-codigo" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Código
                 </label>
                 <input
@@ -621,15 +621,15 @@ export default function PainelAdminInstitucional() {
                   value={cursoForm.codigo}
                   onChange={handleAlterarCursoCampo}
                   placeholder="Ex.: CST-ADS"
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 {errosCampos.codigo && (
-                  <p className="mt-1 text-xs text-red-700">{errosCampos.codigo}</p>
+                  <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">{errosCampos.codigo}</p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="curso-sigla" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="curso-sigla" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Sigla única
                 </label>
                 <input
@@ -639,15 +639,15 @@ export default function PainelAdminInstitucional() {
                   value={cursoForm.sigla}
                   onChange={handleAlterarCursoCampo}
                   placeholder="Ex.: ADS ou MIND"
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 {errosCampos.sigla && (
-                  <p className="mt-1 text-xs text-red-700">{errosCampos.sigla}</p>
+                  <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">{errosCampos.sigla}</p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="curso-turno" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="curso-turno" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Turno padrão
                 </label>
                 <select
@@ -655,7 +655,7 @@ export default function PainelAdminInstitucional() {
                   name="turnoPadrao"
                   value={cursoForm.turnoPadrao}
                   onChange={handleAlterarCursoCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   {TURNOS.map((t) => (
                     <option key={t} value={t}>
@@ -668,7 +668,7 @@ export default function PainelAdminInstitucional() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="sm:col-span-2">
-                <label htmlFor="curso-nome" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="curso-nome" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Nome completo do curso
                 </label>
                 <input
@@ -678,10 +678,10 @@ export default function PainelAdminInstitucional() {
                   value={cursoForm.nome}
                   onChange={handleAlterarCursoCampo}
                   placeholder="Ex.: Análise e Desenvolvimento de Sistemas"
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 {errosCampos.nome && (
-                  <p className="mt-1 text-xs text-red-700">{errosCampos.nome}</p>
+                  <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">{errosCampos.nome}</p>
                 )}
               </div>
 
@@ -689,7 +689,7 @@ export default function PainelAdminInstitucional() {
                 <button
                   type="submit"
                   disabled={enviando}
-                  className="w-full min-h-[42px] px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                  className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] disabled:opacity-60 text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
                 >
                   <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{enviando ? "Salvando..." : "Salvar curso"}</span>
@@ -698,10 +698,10 @@ export default function PainelAdminInstitucional() {
             </div>
           </form>
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl overflow-x-auto shadow-[var(--shadow-surface)]">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)]">
                   <th className="py-3 px-4">Sigla</th>
                   <th className="py-3 px-4">Nome</th>
                   <th className="py-3 px-4">Código</th>
@@ -709,30 +709,30 @@ export default function PainelAdminInstitucional() {
                   <th className="py-3 px-4 text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
                 {cursos.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 px-4 text-center text-slate-500">
+                    <td colSpan={5} className="py-6 px-4 text-center text-[var(--text-muted)]">
                       Nenhum curso cadastrado até o momento.
                     </td>
                   </tr>
                 ) : (
                   cursos.map((curso) => (
-                    <tr key={curso.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 font-semibold text-[#1B5E3A]">
+                    <tr key={curso.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                      <td className="py-3 px-4 font-semibold text-[var(--color-primary)]">
                         {curso.sigla}
                       </td>
-                      <td className="py-3 px-4 text-slate-900">{curso.nome}</td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-slate-600">
+                      <td className="py-3 px-4 text-[var(--text-primary)]">{curso.nome}</td>
+                      <td className="py-3 px-4 font-mono tabular-nums text-[var(--text-secondary)]">
                         {curso.codigo}
                       </td>
-                      <td className="py-3 px-4 text-slate-600">{curso.turnoPadrao}</td>
+                      <td className="py-3 px-4 text-[var(--text-secondary)]">{curso.turnoPadrao}</td>
                       <td className="py-3 px-4 text-right">
                         <button
                           type="button"
                           onClick={() => handleExcluirCurso(curso.id)}
                           aria-label={`Excluir curso ${curso.sigla}`}
-                          className="min-h-[36px] px-2.5 py-1 rounded-md text-xs font-medium text-red-700 hover:bg-red-50 inline-flex items-center gap-1 cursor-pointer"
+                          className="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Excluir</span>
@@ -753,19 +753,19 @@ export default function PainelAdminInstitucional() {
           {/* Tradutor SUAP rápido */}
           <form
             onSubmit={handleTraduzirSuap}
-            className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4"
+            className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 space-y-4 shadow-[var(--shadow-surface)]"
           >
             <div>
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
                 Tradutor de Código SUAP
               </h2>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[var(--text-secondary)]">
                 Consulte o mapeamento oficial de códigos do SUAP (ex.: N12, N34, N56).
               </p>
             </div>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
               <div className="flex-1">
-                <label htmlFor="suap-codigo" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="suap-codigo" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Código SUAP
                 </label>
                 <input
@@ -774,18 +774,18 @@ export default function PainelAdminInstitucional() {
                   value={suapCodigo}
                   onChange={(e) => setSuapCodigo(e.target.value)}
                   placeholder="Ex.: N12"
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 font-mono text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] font-mono text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
               <div className="sm:w-44">
-                <label htmlFor="suap-turno" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="suap-turno" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Turno
                 </label>
                 <select
                   id="suap-turno"
                   value={suapTurno}
                   onChange={(e) => setSuapTurno(e.target.value)}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   {TURNOS.map((t) => (
                     <option key={t} value={t}>
@@ -796,7 +796,7 @@ export default function PainelAdminInstitucional() {
               </div>
               <button
                 type="submit"
-                className="min-h-[42px] px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800 inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-sm font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Traduzir SUAP</span>
@@ -804,21 +804,21 @@ export default function PainelAdminInstitucional() {
             </div>
 
             {resultadoTraducao && (
-              <div className="rounded-lg bg-[#F7F9F8] border border-slate-200 px-4 py-3 text-sm text-slate-800 flex flex-wrap items-center gap-3">
-                <span className="font-mono font-semibold text-[#1B5E3A]">
+              <div className="rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] px-4 py-3 text-sm text-[var(--text-primary)] flex flex-wrap items-center gap-3">
+                <span className="font-mono font-semibold text-[var(--color-primary)]">
                   {resultadoTraducao.codigo}
                 </span>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
                 <span className="font-mono tabular-nums font-semibold">
                   {formatarHora(resultadoTraducao.horaInicio)}–
                   {formatarHora(resultadoTraducao.horaFim)}
                 </span>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
                 <span>{resultadoTraducao.turno}</span>
                 {resultadoTraducao.descricao && (
                   <>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-slate-600">{resultadoTraducao.descricao}</span>
+                    <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+                    <span className="text-[var(--text-secondary)]">{resultadoTraducao.descricao}</span>
                   </>
                 )}
               </div>
@@ -829,14 +829,14 @@ export default function PainelAdminInstitucional() {
           <form
             onSubmit={handleSalvarFaixa}
             noValidate
-            className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4"
+            className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 space-y-4 shadow-[var(--shadow-surface)]"
           >
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
               Nova Faixa de Horário do Campus
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               <div>
-                <label htmlFor="faixa-codigo" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="faixa-codigo" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Código SUAP
                 </label>
                 <input
@@ -846,15 +846,15 @@ export default function PainelAdminInstitucional() {
                   value={faixaForm.codigo}
                   onChange={handleAlterarFaixaCampo}
                   placeholder="N12"
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 font-mono text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] font-mono text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 {errosCampos.codigo && (
-                  <p className="mt-1 text-xs text-red-700">{errosCampos.codigo}</p>
+                  <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">{errosCampos.codigo}</p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="faixa-turno" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="faixa-turno" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Turno
                 </label>
                 <select
@@ -862,7 +862,7 @@ export default function PainelAdminInstitucional() {
                   name="turno"
                   value={faixaForm.turno}
                   onChange={handleAlterarFaixaCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   {TURNOS.map((t) => (
                     <option key={t} value={t}>
@@ -873,7 +873,7 @@ export default function PainelAdminInstitucional() {
               </div>
 
               <div>
-                <label htmlFor="faixa-inicio" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="faixa-inicio" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Hora início
                 </label>
                 <input
@@ -882,12 +882,12 @@ export default function PainelAdminInstitucional() {
                   type="time"
                   value={faixaForm.horaInicio}
                   onChange={handleAlterarFaixaCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 font-mono tabular-nums text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] font-mono tabular-nums text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="faixa-fim" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="faixa-fim" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Hora término
                 </label>
                 <input
@@ -896,7 +896,7 @@ export default function PainelAdminInstitucional() {
                   type="time"
                   value={faixaForm.horaFim}
                   onChange={handleAlterarFaixaCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 font-mono tabular-nums text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] font-mono tabular-nums text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
@@ -904,7 +904,7 @@ export default function PainelAdminInstitucional() {
                 <button
                   type="submit"
                   disabled={enviando}
-                  className="w-full min-h-[42px] px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                  className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] disabled:opacity-60 text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
                 >
                   <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Salvar faixa</span>
@@ -913,10 +913,10 @@ export default function PainelAdminInstitucional() {
             </div>
           </form>
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl overflow-x-auto shadow-[var(--shadow-surface)]">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)]">
                   <th className="py-3 px-4">Código</th>
                   <th className="py-3 px-4">Turno</th>
                   <th className="py-3 px-4">Intervalo</th>
@@ -924,31 +924,31 @@ export default function PainelAdminInstitucional() {
                   <th className="py-3 px-4 text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
                 {faixas.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 px-4 text-center text-slate-500">
+                    <td colSpan={5} className="py-6 px-4 text-center text-[var(--text-muted)]">
                       Nenhuma faixa de horário cadastrada.
                     </td>
                   </tr>
                 ) : (
                   faixas.map((faixa) => (
-                    <tr key={faixa.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 font-mono font-semibold text-[#1B5E3A]">
+                    <tr key={faixa.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                      <td className="py-3 px-4 font-mono font-semibold text-[var(--color-primary)]">
                         {faixa.codigo}
                       </td>
-                      <td className="py-3 px-4 text-slate-700">{faixa.turno}</td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-slate-900">
+                      <td className="py-3 px-4 text-[var(--text-secondary)]">{faixa.turno}</td>
+                      <td className="py-3 px-4 font-mono tabular-nums text-[var(--text-primary)]">
                         {formatarHora(faixa.horaInicio)}–{formatarHora(faixa.horaFim)}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-slate-600">
+                      <td className="py-3 px-4 font-mono tabular-nums text-[var(--text-secondary)]">
                         {faixa.ordem}
                       </td>
                       <td className="py-3 px-4 text-right">
                         <button
                           type="button"
                           onClick={() => handleExcluirFaixa(faixa.id)}
-                          className="min-h-[36px] px-2.5 py-1 rounded-md text-xs font-medium text-red-700 hover:bg-red-50 inline-flex items-center gap-1 cursor-pointer"
+                          className="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Excluir</span>
@@ -969,14 +969,14 @@ export default function PainelAdminInstitucional() {
           <form
             onSubmit={handleSalvarOferta}
             noValidate
-            className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4"
+            className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 space-y-4 shadow-[var(--shadow-surface)]"
           >
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
               Nova Oferta de Disciplina
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label htmlFor="oferta-curso" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="oferta-curso" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Curso
                 </label>
                 <select
@@ -984,7 +984,7 @@ export default function PainelAdminInstitucional() {
                   name="cursoId"
                   value={ofertaForm.cursoId}
                   onChange={handleAlterarOfertaCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   <option value="">Selecione...</option>
                   {cursos.map((c) => (
@@ -996,7 +996,7 @@ export default function PainelAdminInstitucional() {
               </div>
 
               <div>
-                <label htmlFor="oferta-periodo" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="oferta-periodo" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Período letivo
                 </label>
                 <select
@@ -1004,7 +1004,7 @@ export default function PainelAdminInstitucional() {
                   name="periodoLetivoId"
                   value={ofertaForm.periodoLetivoId}
                   onChange={handleAlterarOfertaCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   <option value="">Selecione...</option>
                   {periodos.map((p) => (
@@ -1016,7 +1016,7 @@ export default function PainelAdminInstitucional() {
               </div>
 
               <div>
-                <label htmlFor="oferta-disciplina" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="oferta-disciplina" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Disciplina
                 </label>
                 <select
@@ -1024,7 +1024,7 @@ export default function PainelAdminInstitucional() {
                   name="disciplinaId"
                   value={ofertaForm.disciplinaId}
                   onChange={handleAlterarOfertaCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   <option value="">Selecione...</option>
                   {disciplinas.map((d) => (
@@ -1036,7 +1036,7 @@ export default function PainelAdminInstitucional() {
               </div>
 
               <div>
-                <label htmlFor="oferta-docente" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="oferta-docente" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Docente responsável
                 </label>
                 <select
@@ -1044,7 +1044,7 @@ export default function PainelAdminInstitucional() {
                   name="docenteResponsavelId"
                   value={ofertaForm.docenteResponsavelId}
                   onChange={handleAlterarOfertaCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   <option value="">Selecione...</option>
                   {docentes.map((doc) => (
@@ -1058,7 +1058,7 @@ export default function PainelAdminInstitucional() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label htmlFor="oferta-diario" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="oferta-diario" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Diário SUAP
                 </label>
                 <input
@@ -1068,12 +1068,12 @@ export default function PainelAdminInstitucional() {
                   value={ofertaForm.diarioSuap}
                   onChange={handleAlterarOfertaCampo}
                   placeholder="Ex.: ADS-2026-1-PRG04"
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 font-mono text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] font-mono text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="oferta-turma" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="oferta-turma" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Turma base (opcional)
                 </label>
                 <select
@@ -1081,7 +1081,7 @@ export default function PainelAdminInstitucional() {
                   name="turmaBaseId"
                   value={ofertaForm.turmaBaseId}
                   onChange={handleAlterarOfertaCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   <option value="">Sem turma base (optativa / mista)</option>
                   {turmasBase.map((t) => (
@@ -1093,7 +1093,7 @@ export default function PainelAdminInstitucional() {
               </div>
 
               <div>
-                <label htmlFor="oferta-sala" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="oferta-sala" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Sala padrão
                 </label>
                 <input
@@ -1103,7 +1103,7 @@ export default function PainelAdminInstitucional() {
                   value={ofertaForm.salaPadrao}
                   onChange={handleAlterarOfertaCampo}
                   placeholder="Ex.: Lab Info 02"
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
@@ -1111,7 +1111,7 @@ export default function PainelAdminInstitucional() {
                 <button
                   type="submit"
                   disabled={enviando}
-                  className="w-full min-h-[42px] px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                  className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] disabled:opacity-60 text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
                 >
                   <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Salvar oferta</span>
@@ -1120,33 +1120,33 @@ export default function PainelAdminInstitucional() {
             </div>
           </form>
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl overflow-x-auto shadow-[var(--shadow-surface)]">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)]">
                   <th className="py-3 px-4">Diário SUAP</th>
                   <th className="py-3 px-4">Sala</th>
                   <th className="py-3 px-4">Vagas</th>
                   <th className="py-3 px-4 text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
                 {ofertas.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-6 px-4 text-center text-slate-500">
+                    <td colSpan={4} className="py-6 px-4 text-center text-[var(--text-muted)]">
                       Nenhuma oferta de disciplina cadastrada.
                     </td>
                   </tr>
                 ) : (
                   ofertas.map((oferta) => (
-                    <tr key={oferta.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 font-mono font-semibold text-slate-900">
+                    <tr key={oferta.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                      <td className="py-3 px-4 font-mono font-semibold text-[var(--text-primary)]">
                         {oferta.diario_suap}
                       </td>
-                      <td className="py-3 px-4 text-slate-600">
+                      <td className="py-3 px-4 text-[var(--text-secondary)]">
                         {oferta.sala_padrao || "—"}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-slate-600">
+                      <td className="py-3 px-4 font-mono tabular-nums text-[var(--text-secondary)]">
                         {oferta.vagas_totais ?? 40}
                       </td>
                       <td className="py-3 px-4 text-right">
@@ -1155,7 +1155,7 @@ export default function PainelAdminInstitucional() {
                             type="button"
                             disabled={gerandoOfertaId === oferta.id}
                             onClick={() => handleGerarSessoesOferta(oferta.id)}
-                            className="min-h-[36px] px-3 py-1 rounded-md border border-[#1B5E3A]/40 text-xs font-semibold text-[#1B5E3A] hover:bg-[#EEF5F1] disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                            className="min-h-[36px] px-3 py-1 rounded-lg border border-[var(--color-primary)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-sage-soft)] hover:text-[var(--text-primary)] disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
                           >
                             <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>
@@ -1167,7 +1167,7 @@ export default function PainelAdminInstitucional() {
                           <button
                             type="button"
                             onClick={() => handleExcluirOferta(oferta.id)}
-                            className="min-h-[36px] px-2.5 py-1 rounded-md text-xs font-medium text-red-700 hover:bg-red-50 inline-flex items-center gap-1 cursor-pointer"
+                            className="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Excluir</span>
@@ -1189,20 +1189,20 @@ export default function PainelAdminInstitucional() {
           <form
             onSubmit={handleSalvarMandato}
             noValidate
-            className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4"
+            className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 space-y-4 shadow-[var(--shadow-surface)]"
           >
             <div>
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
                 Registrar Mandato do Diretório Acadêmico (DA)
               </h2>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[var(--text-secondary)]">
                 Concede permissão temporária vinculada ao perfil estudantil existente,
                 com expiração automática na data de término (sem conta duplicada).
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
-                <label htmlFor="mandato-estudante" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="mandato-estudante" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Perfil estudantil
                 </label>
                 <select
@@ -1210,7 +1210,7 @@ export default function PainelAdminInstitucional() {
                   name="perfilEstudanteId"
                   value={mandatoForm.perfilEstudanteId}
                   onChange={handleAlterarMandatoCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   <option value="">Selecione...</option>
                   {estudantes.map((e) => (
@@ -1220,14 +1220,14 @@ export default function PainelAdminInstitucional() {
                   ))}
                 </select>
                 {errosCampos.perfilEstudanteId && (
-                  <p className="mt-1 text-xs text-red-700">
+                  <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
                     {errosCampos.perfilEstudanteId}
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="mandato-curso" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="mandato-curso" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Curso representado
                 </label>
                 <select
@@ -1235,7 +1235,7 @@ export default function PainelAdminInstitucional() {
                   name="cursoId"
                   value={mandatoForm.cursoId}
                   onChange={handleAlterarMandatoCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   <option value="">Selecione...</option>
                   {cursos.map((c) => (
@@ -1247,7 +1247,7 @@ export default function PainelAdminInstitucional() {
               </div>
 
               <div>
-                <label htmlFor="mandato-gestao" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="mandato-gestao" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Nome da gestão
                 </label>
                 <input
@@ -1257,12 +1257,12 @@ export default function PainelAdminInstitucional() {
                   value={mandatoForm.nomeGestao}
                   onChange={handleAlterarMandatoCampo}
                   placeholder="Ex.: Gestão Integra ADS 2026"
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="mandato-cargo" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="mandato-cargo" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Cargo
                 </label>
                 <input
@@ -1272,12 +1272,12 @@ export default function PainelAdminInstitucional() {
                   value={mandatoForm.cargo}
                   onChange={handleAlterarMandatoCampo}
                   placeholder="Ex.: Coordenação Acadêmica"
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="mandato-inicio" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="mandato-inicio" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Data de início
                 </label>
                 <input
@@ -1286,12 +1286,12 @@ export default function PainelAdminInstitucional() {
                   type="date"
                   value={mandatoForm.dataInicio}
                   onChange={handleAlterarMandatoCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 font-mono tabular-nums text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] font-mono tabular-nums text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="mandato-fim" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="mandato-fim" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                   Data de término
                 </label>
                 <input
@@ -1300,7 +1300,7 @@ export default function PainelAdminInstitucional() {
                   type="date"
                   value={mandatoForm.dataFim}
                   onChange={handleAlterarMandatoCampo}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 font-mono tabular-nums text-sm bg-white"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-strong)] font-mono tabular-nums text-sm bg-[var(--bg-surface)] text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
             </div>
@@ -1309,7 +1309,7 @@ export default function PainelAdminInstitucional() {
               <button
                 type="submit"
                 disabled={enviando}
-                className="min-h-[42px] px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] disabled:opacity-60 text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Registrar mandato</span>
@@ -1317,10 +1317,10 @@ export default function PainelAdminInstitucional() {
             </div>
           </form>
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl overflow-x-auto shadow-[var(--shadow-surface)]">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)]">
                   <th className="py-3 px-4">Gestão</th>
                   <th className="py-3 px-4">Cargo</th>
                   <th className="py-3 px-4">Vigência</th>
@@ -1328,27 +1328,27 @@ export default function PainelAdminInstitucional() {
                   <th className="py-3 px-4 text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
                 {mandatos.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 px-4 text-center text-slate-500">
+                    <td colSpan={5} className="py-6 px-4 text-center text-[var(--text-muted)]">
                       Nenhum mandato do DA registrado.
                     </td>
                   </tr>
                 ) : (
                   mandatos.map((mandato) => (
-                    <tr key={mandato.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 font-semibold text-slate-900">
+                    <tr key={mandato.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                      <td className="py-3 px-4 font-semibold text-[var(--text-primary)]">
                         {mandato.nomeGestao}
                       </td>
-                      <td className="py-3 px-4 text-slate-700">{mandato.cargo}</td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-slate-600">
+                      <td className="py-3 px-4 text-[var(--text-secondary)]">{mandato.cargo}</td>
+                      <td className="py-3 px-4 font-mono tabular-nums text-[var(--text-secondary)]">
                         {mandato.dataInicio} até {mandato.dataFim}
                       </td>
                       <td className="py-3 px-4">
                         <span
                           className={`text-xs font-semibold ${
-                            mandato.vigente ? "text-[#1B5E3A]" : "text-slate-500"
+                            mandato.vigente ? "text-[var(--color-success)]" : "text-[var(--text-muted)]"
                           }`}
                         >
                           {mandato.vigente ? "Vigente" : "Expirado / Inativo"}
@@ -1358,7 +1358,7 @@ export default function PainelAdminInstitucional() {
                         <button
                           type="button"
                           onClick={() => handleExcluirMandato(mandato.id)}
-                          className="min-h-[36px] px-2.5 py-1 rounded-md text-xs font-medium text-red-700 hover:bg-red-50 inline-flex items-center gap-1 cursor-pointer"
+                          className="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Excluir</span>
@@ -1379,17 +1379,17 @@ export default function PainelAdminInstitucional() {
           <form
             onSubmit={handleImportarCsv}
             noValidate
-            className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5"
+            className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 space-y-5 shadow-[var(--shadow-surface)]"
           >
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900">
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
                   Importação Transacional de Matrículas (CSV SUAP)
                 </h2>
-                <p className="mt-1 text-xs sm:text-sm text-slate-600">
+                <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)]">
                   Envie um arquivo <span className="font-mono">.csv</span> (até 2 MB) ou
                   cole os registros no formato{" "}
-                  <span className="font-mono text-slate-800">
+                  <span className="font-mono text-[var(--text-primary)]">
                     diario_suap,matricula_suap,nome,email
                   </span>
                   . Em caso de erro em qualquer linha, o lote inteiro sofre rollback.
@@ -1398,7 +1398,7 @@ export default function PainelAdminInstitucional() {
               <button
                 type="button"
                 onClick={handleInserirExemploCsv}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 Inserir modelo CSV
               </button>
@@ -1407,7 +1407,7 @@ export default function PainelAdminInstitucional() {
             <div>
               <label
                 htmlFor="csv-arquivo-matriculas"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
               >
                 Arquivo CSV (UTF-8)
               </label>
@@ -1417,10 +1417,10 @@ export default function PainelAdminInstitucional() {
                   type="file"
                   accept=".csv,text/csv"
                   onChange={handleSelecionarArquivoCsv}
-                  className="block w-full text-sm text-slate-700 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#EEF5F1] file:text-[#1B5E3A] hover:file:bg-[#dcebe2] cursor-pointer"
+                  className="block w-full text-sm text-[var(--text-secondary)] file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border file:border-[var(--border-strong)] file:text-xs file:font-semibold file:bg-[var(--color-sage-soft)] file:text-[var(--text-primary)] hover:file:bg-[var(--bg-surface-hover)] cursor-pointer"
                 />
                 {arquivoCsv && (
-                  <span className="text-xs font-mono text-slate-600 whitespace-nowrap">
+                  <span className="text-xs font-mono text-[var(--text-muted)] whitespace-nowrap">
                     {arquivoCsv.name} ({Math.ceil(arquivoCsv.size / 1024)} KB)
                   </span>
                 )}
@@ -1430,7 +1430,7 @@ export default function PainelAdminInstitucional() {
             <div>
               <label
                 htmlFor="csv-conteudo-texto"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
+                className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
               >
                 Ou cole o conteúdo CSV diretamente
               </label>
@@ -1440,7 +1440,7 @@ export default function PainelAdminInstitucional() {
                 value={csvTexto}
                 onChange={handleAlterarCsvTexto}
                 placeholder={EXEMPLO_CSV}
-                className="w-full p-3.5 rounded-lg border border-slate-300 font-mono text-xs sm:text-sm text-slate-900 bg-white focus:outline-none focus:border-[#1B5E3A] focus:ring-2 focus:ring-[#1B5E3A]/20"
+                className="w-full p-3.5 rounded-xl border border-[var(--border-strong)] font-mono text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] bg-[var(--bg-surface)] focus:outline-none focus:border-[var(--color-primary)]"
               />
             </div>
 
@@ -1448,7 +1448,7 @@ export default function PainelAdminInstitucional() {
               <button
                 type="submit"
                 disabled={enviando}
-                className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] disabled:opacity-60 text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{enviando ? "Importando lote..." : "Importar lote CSV"}</span>
@@ -1457,44 +1457,44 @@ export default function PainelAdminInstitucional() {
           </form>
 
           {resumoImportacao && (
-            <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
+            <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 shadow-[var(--shadow-surface)]">
               <div className="flex items-center gap-2 mb-4">
                 <FileSpreadsheet
-                  className="w-5 h-5 text-[#1B5E3A]"
+                  className="w-5 h-5 text-[var(--color-primary)]"
                   aria-hidden="true"
                 />
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-[var(--text-primary)]">
                   Resumo da Importação
                 </h3>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                 <div>
-                  <p className="text-xs text-slate-500">Linhas lidas</p>
-                  <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-slate-900">
+                  <p className="text-xs text-[var(--text-muted)]">Linhas lidas</p>
+                  <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-[var(--text-primary)]">
                     {resumoImportacao.total_linhas_processadas ?? 0}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Matrículas criadas</p>
-                  <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-[#1B5E3A]">
+                  <p className="text-xs text-[var(--text-muted)]">Matrículas criadas</p>
+                  <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-[var(--color-success)]">
                     {resumoImportacao.total_matriculas_criadas ?? 0}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Já existentes</p>
-                  <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-slate-700">
+                  <p className="text-xs text-[var(--text-muted)]">Já existentes</p>
+                  <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-[var(--text-secondary)]">
                     {resumoImportacao.total_matriculas_ja_existentes ?? 0}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Contas criadas</p>
-                  <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-slate-900">
+                  <p className="text-xs text-[var(--text-muted)]">Contas criadas</p>
+                  <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-[var(--text-primary)]">
                     {resumoImportacao.total_usuarios_provisionados ?? 0}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Perfis criados</p>
-                  <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-slate-900">
+                  <p className="text-xs text-[var(--text-muted)]">Perfis criados</p>
+                  <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-[var(--text-primary)]">
                     {resumoImportacao.total_perfis_estudante_provisionados ?? 0}
                   </p>
                 </div>

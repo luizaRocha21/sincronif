@@ -529,15 +529,15 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
 
   return (
     <section className="space-y-6">
-      <header className="flex flex-col gap-1 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[#1B5E3A]">
-          <CalendarDays className="h-4 w-4" />
+      <header className="flex flex-col gap-1 border-b border-[var(--border-subtle)] pb-4">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--color-primary)]">
+          <CalendarDays className="h-4 w-4" aria-hidden="true" />
           <span>Camada 1 · Calendário Institucional (RF05)</span>
         </div>
-        <h2 className="text-xl font-bold tracking-tight text-slate-900">
+        <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
           Importador de Calendário Acadêmico em PDF
         </h2>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-[var(--text-secondary)]">
           Envie o PDF oficial do IFBA Campus Irecê para extração assistida por
           IA, revise todas as datas em tabela editável e publique na Camada 1.
         </p>
@@ -546,17 +546,17 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
       {erroGeral && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="flex items-start gap-3 rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-danger)]" aria-hidden="true" />
           <div className="space-y-1">
-            <p className="font-medium">{erroGeral}</p>
+            <p className="font-semibold">{erroGeral}</p>
             {Object.keys(errosCampos).length > 0 && (
-              <ul className="list-disc pl-4 text-xs text-red-700">
+              <ul className="list-disc pl-4 text-xs text-[var(--text-secondary)]">
                 {Object.entries(errosCampos).map(([campo, detalhe]) =>
                   detalhe ? (
                     <li key={campo}>
-                      <span className="font-mono font-semibold">{campo}:</span>{" "}
+                      <span className="font-mono font-semibold text-[var(--text-primary)]">{campo}:</span>{" "}
                       {detalhe}
                     </li>
                   ) : null
@@ -570,28 +570,28 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
       {mensagemSucesso && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-[#EEF5F1] px-4 py-3 text-sm text-[#103A24]"
+          className="flex items-start gap-3 rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--text-primary)]"
         >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1B5E3A]" />
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success)]" aria-hidden="true" />
           <p className="font-medium">{mensagemSucesso}</p>
         </div>
       )}
 
       <form
         onSubmit={handleExtrairPdfSubmit}
-        className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]"
       >
         <div className="mb-4 flex items-center justify-between gap-2">
           <div>
-            <h3 className="text-base font-semibold text-slate-900">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
               1. Envio do PDF Oficial
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--text-muted)]">
               O arquivo é armazenado no Supabase Storage e analisado para montar
               a prévia revisável.
             </p>
           </div>
-          <span className="font-mono text-xs tabular-nums text-slate-500">
+          <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
             Máx. 15 MB · PDF
           </span>
         </div>
@@ -600,7 +600,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
           <div className="md:col-span-5">
             <label
               htmlFor="calendario-modalidade"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
             >
               Modalidade de Ensino
             </label>
@@ -610,7 +610,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               value={modalidadeId}
               onChange={handleModalidadeChange}
               disabled={carregandoModalidades || extraindo}
-              className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
             >
               {carregandoModalidades ? (
                 <option value="">Carregando modalidades...</option>
@@ -625,7 +625,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               )}
             </select>
             {errosCampos.modalidadeId && (
-              <p className="mt-1 text-xs text-red-600">
+              <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.modalidadeId}
               </p>
             )}
@@ -634,16 +634,16 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
           <div className="md:col-span-7">
             <label
               htmlFor="calendario-arquivo-pdf"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
             >
               Arquivo PDF do Calendário
             </label>
             <label
               htmlFor="calendario-arquivo-pdf"
-              className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3.5 py-2 text-sm text-slate-700 transition-colors hover:border-[#1B5E3A] hover:bg-[#EEF5F1]/50"
+              className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-3.5 py-2 text-sm text-[var(--text-primary)] transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--bg-surface-hover)]"
             >
               <span className="flex items-center gap-2 truncate">
-                <UploadCloud className="h-4 w-4 shrink-0 text-[#1B5E3A]" />
+                <UploadCloud className="h-4 w-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
                 <span className="truncate">
                   {arquivoPdf
                     ? arquivoPdf.name
@@ -651,7 +651,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                 </span>
               </span>
               {arquivoPdf && (
-                <span className="shrink-0 font-mono text-xs tabular-nums text-slate-500">
+                <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--text-muted)]">
                   {(arquivoPdf.size / (1024 * 1024)).toFixed(2)} MB
                 </span>
               )}
@@ -665,25 +665,27 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               />
             </label>
             {errosCampos.arquivo && (
-              <p className="mt-1 text-xs text-red-600">{errosCampos.arquivo}</p>
+              <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
+                {errosCampos.arquivo}
+              </p>
             )}
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-subtle)] pt-4">
           <button
             type="submit"
             disabled={extraindo || publicando}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#1B5E3A] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#154B2E] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--color-primary)] px-5 text-sm font-semibold text-[var(--text-on-primary)] transition-colors hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             {extraindo ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 <span>Extraindo com IA...</span>
               </>
             ) : (
               <>
-                <FileUp className="h-4 w-4" />
+                <FileUp className="h-4 w-4" aria-hidden="true" />
                 <span>Enviar e Extrair Datas</span>
               </>
             )}
@@ -694,40 +696,40 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
       {metadadosExtracao && (
         <form
           onSubmit={handlePublicarCamada1Submit}
-          className="space-y-6 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+          className="space-y-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]"
         >
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
                 2. Revisão Editável antes da Publicação
               </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                 Bucket:{" "}
-                <span className="font-mono text-slate-700">
+                <span className="font-mono text-[var(--text-secondary)]">
                   {metadadosExtracao.storage_bucket || "—"}
                 </span>{" "}
                 · Objeto:{" "}
-                <span className="font-mono text-slate-700">
+                <span className="font-mono text-[var(--text-secondary)]">
                   {metadadosExtracao.storage_object_path || "—"}
                 </span>{" "}
                 · Status:{" "}
-                <span className="font-semibold text-[#1B5E3A]">
+                <span className="font-semibold text-[var(--color-primary)]">
                   {publicadoComSucesso
                     ? "Publicado na Camada 1"
                     : "Aguardando revisão humana"}
                 </span>
               </p>
             </div>
-            <div className="font-mono text-xs tabular-nums text-slate-600">
+            <div className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
               {diasEspeciais.length} dias especiais · {sabadosLetivos.length}{" "}
               sábados letivos
             </div>
           </div>
 
           {avisosRevisao.length > 0 && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <div className="rounded-xl border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-4 py-3 text-xs text-[var(--text-primary)]">
               <p className="font-semibold">Avisos da extração para revisão:</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[var(--text-secondary)]">
                 {avisosRevisao.map((aviso, index) => (
                   <li key={`aviso-${index}`}>{aviso}</li>
                 ))}
@@ -736,14 +738,14 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
           )}
 
           <div>
-            <h4 className="mb-3 text-sm font-semibold text-slate-800">
+            <h4 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">
               Período Letivo
             </h4>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <div>
                 <label
                   htmlFor="periodo-codigo"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Código
                 </label>
@@ -754,10 +756,10 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                   value={periodo.codigo}
                   onChange={handlePeriodoFieldChange}
                   placeholder="2026.1"
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 {errosCampos.codigo && (
-                  <p className="mt-1 text-xs text-red-600">
+                  <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
                     {errosCampos.codigo}
                   </p>
                 )}
@@ -766,7 +768,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               <div>
                 <label
                   htmlFor="periodo-ano"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Ano
                 </label>
@@ -778,14 +780,14 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                   max={2100}
                   value={periodo.ano}
                   onChange={handlePeriodoFieldChange}
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="periodo-semestre"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Semestre
                 </label>
@@ -794,7 +796,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                   name="semestre"
                   value={periodo.semestre ?? ""}
                   onChange={handlePeriodoFieldChange}
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 >
                   <option value="">Anual</option>
                   <option value="1">1º Semestre</option>
@@ -805,7 +807,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               <div>
                 <label
                   htmlFor="periodo-data-inicio"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Início
                 </label>
@@ -815,10 +817,10 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                   type="date"
                   value={periodo.data_inicio}
                   onChange={handlePeriodoFieldChange}
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 {errosCampos.dataInicio && (
-                  <p className="mt-1 text-xs text-red-600">
+                  <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
                     {errosCampos.dataInicio}
                   </p>
                 )}
@@ -827,7 +829,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               <div>
                 <label
                   htmlFor="periodo-data-fim"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Término
                 </label>
@@ -837,35 +839,35 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                   type="date"
                   value={periodo.data_fim}
                   onChange={handlePeriodoFieldChange}
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 {errosCampos.dataFim && (
-                  <p className="mt-1 text-xs text-red-600">
+                  <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
                     {errosCampos.dataFim}
                   </p>
                 )}
               </div>
             </div>
 
-            <label className="mt-3 inline-flex items-center gap-2 text-sm text-slate-700">
+            <label className="mt-3 inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] cursor-pointer">
               <input
                 type="checkbox"
                 name="em_andamento"
                 checked={Boolean(periodo.em_andamento)}
                 onChange={handlePeriodoFieldChange}
-                className="h-4 w-4 rounded border-slate-300 text-[#1B5E3A] focus:ring-[#1B5E3A]"
+                className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--color-primary)]"
               />
               <span>Marcar este período como em andamento na modalidade</span>
             </label>
           </div>
 
-          <div className="space-y-3 border-t border-slate-200 pt-5">
+          <div className="space-y-3 border-t border-[var(--border-subtle)] pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h4 className="text-sm font-semibold text-slate-800">
+                <h4 className="text-sm font-semibold text-[var(--text-primary)]">
                   Feriados, Recessos e Eventos Institucionais
                 </h4>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   Edite datas, classificações e indicação de dia letivo antes de
                   publicar.
                 </p>
@@ -873,15 +875,15 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               <button
                 type="button"
                 onClick={handleAdicionarDia}
-                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] cursor-pointer"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Adicionar data</span>
               </button>
             </div>
 
             {diasEspeciais.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
+              <p className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-4 py-6 text-center text-sm text-[var(--text-muted)]">
                 Nenhum feriado, recesso ou evento extraído. Use &ldquo;Adicionar
                 data&rdquo; para incluir manualmente.
               </p>
@@ -889,7 +891,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                       <th className="py-2 pr-3">Data</th>
                       <th className="py-2 pr-3">Tipo</th>
                       <th className="py-2 pr-3">Título</th>
@@ -897,7 +899,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                       <th className="py-2 text-right">Ação</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
                     {diasEspeciais.map((dia) => (
                       <tr key={dia.localId}>
                         <td className="py-2 pr-3">
@@ -911,7 +913,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                                 e.target.value
                               )
                             }
-                            className="min-h-[40px] rounded-md border border-slate-300 px-2.5 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                            className="min-h-[40px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                           />
                         </td>
                         <td className="py-2 pr-3">
@@ -924,7 +926,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                                 e.target.value
                               )
                             }
-                            className="min-h-[40px] rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                            className="min-h-[40px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                           >
                             {TIPOS_DIA_OPCOES.map((opt) => (
                               <option key={opt.value} value={opt.value}>
@@ -945,11 +947,11 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                               )
                             }
                             placeholder="Descrição do evento"
-                            className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 text-xs text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                            className="min-h-[40px] w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                           />
                         </td>
                         <td className="py-2 pr-3">
-                          <label className="inline-flex items-center gap-1.5 text-xs text-slate-700">
+                          <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={Boolean(dia.eh_dia_letivo)}
@@ -960,7 +962,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                                   e.target.checked
                                 )
                               }
-                              className="h-4 w-4 rounded border-slate-300 text-[#1B5E3A]"
+                              className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--color-primary)]"
                             />
                             <span>{dia.eh_dia_letivo ? "Sim" : "Não"}</span>
                           </label>
@@ -970,9 +972,9 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                             type="button"
                             onClick={() => handleRemoverDia(dia.localId)}
                             aria-label="Remover data"
-                            className="inline-flex min-h-[36px] items-center justify-center rounded-md px-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                            className="inline-flex min-h-[36px] items-center justify-center rounded-lg px-2 text-[var(--text-muted)] transition-colors hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>
                         </td>
                       </tr>
@@ -983,13 +985,13 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
             )}
           </div>
 
-          <div className="space-y-3 border-t border-slate-200 pt-5">
+          <div className="space-y-3 border-t border-[var(--border-subtle)] pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h4 className="text-sm font-semibold text-slate-800">
+                <h4 className="text-sm font-semibold text-[var(--text-primary)]">
                   Sábados Letivos de Referência
                 </h4>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   Define qual dia útil (Segunda a Sexta) será seguido em cada
                   sábado letivo.
                 </p>
@@ -997,29 +999,29 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
               <button
                 type="button"
                 onClick={handleAdicionarSabado}
-                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-hover)] cursor-pointer"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Adicionar sábado</span>
               </button>
             </div>
 
             {sabadosLetivos.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
+              <p className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-4 py-6 text-center text-sm text-[var(--text-muted)]">
                 Nenhum sábado letivo extraído.
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                       <th className="py-2 pr-3">Data do Sábado</th>
                       <th className="py-2 pr-3">Horário Referente a</th>
                       <th className="py-2 pr-3">Observação</th>
                       <th className="py-2 text-right">Ação</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
                     {sabadosLetivos.map((sabado) => (
                       <tr key={sabado.localId}>
                         <td className="py-2 pr-3">
@@ -1033,7 +1035,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                                 e.target.value
                               )
                             }
-                            className="min-h-[40px] rounded-md border border-slate-300 px-2.5 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                            className="min-h-[40px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                           />
                         </td>
                         <td className="py-2 pr-3">
@@ -1046,7 +1048,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                                 e.target.value
                               )
                             }
-                            className="min-h-[40px] rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                            className="min-h-[40px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                           >
                             {DIAS_SEMANA_SABADO.map((dia) => (
                               <option key={dia.enumValue} value={dia.enumValue}>
@@ -1067,7 +1069,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                               )
                             }
                             placeholder="Ex.: Reposição de segunda-feira"
-                            className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 text-xs text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                            className="min-h-[40px] w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                           />
                         </td>
                         <td className="py-2 text-right">
@@ -1075,9 +1077,9 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                             type="button"
                             onClick={() => handleRemoverSabado(sabado.localId)}
                             aria-label="Remover sábado letivo"
-                            className="inline-flex min-h-[36px] items-center justify-center rounded-md px-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                            className="inline-flex min-h-[36px] items-center justify-center rounded-lg px-2 text-[var(--text-muted)] transition-colors hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>
                         </td>
                       </tr>
@@ -1088,24 +1090,24 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-            <span className="text-xs text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+            <span className="text-xs text-[var(--text-muted)]">
               {progressoPublicacao ||
                 "A publicação grava o período, os dias especiais e os sábados letivos na Camada 1."}
             </span>
             <button
               type="submit"
               disabled={publicando || extraindo}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#1B5E3A] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#154B2E] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--color-primary)] px-5 text-sm font-semibold text-[var(--text-on-primary)] transition-colors hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
             >
               {publicando ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   <span>Publicando...</span>
                 </>
               ) : (
                 <>
-                  <Send className="h-4 w-4" />
+                  <Send className="h-4 w-4" aria-hidden="true" />
                   <span>Publicar na Camada 1</span>
                 </>
               )}

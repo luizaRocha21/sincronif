@@ -466,20 +466,20 @@ export default function CompanheiroEstudosIA() {
 
   return (
     <section className="space-y-6">
-      <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[#1B5E3A]">
+          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--color-primary)]">
             <Sparkles className="h-4 w-4" />
             <span>Companheiro de Estudos IA · RAG pgvector & Camada 4</span>
           </div>
-          <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900">
+          <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)]">
             Plano Semanal, Resumo Ancorado e Simulado
           </h2>
         </div>
 
         <nav
           aria-label="Módulos do Companheiro de Estudos"
-          className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1"
+          className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-1"
         >
           {[
             { id: "PLANO", label: "Plano Semanal" },
@@ -490,10 +490,10 @@ export default function CompanheiroEstudosIA() {
               key={aba.id}
               type="button"
               onClick={() => handleSelecionarAba(aba.id)}
-              className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors ${
+              className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
                 abaAtiva === aba.id
-                  ? "bg-white text-[#1B5E3A] shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-[var(--bg-surface)] text-[var(--color-primary)] shadow-[var(--shadow-surface)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
               {aba.label}
@@ -505,13 +505,13 @@ export default function CompanheiroEstudosIA() {
       {erroGeral && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="flex items-start gap-3 rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-danger)]" />
           <div className="space-y-1">
             <p className="font-medium">{erroGeral}</p>
             {Object.keys(errosCampos).length > 0 && (
-              <ul className="list-disc pl-4 text-xs text-red-700">
+              <ul className="list-disc pl-4 text-xs text-[var(--text-secondary)]">
                 {Object.entries(errosCampos).map(([campo, detalhe]) =>
                   detalhe ? (
                     <li key={campo}>
@@ -529,9 +529,9 @@ export default function CompanheiroEstudosIA() {
       {mensagemSucesso && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-[#EEF5F1] px-4 py-3 text-sm text-[#103A24]"
+          className="flex items-start gap-3 rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--text-primary)]"
         >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1B5E3A]" />
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success)]" />
           <p className="font-medium">{mensagemSucesso}</p>
         </div>
       )}
@@ -540,15 +540,15 @@ export default function CompanheiroEstudosIA() {
         <div className="space-y-6">
           <form
             onSubmit={handleGerarPlanoSubmit}
-            className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+            className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]"
           >
-            <div className="flex items-center gap-2 text-[#1B5E3A]">
+            <div className="flex items-center gap-2 text-[var(--color-primary)]">
               <CalendarClock className="h-5 w-5" />
-              <h3 className="text-base font-semibold text-slate-900">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
                 Gerar Plano de Estudos Semanal
               </h3>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--text-muted)]">
               Cruza provas, prazos do Classroom, marcos de TCC, sua rotina de
               transporte e janelas disponíveis para gerar blocos editáveis na
               Camada 4.
@@ -558,7 +558,7 @@ export default function CompanheiroEstudosIA() {
               <div>
                 <label
                   htmlFor="plano-inicio"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Início da Semana
                 </label>
@@ -568,14 +568,14 @@ export default function CompanheiroEstudosIA() {
                   type="date"
                   value={formPlano.data_inicio_semana}
                   onChange={handleFormPlanoChange}
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="plano-dias"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Horizonte (dias)
                 </label>
@@ -587,14 +587,14 @@ export default function CompanheiroEstudosIA() {
                   max={14}
                   value={formPlano.dias_horizonte}
                   onChange={handleFormPlanoChange}
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="plano-meta"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Meta Semanal (horas)
                 </label>
@@ -606,7 +606,7 @@ export default function CompanheiroEstudosIA() {
                   max={70}
                   value={formPlano.horas_meta_semanal}
                   onChange={handleFormPlanoChange}
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
             </div>
@@ -615,7 +615,7 @@ export default function CompanheiroEstudosIA() {
               <div>
                 <label
                   htmlFor="plano-janelas"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Janelas de Estudo Preferenciais (opcional)
                 </label>
@@ -626,14 +626,14 @@ export default function CompanheiroEstudosIA() {
                   value={formPlano.janelas_estudo_preferenciais}
                   onChange={handleFormPlanoChange}
                   placeholder="Ex.: Terça e quinta 14h–16h, sábado manhã"
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="plano-foco"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Foco Adicional (opcional)
                 </label>
@@ -644,30 +644,30 @@ export default function CompanheiroEstudosIA() {
                   value={formPlano.foco_adicional}
                   onChange={handleFormPlanoChange}
                   placeholder="Ex.: Priorizar prova de Engenharia de Software"
-                  className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
-              <div className="flex flex-wrap gap-4 text-xs text-slate-700">
-                <label className="inline-flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-4">
+              <div className="flex flex-wrap gap-4 text-xs text-[var(--text-secondary)]">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     name="salvar_na_camada_4"
                     checked={formPlano.salvar_na_camada_4}
                     onChange={handleFormPlanoChange}
-                    className="h-4 w-4 rounded border-slate-300 text-[#1B5E3A]"
+                    className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                   />
                   <span>Salvar automaticamente na Camada 4</span>
                 </label>
-                <label className="inline-flex items-center gap-2">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     name="substituir_blocos_ia_semana"
                     checked={formPlano.substituir_blocos_ia_semana}
                     onChange={handleFormPlanoChange}
-                    className="h-4 w-4 rounded border-slate-300 text-[#1B5E3A]"
+                    className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                   />
                   <span>Substituir blocos de IA anteriores desta semana</span>
                 </label>
@@ -676,7 +676,7 @@ export default function CompanheiroEstudosIA() {
               <button
                 type="submit"
                 disabled={gerandoPlano}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#1B5E3A] px-5 text-sm font-semibold text-white hover:bg-[#154B2E] disabled:opacity-60"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-5 text-sm font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
               >
                 {gerandoPlano ? (
                   <>
@@ -694,12 +694,12 @@ export default function CompanheiroEstudosIA() {
           </form>
 
           {resumoPlano && (
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-5">
+            <div className="space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold text-slate-900">
+                <h4 className="text-sm font-semibold text-[var(--text-primary)]">
                   Estratégia da Semana
                 </h4>
-                <span className="font-mono text-xs tabular-nums text-slate-600">
+                <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
                   {resumoPlano.data_inicio_semana} a{" "}
                   {resumoPlano.data_fim_semana} ·{" "}
                   {resumoPlano.total_horas_planejadas}h planejadas ·{" "}
@@ -707,13 +707,13 @@ export default function CompanheiroEstudosIA() {
                 </span>
               </div>
               {resumoPlano.resumo_estrategia && (
-                <p className="text-sm leading-relaxed text-slate-700">
+                <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
                   {resumoPlano.resumo_estrategia}
                 </p>
               )}
               {Array.isArray(resumoPlano.alertas_logistica) &&
                 resumoPlano.alertas_logistica.length > 0 && (
-                  <ul className="list-disc pl-5 text-xs text-amber-800">
+                  <ul className="rounded-lg border border-[var(--color-warning)] bg-[var(--color-warning-soft)] list-disc pl-7 pr-3 py-2 text-xs text-[var(--text-primary)]">
                     {resumoPlano.alertas_logistica.map((alerta, idx) => (
                       <li key={`alerta-log-${idx}`}>{alerta}</li>
                     ))}
@@ -722,28 +722,28 @@ export default function CompanheiroEstudosIA() {
             </div>
           )}
 
-          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">
+          <div className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
                 Blocos de Estudo Editáveis (Camada 4)
               </h3>
-              <span className="font-mono text-xs tabular-nums text-slate-500">
+              <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
                 {blocosPlano.length} bloco(s)
               </span>
             </div>
 
             {blocosPlano.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500">
+              <p className="rounded-xl border border-dashed border-[var(--border-subtle)] py-8 text-center text-sm text-[var(--text-muted)]">
                 Gere um plano semanal acima para criar blocos editáveis na sua
                 Camada 4.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-[var(--border-subtle)]">
                 {blocosPlano.map((bloco) => (
                   <div key={bloco.localKey} className="space-y-3 py-4">
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
                       <div className="md:col-span-5">
-                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
                           Título do Bloco
                         </label>
                         <input
@@ -756,12 +756,12 @@ export default function CompanheiroEstudosIA() {
                               e.target.value
                             )
                           }
-                          className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                          className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                         />
                       </div>
 
                       <div className="md:col-span-3">
-                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
                           Data
                         </label>
                         <input
@@ -774,12 +774,12 @@ export default function CompanheiroEstudosIA() {
                               e.target.value
                             )
                           }
-                          className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                          className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                         />
                       </div>
 
                       <div className="md:col-span-2">
-                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
                           Início
                         </label>
                         <input
@@ -792,12 +792,12 @@ export default function CompanheiroEstudosIA() {
                               e.target.value
                             )
                           }
-                          className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                          className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                         />
                       </div>
 
                       <div className="md:col-span-2">
-                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
                           Fim
                         </label>
                         <input
@@ -810,7 +810,7 @@ export default function CompanheiroEstudosIA() {
                               e.target.value
                             )
                           }
-                          className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 font-mono text-xs tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                          className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                         />
                       </div>
                     </div>
@@ -828,12 +828,12 @@ export default function CompanheiroEstudosIA() {
                             )
                           }
                           placeholder="Plano de estudo / foco do bloco"
-                          className="min-h-[38px] w-full rounded-md border border-slate-200 px-2.5 text-xs text-slate-700 focus:border-[#1B5E3A] focus:outline-none"
+                          className="min-h-[38px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-secondary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
                         />
                       </div>
 
                       <div className="flex items-center justify-between gap-2 md:col-span-4 md:justify-end">
-                        <label className="inline-flex items-center gap-1.5 text-xs text-slate-700">
+                        <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] cursor-pointer">
                           <input
                             type="checkbox"
                             checked={Boolean(bloco.concluido)}
@@ -844,7 +844,7 @@ export default function CompanheiroEstudosIA() {
                                 e.target.checked
                               )
                             }
-                            className="h-4 w-4 rounded border-slate-300 text-[#1B5E3A]"
+                            className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                           />
                           <span>Concluído</span>
                         </label>
@@ -853,7 +853,7 @@ export default function CompanheiroEstudosIA() {
                           type="button"
                           onClick={() => handleSalvarBlocoCamada4(bloco)}
                           disabled={salvandoBlocoKey === bloco.localKey}
-                          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#1B5E3A] px-3 text-xs font-semibold text-white hover:bg-[#154B2E] disabled:opacity-60"
+                          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-3 text-xs font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
                         >
                           {salvandoBlocoKey === bloco.localKey ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -871,7 +871,7 @@ export default function CompanheiroEstudosIA() {
                           type="button"
                           onClick={() => handleRemoverBloco(bloco)}
                           aria-label={`Remover bloco ${bloco.titulo}`}
-                          className="inline-flex min-h-[38px] items-center justify-center rounded-md px-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          className="inline-flex min-h-[38px] items-center justify-center rounded-lg px-2 text-[var(--text-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -879,7 +879,7 @@ export default function CompanheiroEstudosIA() {
                     </div>
 
                     {(bloco.motivo_agendamento || bloco.disciplina_nome) && (
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-[var(--text-muted)]">
                         {bloco.disciplina_nome
                           ? `${bloco.disciplina_nome} · `
                           : ""}
@@ -900,11 +900,11 @@ export default function CompanheiroEstudosIA() {
       {(abaAtiva === "RESUMO" || abaAtiva === "SIMULADO") && (
         <form
           onSubmit={handleGerarGuiaSubmit}
-          className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+          className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]"
         >
-          <div className="flex items-center gap-2 text-[#1B5E3A]">
+          <div className="flex items-center gap-2 text-[var(--color-primary)]">
             <BookOpen className="h-5 w-5" />
-            <h3 className="text-base font-semibold text-slate-900">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
               Gerar Guia de Revisão Ancorado (RAG pgvector + Ementa)
             </h3>
           </div>
@@ -913,7 +913,7 @@ export default function CompanheiroEstudosIA() {
             <div className="md:col-span-5">
               <label
                 htmlFor="guia-oferta"
-                className="mb-1 block text-xs font-medium text-slate-600"
+                className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
               >
                 Disciplina / Oferta
               </label>
@@ -922,7 +922,7 @@ export default function CompanheiroEstudosIA() {
                 value={ofertaId}
                 onChange={(e) => setOfertaId(e.target.value)}
                 disabled={carregandoOfertas || gerandoGuia}
-                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
               >
                 {carregandoOfertas ? (
                   <option value="">Carregando ofertas...</option>
@@ -940,7 +940,7 @@ export default function CompanheiroEstudosIA() {
                 )}
               </select>
               {errosCampos.ofertaId && (
-                <p className="mt-1 text-xs text-red-600">
+                <p className="mt-1 text-xs text-[var(--color-danger)]">
                   {errosCampos.ofertaId}
                 </p>
               )}
@@ -949,7 +949,7 @@ export default function CompanheiroEstudosIA() {
             <div className="md:col-span-5">
               <label
                 htmlFor="guia-topico"
-                className="mb-1 block text-xs font-medium text-slate-600"
+                className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
               >
                 Tópico de Foco (opcional)
               </label>
@@ -960,14 +960,14 @@ export default function CompanheiroEstudosIA() {
                 value={formGuia.topico_foco}
                 onChange={handleFormGuiaChange}
                 placeholder="Ex.: Normalização e Transações ACID"
-                className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
               />
             </div>
 
             <div className="md:col-span-2">
               <label
                 htmlFor="guia-questoes"
-                className="mb-1 block text-xs font-medium text-slate-600"
+                className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
               >
                 Questões
               </label>
@@ -979,16 +979,16 @@ export default function CompanheiroEstudosIA() {
                 max={15}
                 value={formGuia.quantidade_questoes}
                 onChange={handleFormGuiaChange}
-                className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="flex justify-end border-t border-slate-100 pt-4">
+          <div className="flex justify-end border-t border-[var(--border-subtle)] pt-4">
             <button
               type="submit"
               disabled={gerandoGuia}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#1B5E3A] px-5 text-sm font-semibold text-white hover:bg-[#154B2E] disabled:opacity-60"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-5 text-sm font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
             >
               {gerandoGuia ? (
                 <>
@@ -1008,54 +1008,54 @@ export default function CompanheiroEstudosIA() {
 
       {abaAtiva === "RESUMO" && guiaRevisao && (
         <div className="space-y-6">
-          <article className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+          <article className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-[var(--text-primary)]">
                   {guiaRevisao.disciplina_codigo
                     ? `${guiaRevisao.disciplina_codigo} · `
                     : ""}
                   {guiaRevisao.disciplina_nome}
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   Docente: {guiaRevisao.docente_nome || "—"} · Foco:{" "}
                   {guiaRevisao.topico_foco || "Ementa completa"}
                 </p>
               </div>
-              <span className="font-mono text-xs tabular-nums text-[#1B5E3A]">
+              <span className="font-mono text-xs tabular-nums text-[var(--color-primary)] font-semibold">
                 {guiaRevisao.total_materiais_rag_utilizados ?? 0} materiais RAG
               </span>
             </div>
 
-            <p className="text-sm leading-relaxed text-slate-700">
+            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
               {guiaRevisao.resumo_geral}
             </p>
 
             {Array.isArray(guiaRevisao.topicos_chave) &&
               guiaRevisao.topicos_chave.length > 0 && (
-                <div className="space-y-4 border-t border-slate-100 pt-4">
-                  <h4 className="text-sm font-semibold text-slate-900">
+                <div className="space-y-4 border-t border-[var(--border-subtle)] pt-4">
+                  <h4 className="text-sm font-semibold text-[var(--text-primary)]">
                     Tópicos-Chave Ancorados
                   </h4>
-                  <div className="divide-y divide-slate-100">
+                  <div className="divide-y divide-[var(--border-subtle)]">
                     {guiaRevisao.topicos_chave.map((topico, index) => (
                       <div key={`topico-${index}`} className="py-3">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
-                          <h5 className="text-sm font-semibold text-[#103A24]">
+                          <h5 className="text-sm font-semibold text-[var(--color-primary)]">
                             {topico.titulo}
                           </h5>
                           {topico.referencia_material && (
-                            <span className="font-mono text-[11px] text-slate-500">
+                            <span className="font-mono text-[11px] text-[var(--text-muted)]">
                               Fonte: {topico.referencia_material}
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-sm text-slate-700">
+                        <p className="mt-1 text-sm text-[var(--text-secondary)]">
                           {topico.sintese}
                         </p>
                         {Array.isArray(topico.pontos_criticos) &&
                           topico.pontos_criticos.length > 0 && (
-                            <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-600">
+                            <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-[var(--text-secondary)]">
                               {topico.pontos_criticos.map((ponto, pIdx) => (
                                 <li key={`ponto-${index}-${pIdx}`}>{ponto}</li>
                               ))}
@@ -1070,16 +1070,16 @@ export default function CompanheiroEstudosIA() {
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {guiaRevisao.estilo_docente && (
-              <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-6">
-                <h4 className="text-sm font-semibold text-slate-900">
+              <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-6">
+                <h4 className="text-sm font-semibold text-[var(--text-primary)]">
                   Perfil Avaliativo e Estilo Docente
                 </h4>
-                <p className="text-sm text-slate-700">
+                <p className="text-sm text-[var(--text-secondary)]">
                   {guiaRevisao.estilo_docente.perfil_avaliativo}
                 </p>
                 {guiaRevisao.estilo_docente.enfase_teoria_vs_pratica && (
-                  <p className="text-xs text-slate-600">
-                    <span className="font-semibold text-slate-800">
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    <span className="font-semibold text-[var(--text-primary)]">
                       Ênfase:
                     </span>{" "}
                     {guiaRevisao.estilo_docente.enfase_teoria_vs_pratica}
@@ -1088,10 +1088,10 @@ export default function CompanheiroEstudosIA() {
                 {Array.isArray(guiaRevisao.estilo_docente.padroes_cobranca) &&
                   guiaRevisao.estilo_docente.padroes_cobranca.length > 0 && (
                     <div>
-                      <p className="text-xs font-semibold text-slate-800">
+                      <p className="text-xs font-semibold text-[var(--text-primary)]">
                         Padrões de cobrança observados:
                       </p>
-                      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-slate-600">
+                      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-[var(--text-secondary)]">
                         {guiaRevisao.estilo_docente.padroes_cobranca.map(
                           (padrao, idx) => (
                             <li key={`padrao-${idx}`}>{padrao}</li>
@@ -1103,14 +1103,14 @@ export default function CompanheiroEstudosIA() {
               </div>
             )}
 
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-6">
-              <h4 className="text-sm font-semibold text-slate-900">
+            <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-6">
+              <h4 className="text-sm font-semibold text-[var(--text-primary)]">
                 Dicas Práticas e Fontes Recuperadas (pgvector)
               </h4>
 
               {Array.isArray(guiaRevisao.dicas_estudo) &&
                 guiaRevisao.dicas_estudo.length > 0 && (
-                  <ul className="list-disc space-y-1 pl-5 text-xs text-slate-700">
+                  <ul className="list-disc space-y-1 pl-5 text-xs text-[var(--text-secondary)]">
                     {guiaRevisao.dicas_estudo.map((dica, idx) => (
                       <li key={`dica-${idx}`}>{dica}</li>
                     ))}
@@ -1119,20 +1119,20 @@ export default function CompanheiroEstudosIA() {
 
               {Array.isArray(guiaRevisao.materiais_referenciados) &&
                 guiaRevisao.materiais_referenciados.length > 0 && (
-                  <div className="border-t border-slate-100 pt-3">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <div className="border-t border-[var(--border-subtle)] pt-3">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                       Materiais do Classroom utilizados
                     </p>
-                    <ul className="divide-y divide-slate-100 text-xs">
+                    <ul className="divide-y divide-[var(--border-subtle)] text-xs">
                       {guiaRevisao.materiais_referenciados.map((mat) => (
                         <li
                           key={mat.material_id}
                           className="flex items-center justify-between gap-2 py-1.5"
                         >
-                          <span className="truncate font-medium text-slate-800">
+                          <span className="truncate font-medium text-[var(--text-primary)]">
                             {mat.titulo}
                           </span>
-                          <span className="shrink-0 font-mono tabular-nums text-slate-500">
+                          <span className="shrink-0 font-mono tabular-nums text-[var(--text-muted)]">
                             {mat.tipo_material}
                             {mat.distancia_vetorial != null
                               ? ` · dist ${Number(
@@ -1151,28 +1151,28 @@ export default function CompanheiroEstudosIA() {
       )}
 
       {abaAtiva === "SIMULADO" && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]">
           {!guiaRevisao || questoesSimulado.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500">
+            <p className="rounded-xl border border-dashed border-[var(--border-subtle)] py-10 text-center text-sm text-[var(--text-muted)]">
               Selecione uma disciplina acima e clique em &ldquo;Gerar Resumo &
               Simulado&rdquo; para praticar questões ancoradas nos materiais da
               turma.
             </p>
           ) : (
             <form onSubmit={handleCorrigirSimuladoSubmit} className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
                 <div>
-                  <h3 className="text-base font-semibold text-slate-900">
+                  <h3 className="text-base font-semibold text-[var(--text-primary)]">
                     Simulado Interativo · {guiaRevisao.disciplina_nome}
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[var(--text-muted)]">
                     Responda às questões e clique em &ldquo;Corrigir
                     Simulado&rdquo; para conferir o gabarito comentado.
                   </p>
                 </div>
 
                 {simuladoCorrigido && (
-                  <div className="font-mono text-sm font-bold tabular-nums text-[#1B5E3A]">
+                  <div className="font-mono text-sm font-bold tabular-nums text-[var(--color-primary)]">
                     Acertos objetivos: {acertosObjetivas}/
                     {questoesObjetivas.length}
                   </div>
@@ -1197,10 +1197,10 @@ export default function CompanheiroEstudosIA() {
                   return (
                     <div
                       key={questao.numero}
-                      className="space-y-3 border-b border-slate-100 pb-6 last:border-b-0 last:pb-0"
+                      className="space-y-3 border-b border-[var(--border-subtle)] pb-6 last:border-b-0 last:pb-0"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                        <span className="font-mono font-semibold text-[#1B5E3A]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                        <span className="font-mono font-semibold text-[var(--color-primary)]">
                           Questão {questao.numero}
                         </span>
                         <span className="font-mono">
@@ -1212,7 +1212,7 @@ export default function CompanheiroEstudosIA() {
                         </span>
                       </div>
 
-                      <p className="text-sm font-medium leading-relaxed text-slate-900">
+                      <p className="text-sm font-medium leading-relaxed text-[var(--text-primary)]">
                         {questao.enunciado}
                       </p>
 
@@ -1230,16 +1230,16 @@ export default function CompanheiroEstudosIA() {
                               simuladoCorrigido && selecionada && !ehCorreta;
 
                             let estiloBotao =
-                              "border-slate-200 bg-white text-slate-800 hover:border-slate-300";
+                              "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)]";
                             if (ehCorreta) {
                               estiloBotao =
-                                "border-emerald-400 bg-[#EEF5F1] text-[#103A24] font-medium";
+                                "border-[var(--color-success)] bg-[var(--color-success-soft)] text-[var(--text-primary)] font-medium";
                             } else if (marcadaErrada) {
                               estiloBotao =
-                                "border-red-300 bg-red-50 text-red-800";
+                                "border-[var(--color-danger)] bg-[var(--color-danger-soft)] text-[var(--text-primary)]";
                             } else if (selecionada) {
                               estiloBotao =
-                                "border-[#1B5E3A] bg-[#EEF5F1]/60 text-slate-900 font-medium";
+                                "border-[var(--color-primary)] bg-[var(--color-sage-soft)] text-[var(--text-primary)] font-medium";
                             }
 
                             return (
@@ -1252,16 +1252,16 @@ export default function CompanheiroEstudosIA() {
                                     alt
                                   )
                                 }
-                                className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left text-sm transition-colors ${estiloBotao}`}
+                                className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${estiloBotao}`}
                               >
                                 <span>{alt}</span>
                                 {ehCorreta && (
-                                  <span className="shrink-0 font-mono text-xs font-semibold text-[#1B5E3A]">
+                                  <span className="shrink-0 font-mono text-xs font-semibold text-[var(--color-success)]">
                                     Gabarito
                                   </span>
                                 )}
                                 {marcadaErrada && (
-                                  <span className="shrink-0 font-mono text-xs font-semibold text-red-700">
+                                  <span className="shrink-0 font-mono text-xs font-semibold text-[var(--color-danger)]">
                                     Sua escolha
                                   </span>
                                 )}
@@ -1281,25 +1281,25 @@ export default function CompanheiroEstudosIA() {
                             )
                           }
                           placeholder="Escreva sua resposta discursiva..."
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1B5E3A] focus:outline-none disabled:bg-slate-50"
+                          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none disabled:bg-[var(--bg-surface-muted)]"
                         />
                       )}
 
                       {simuladoCorrigido && (
-                        <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700">
-                          <p className="font-semibold text-slate-900">
+                        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-3 text-xs text-[var(--text-secondary)]">
+                          <p className="font-semibold text-[var(--text-primary)]">
                             {temAlternativas
                               ? acertou
                                 ? "Resultado: Correta"
                                 : "Resultado: Incorreta"
                               : "Autoavaliação"}
                             {" · "}Gabarito:{" "}
-                            <span className="font-mono text-[#1B5E3A]">
+                            <span className="font-mono text-[var(--color-primary)]">
                               {questao.gabarito}
                             </span>
                           </p>
                           {questao.justificativa && (
-                            <p className="mt-1 leading-relaxed text-slate-600">
+                            <p className="mt-1 leading-relaxed text-[var(--text-secondary)]">
                               {questao.justificativa}
                             </p>
                           )}
@@ -1310,12 +1310,12 @@ export default function CompanheiroEstudosIA() {
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-4">
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-subtle)] pt-4">
                 {simuladoCorrigido ? (
                   <button
                     type="button"
                     onClick={handleReiniciarSimulado}
-                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer transition-colors"
                   >
                     <RotateCcw className="h-4 w-4" />
                     <span>Refazer Simulado</span>
@@ -1323,7 +1323,7 @@ export default function CompanheiroEstudosIA() {
                 ) : (
                   <button
                     type="submit"
-                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#1B5E3A] px-5 text-sm font-semibold text-white hover:bg-[#154B2E]"
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-5 text-sm font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] cursor-pointer transition-colors"
                   >
                     <ClipboardCheck className="h-4 w-4" />
                     <span>Corrigir Simulado</span>

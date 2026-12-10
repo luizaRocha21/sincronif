@@ -76,7 +76,7 @@ public class JwtAuthenticationInterceptor implements HandlerInterceptor {
         AuthContextHolder.clear();
 
         final String caminho = extrairCaminhoRelativo(request);
-        if (HttpMethod.OPTIONS.matches(request.getMethod()) || ehRotaPublica(caminho)) {
+        if (HttpMethod.OPTIONS.matches(request.getMethod()) || ehRotaPublica(request.getMethod(), caminho)) {
             return true;
         }
 
@@ -147,10 +147,15 @@ public class JwtAuthenticationInterceptor implements HandlerInterceptor {
                 : requestUri;
     }
 
-    private boolean ehRotaPublica(final String caminho) {
-        return "/".equals(caminho)
+    private boolean ehRotaPublica(final String metodoHttp, final String caminho) {
+        if ("/".equals(caminho)
                 || "/health".equals(caminho)
-                || "/auth/login".equals(caminho);
+                || "/auth/login".equals(caminho)
+                || "/auth/register".equals(caminho)
+                || "/auth/google".equals(caminho)) {
+            return true;
+        }
+        return HttpMethod.GET.matches(metodoHttp) && "/public/agenda-mes".equals(caminho);
     }
 
     private boolean ehEscritaEstruturaAcademica(final String metodoHttp, final String caminho) {

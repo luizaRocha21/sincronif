@@ -50,16 +50,28 @@ const BLOCOS_NOTURNOS_CAMPUS = [
 const DIAS_SEMANA_CURTOS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 const STATUS_DESCRICAO = {
-  CONFIRMADA: { rotulo: "Confirmada", classe: "text-[#1B5E3A]", ativaPresencial: true },
-  REPOSICAO: { rotulo: "Reposição confirmada", classe: "text-[#1B5E3A]", ativaPresencial: true },
-  ANTECIPACAO: { rotulo: "Antecipação", classe: "text-[#1B5E3A]", ativaPresencial: true },
-  PENDENTE: { rotulo: "Aguardando confirmação", classe: "text-amber-700", ativaPresencial: true },
-  NEGADA: { rotulo: "Aula negada / cancelada", classe: "text-red-700", ativaPresencial: false },
-  CANCELADA_DOCENTE: { rotulo: "Cancelada pelo docente", classe: "text-red-700", ativaPresencial: false },
-  CANCELADA_INSTITUCIONAL: { rotulo: "Cancelada institucionalmente", classe: "text-red-700", ativaPresencial: false },
-  ASSINCRONA: { rotulo: "Atividade assíncrona", classe: "text-slate-700", ativaPresencial: false },
-  LIBERADA_ACORDO: { rotulo: "Liberada por acordo", classe: "text-slate-600", ativaPresencial: false },
+  CONFIRMADA: { rotulo: "Confirmada", classe: "text-[var(--color-success)]", ponto: "bg-[var(--color-success)]", ativaPresencial: true },
+  REPOSICAO: { rotulo: "Reposição confirmada", classe: "text-[var(--color-success)]", ponto: "bg-[var(--color-success)]", ativaPresencial: true },
+  ANTECIPACAO: { rotulo: "Antecipação", classe: "text-[var(--color-success)]", ponto: "bg-[var(--color-success)]", ativaPresencial: true },
+  PENDENTE: { rotulo: "Aguardando confirmação", classe: "text-[var(--text-primary)]", ponto: "bg-[var(--color-warning)]", ativaPresencial: true },
+  NEGADA: { rotulo: "Aula negada / cancelada", classe: "text-[var(--color-danger)]", ponto: "bg-[var(--color-danger)]", ativaPresencial: false },
+  CANCELADA_DOCENTE: { rotulo: "Cancelada pelo docente", classe: "text-[var(--color-danger)]", ponto: "bg-[var(--color-danger)]", ativaPresencial: false },
+  CANCELADA_INSTITUCIONAL: { rotulo: "Cancelada institucionalmente", classe: "text-[var(--color-danger)]", ponto: "bg-[var(--color-danger)]", ativaPresencial: false },
+  ASSINCRONA: { rotulo: "Atividade assíncrona", classe: "text-[var(--text-secondary)]", ponto: "bg-[var(--color-sage)]", ativaPresencial: false },
+  LIBERADA_ACORDO: { rotulo: "Liberada por acordo", classe: "text-[var(--text-muted)]", ponto: "bg-[var(--color-sage)]", ativaPresencial: false },
 };
+
+function classeLarguraBarra(porcentagem) {
+  if (porcentagem <= 0) return "w-0";
+  if (porcentagem <= 20) return "w-1/6";
+  if (porcentagem <= 30) return "w-1/4";
+  if (porcentagem <= 42) return "w-1/3";
+  if (porcentagem <= 58) return "w-1/2";
+  if (porcentagem <= 70) return "w-2/3";
+  if (porcentagem <= 80) return "w-3/4";
+  if (porcentagem < 100) return "w-5/6";
+  return "w-full";
+}
 
 function formatarDataIso(data) {
   const ano = data.getFullYear();
@@ -201,8 +213,8 @@ export default function ResumoDiaEstudante() {
         titulo: "Sem aulas presenciais registradas",
         recomendacao: "Nenhuma sessão agendada para esta data no cronograma.",
         porcentagemConfirmada: 0,
-        corBarra: "bg-slate-300",
-        corTexto: "text-slate-700",
+        corBarra: "bg-[var(--color-sage-muted)]",
+        corTexto: "text-[var(--text-primary)]",
         confirmadas,
         pendentes,
         canceladasOuAssincronas,
@@ -217,8 +229,8 @@ export default function ResumoDiaEstudante() {
         recomendacao:
           "Todas as aulas do turno foram negadas ou convertidas em atividades assíncronas.",
         porcentagemConfirmada: 0,
-        corBarra: "bg-red-600",
-        corTexto: "text-red-700",
+        corBarra: "bg-[var(--color-danger)]",
+        corTexto: "text-[var(--color-danger)]",
         confirmadas,
         pendentes,
         canceladasOuAssincronas,
@@ -233,8 +245,8 @@ export default function ResumoDiaEstudante() {
         recomendacao:
           "Parte do turno foi cancelada. Avalie o deslocamento conforme o comentário docente.",
         porcentagemConfirmada: Math.round((confirmadas / total) * 100),
-        corBarra: "bg-amber-500",
-        corTexto: "text-amber-700",
+        corBarra: "bg-[var(--color-warning)]",
+        corTexto: "text-[var(--text-primary)]",
         confirmadas,
         pendentes,
         canceladasOuAssincronas,
@@ -248,8 +260,8 @@ export default function ResumoDiaEstudante() {
         titulo: "Confirmação parcial do turno",
         recomendacao: `${pendentes} aula(s) ainda aguardam confirmação antes do horário de embarque.`,
         porcentagemConfirmada: Math.round((confirmadas / total) * 100),
-        corBarra: "bg-amber-500",
-        corTexto: "text-amber-700",
+        corBarra: "bg-[var(--color-warning)]",
+        corTexto: "text-[var(--text-primary)]",
         confirmadas,
         pendentes,
         canceladasOuAssincronas,
@@ -263,8 +275,8 @@ export default function ResumoDiaEstudante() {
       recomendacao:
         "Todas as aulas presenciais do turno foram confirmadas pelos docentes.",
       porcentagemConfirmada: 100,
-      corBarra: "bg-[#1B5E3A]",
-      corTexto: "text-[#1B5E3A]",
+      corBarra: "bg-[var(--color-success)]",
+      corTexto: "text-[var(--color-success)]",
       confirmadas,
       pendentes,
       canceladasOuAssincronas,
@@ -300,16 +312,16 @@ export default function ResumoDiaEstudante() {
       {erroCarga && (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-center justify-between gap-3"
+          className="rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+            <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)]" aria-hidden="true" />
             <span>{erroCarga}</span>
           </div>
           <button
             type="button"
             onClick={handleAtualizar}
-            className="text-xs font-semibold text-red-800 underline whitespace-nowrap shrink-0 cursor-pointer"
+            className="text-xs font-semibold text-[var(--color-danger)] underline whitespace-nowrap shrink-0 cursor-pointer"
           >
             Tentar novamente
           </button>
@@ -317,32 +329,32 @@ export default function ResumoDiaEstudante() {
       )}
 
       {/* Termômetro Logístico */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 shadow-[var(--shadow-surface)]">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div>
-            <p className="text-xs font-medium text-slate-500">
+            <p className="text-xs font-medium text-[var(--text-muted)]">
               Termômetro Logístico ·{" "}
-              <span className="font-mono tabular-nums text-slate-800">
+              <span className="font-mono tabular-nums text-[var(--text-primary)]">
                 {dataSelecionada}
               </span>
             </p>
             <div className="mt-1.5 flex items-center gap-2">
               {termometro.nivel === "CONFIRMADO" && (
                 <CheckCircle2
-                  className="w-5 h-5 shrink-0 text-[#1B5E3A]"
+                  className="w-5 h-5 shrink-0 text-[var(--color-success)]"
                   aria-hidden="true"
                 />
               )}
               {(termometro.nivel === "AULA_UNICA" ||
                 termometro.nivel === "AGUARDANDO") && (
                 <AlertTriangle
-                  className="w-5 h-5 shrink-0 text-amber-600"
+                  className="w-5 h-5 shrink-0 text-[var(--color-warning)]"
                   aria-hidden="true"
                 />
               )}
               {termometro.nivel === "VIAGEM_DISPENSADA" && (
                 <XCircle
-                  className="w-5 h-5 shrink-0 text-red-600"
+                  className="w-5 h-5 shrink-0 text-[var(--color-danger)]"
                   aria-hidden="true"
                 />
               )}
@@ -350,14 +362,14 @@ export default function ResumoDiaEstudante() {
                 {termometro.titulo}
               </h2>
             </div>
-            <p className="mt-1 text-sm text-slate-600">{termometro.recomendacao}</p>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">{termometro.recomendacao}</p>
           </div>
 
           <button
             type="button"
             onClick={handleAtualizar}
             disabled={carregando}
-            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-sm font-medium text-slate-700 inline-flex items-center gap-2 self-start whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-60 text-sm font-medium text-[var(--text-primary)] inline-flex items-center gap-2 self-start whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             <RefreshCw
               className={`w-4 h-4 shrink-0 ${carregando ? "animate-spin" : ""}`}
@@ -369,37 +381,41 @@ export default function ResumoDiaEstudante() {
 
         {/* Barra de confirmação do turno */}
         <div className="mt-5">
-          <div className="flex items-center justify-between text-xs text-slate-600 mb-1.5">
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-1.5">
             <span>Índice de confirmação do turno</span>
-            <span className="font-mono tabular-nums font-semibold text-slate-900">
+            <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
               {termometro.porcentagemConfirmada}%
             </span>
           </div>
-          <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+          <div className="w-full h-2.5 rounded-full bg-[var(--bg-surface-muted)] overflow-hidden">
             <div
-              className={`h-full transition-all duration-300 ${termometro.corBarra}`}
-              style={{ width: `${termometro.porcentagemConfirmada}%` }}
+              className={`h-full transition-all duration-300 ${termometro.corBarra} ${classeLarguraBarra(
+                termometro.porcentagemConfirmada
+              )}`}
             />
           </div>
         </div>
 
         {/* Métricas consolidadas do dia */}
-        <div className="mt-5 pt-4 border-t border-slate-100 grid grid-cols-3 gap-4">
+        <div className="mt-5 pt-4 border-t border-[var(--border-subtle)] grid grid-cols-3 gap-4">
           <div>
-            <p className="text-xs text-slate-500">Confirmadas</p>
-            <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-[#1B5E3A]">
+            <p className="text-xs text-[var(--text-muted)]">Confirmadas</p>
+            <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-[var(--color-success)]">
               {termometro.confirmadas}
             </p>
           </div>
           <div>
-            <p className="text-xs text-slate-500">Pendentes</p>
-            <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-amber-700">
+            <p className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[var(--color-warning)]" aria-hidden="true" />
+              <span>Pendentes</span>
+            </p>
+            <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-[var(--text-primary)]">
               {termometro.pendentes}
             </p>
           </div>
           <div>
-            <p className="text-xs text-slate-500">Negadas / Assínc.</p>
-            <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-red-700">
+            <p className="text-xs text-[var(--text-muted)]">Negadas / Assínc.</p>
+            <p className="mt-0.5 text-xl font-bold font-mono tabular-nums text-[var(--color-danger)]">
               {termometro.canceladasOuAssincronas}
             </p>
           </div>
@@ -409,29 +425,29 @@ export default function ResumoDiaEstudante() {
       {/* Linha do Tempo Noturna (17:20-18:50, 18:50-20:20, 20:20-20:30, 20:30-22:00) */}
       <div className="space-y-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">
+          <h2 className="text-lg font-bold text-[var(--text-primary)]">
             Linha do Tempo do Turno Noturno
           </h2>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-[var(--text-muted)]">
             Faixas oficiais do IFBA Campus Irecê com intervalo institucional.
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden shadow-[var(--shadow-surface)]">
           {BLOCOS_NOTURNOS_CAMPUS.map((bloco) => {
             if (bloco.ehIntervalo) {
               return (
                 <div
                   key={bloco.id}
-                  className="px-5 py-3.5 bg-[#F7F9F8] flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6"
+                  className="px-5 py-3.5 bg-[var(--bg-surface-muted)] flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6"
                 >
-                  <div className="sm:w-36 shrink-0 font-mono tabular-nums text-sm font-medium text-slate-600 flex items-center gap-2">
-                    <Coffee className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+                  <div className="sm:w-36 shrink-0 font-mono tabular-nums text-sm font-medium text-[var(--text-secondary)] flex items-center gap-2">
+                    <Coffee className="w-4 h-4 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
                     <span>
                       {bloco.inicio}–{bloco.fim}
                     </span>
                   </div>
-                  <div className="text-sm text-slate-600">
+                  <div className="text-sm text-[var(--text-muted)]">
                     Intervalo institucional (10 minutos)
                   </div>
                 </div>
@@ -446,20 +462,20 @@ export default function ResumoDiaEstudante() {
                 className="px-5 py-4 flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-6"
               >
                 <div className="sm:w-36 shrink-0">
-                  <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-[#1B5E3A] shrink-0" aria-hidden="true" />
+                  <div className="font-mono tabular-nums text-sm font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-[var(--color-primary)] shrink-0" aria-hidden="true" />
                     <span>
                       {bloco.inicio}–{bloco.fim}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-500">{bloco.rotulo}</p>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">{bloco.rotulo}</p>
                 </div>
 
                 <div className="flex-1 space-y-2.5">
                   {carregando ? (
-                    <div className="h-5 w-56 bg-slate-100 rounded animate-pulse" />
+                    <div className="h-5 w-56 bg-[var(--bg-surface-muted)] rounded animate-pulse" />
                   ) : sessoesBloco.length === 0 ? (
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-[var(--text-muted)]">
                       Horário livre — sem sessão agendada neste bloco.
                     </p>
                   ) : (
@@ -470,7 +486,8 @@ export default function ResumoDiaEstudante() {
                         : null;
                       const infoStatus = STATUS_DESCRICAO[sessao.status] || {
                         rotulo: sessao.status,
-                        classe: "text-slate-700",
+                        classe: "text-[var(--text-secondary)]",
+                        ponto: "bg-[var(--color-sage)]",
                       };
 
                       return (
@@ -479,14 +496,14 @@ export default function ResumoDiaEstudante() {
                           className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
                         >
                           <div>
-                            <p className="text-sm font-semibold text-slate-900">
+                            <p className="text-sm font-semibold text-[var(--text-primary)]">
                               {disciplina
                                 ? `${disciplina.sigla} — ${disciplina.nome}`
                                 : oferta?.diario_suap
                                 ? `Diário ${oferta.diario_suap}`
                                 : `Sessão #${sessao.id}`}
                             </p>
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-[var(--text-muted)]">
                               {sessao.sala_utilizada
                                 ? `Sala ${sessao.sala_utilizada}`
                                 : "Sala padrão do bloco"}
@@ -497,8 +514,9 @@ export default function ResumoDiaEstudante() {
                           </div>
 
                           <span
-                            className={`text-xs font-semibold whitespace-nowrap shrink-0 ${infoStatus.classe}`}
+                            className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${infoStatus.classe}`}
                           >
+                            <span className={`w-2 h-2 rounded-full ${infoStatus.ponto}`} aria-hidden="true" />
                             {infoStatus.rotulo}
                           </span>
                         </div>
@@ -515,10 +533,10 @@ export default function ResumoDiaEstudante() {
       {/* Radar 7 dias */}
       <div className="space-y-4">
         <div className="flex items-center gap-2">
-          <CalendarDays className="w-5 h-5 text-[#1B5E3A] shrink-0" aria-hidden="true" />
+          <CalendarDays className="w-5 h-5 text-[var(--color-primary)] shrink-0" aria-hidden="true" />
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Radar 7 dias</h2>
-            <p className="text-sm text-slate-600">
+            <h2 className="text-lg font-bold text-[var(--text-primary)]">Radar 7 dias</h2>
+            <p className="text-sm text-[var(--text-muted)]">
               Selecione qualquer dia da próxima semana para inspecionar a linha do
               tempo e o termômetro logístico.
             </p>
@@ -543,30 +561,33 @@ export default function ResumoDiaEstudante() {
                 aria-pressed={selecionado}
                 className={`p-3.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                   selecionado
-                    ? "bg-[#EEF5F1] border-[#1B5E3A] text-slate-900"
-                    : "bg-white border-slate-200 hover:border-slate-300 text-slate-800"
+                    ? "bg-[var(--color-sage-soft)] border-[var(--color-primary)] text-[var(--text-primary)]"
+                    : "bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)]"
                 }`}
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold">
                     {dia.ehHoje ? "Hoje" : dia.diaSemana}
                   </span>
-                  <span className="font-mono tabular-nums text-slate-500">
+                  <span className="font-mono tabular-nums text-[var(--text-muted)]">
                     {dia.diaMes}
                   </span>
                 </div>
 
                 <div className="mt-3 text-xs space-y-0.5 font-mono tabular-nums">
                   {lista.length === 0 ? (
-                    <span className="text-slate-400 font-sans">Sem sessões</span>
+                    <span className="text-[var(--text-muted)] font-sans">Sem sessões</span>
                   ) : (
                     <>
-                      <p className="text-[#1B5E3A]">{confirmadas} conf.</p>
+                      <p className="text-[var(--color-success)] font-medium">{confirmadas} conf.</p>
                       {pendentes > 0 && (
-                        <p className="text-amber-700">{pendentes} pend.</p>
+                        <p className="text-[var(--text-primary)] inline-flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-warning)]" aria-hidden="true" />
+                          {pendentes} pend.
+                        </p>
                       )}
                       {canceladas > 0 && (
-                        <p className="text-red-700">{canceladas} alt.</p>
+                        <p className="text-[var(--color-danger)] font-medium">{canceladas} alt.</p>
                       )}
                     </>
                   )}

@@ -600,27 +600,27 @@ export default function FormEventoAcademico({
 
   function obterClasseInput(campo) {
     const possuiErro = Boolean(errosCampos[campo]);
-    return `w-full min-h-[42px] rounded-lg border bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:outline-none ${
+    return `w-full min-h-[42px] rounded-lg border bg-[var(--bg-surface)] px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors duration-150 focus:outline-none ${
       possuiErro
-        ? "border-red-500 focus:border-red-600 focus:ring-2 focus:ring-red-500/20"
-        : "border-slate-300 focus:border-[#1B5E3A] focus:ring-2 focus:ring-[#1B5E3A]/20"
+        ? "border-[var(--color-danger)] focus:border-[var(--color-danger)]"
+        : "border-[var(--border-subtle)] focus:border-[var(--color-primary)]"
     }`;
   }
 
   return (
     <section
       aria-labelledby="titulo-form-evento-academico"
-      className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-6"
+      className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 space-y-6 shadow-[var(--shadow-surface)]"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-5 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-5 border-b border-[var(--border-subtle)]">
         <div>
           <h2
             id="titulo-form-evento-academico"
-            className="text-lg sm:text-xl font-semibold text-slate-900 tracking-tight"
+            className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-tight"
           >
             {formulario.id ? "Editar evento acadêmico" : "Novo evento acadêmico"}
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Checagem determinística de conflitos em tempo real e sugestões de datas sem sobreposição.
           </p>
         </div>
@@ -629,12 +629,12 @@ export default function FormEventoAcademico({
           type="button"
           onClick={handleSugerirMelhoresDatas}
           disabled={buscandoSugestoes || !formulario.oferta_disciplina_id}
-          className="min-h-[40px] px-4 py-2 rounded-lg border border-[#1B5E3A] bg-[#EEF5F1] hover:bg-[#DFECE4] disabled:opacity-50 text-[#14482C] text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[40px] px-4 py-2 rounded-lg border border-[var(--color-primary)] bg-[var(--color-sage-soft)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50 text-[var(--text-primary)] text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         >
           {buscandoSugestoes ? (
-            <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+            <Loader2 className="w-4 h-4 animate-spin shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
           ) : (
-            <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <Sparkles className="w-4 h-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
           )}
           <span>Sugerir Melhores Datas</span>
         </button>
@@ -643,9 +643,9 @@ export default function FormEventoAcademico({
       {mensagemSucesso && (
         <div
           role="status"
-          className="rounded-lg border border-[#1B5E3A]/30 bg-[#EEF5F1] px-4 py-3 text-sm text-[#14482C] flex items-start gap-2.5"
+          className="rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-start gap-2.5"
         >
-          <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-[#1B5E3A]" aria-hidden="true" />
+          <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-[var(--color-success)]" aria-hidden="true" />
           <span>{mensagemSucesso}</span>
         </div>
       )}
@@ -653,9 +653,9 @@ export default function FormEventoAcademico({
       {erroGeral && (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-start gap-2.5"
+          className="rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-start gap-2.5"
         >
-          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-700" aria-hidden="true" />
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-[var(--color-danger)]" aria-hidden="true" />
           <span>{erroGeral}</span>
         </div>
       )}
@@ -667,9 +667,9 @@ export default function FormEventoAcademico({
           <div className="md:col-span-2 lg:col-span-3">
             <label
               htmlFor="evento-titulo"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
-              Título do evento <span className="text-red-700">*</span>
+              Título do evento <span className="text-[var(--color-danger)]">*</span>
             </label>
             <input
               id="evento-titulo"
@@ -686,7 +686,7 @@ export default function FormEventoAcademico({
               className={obterClasseInput("titulo")}
             />
             {errosCampos.titulo && (
-              <p id="erro-titulo" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-titulo" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.titulo}
               </p>
             )}
@@ -696,9 +696,9 @@ export default function FormEventoAcademico({
           <div>
             <label
               htmlFor="evento-camada"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
-              Camada <span className="text-red-700">*</span>
+              Camada <span className="text-[var(--color-danger)]">*</span>
             </label>
             <select
               id="evento-camada"
@@ -717,7 +717,7 @@ export default function FormEventoAcademico({
               ))}
             </select>
             {errosCampos.camada && (
-              <p id="erro-camada" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-camada" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.camada}
               </p>
             )}
@@ -727,9 +727,9 @@ export default function FormEventoAcademico({
           <div>
             <label
               htmlFor="evento-tipo"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
-              Tipo de evento <span className="text-red-700">*</span>
+              Tipo de evento <span className="text-[var(--color-danger)]">*</span>
             </label>
             <select
               id="evento-tipo"
@@ -748,7 +748,7 @@ export default function FormEventoAcademico({
               ))}
             </select>
             {errosCampos.tipo_evento && (
-              <p id="erro-tipo_evento" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-tipo_evento" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.tipo_evento}
               </p>
             )}
@@ -758,7 +758,7 @@ export default function FormEventoAcademico({
           <div>
             <label
               htmlFor="evento-status"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
               Status
             </label>
@@ -779,7 +779,7 @@ export default function FormEventoAcademico({
               ))}
             </select>
             {errosCampos.status && (
-              <p id="erro-status" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-status" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.status}
               </p>
             )}
@@ -789,7 +789,7 @@ export default function FormEventoAcademico({
           <div>
             <label
               htmlFor="evento-curso"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
               Curso
             </label>
@@ -811,7 +811,7 @@ export default function FormEventoAcademico({
               ))}
             </select>
             {errosCampos.curso_id && (
-              <p id="erro-curso_id" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-curso_id" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.curso_id}
               </p>
             )}
@@ -821,7 +821,7 @@ export default function FormEventoAcademico({
           <div>
             <label
               htmlFor="evento-oferta"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
               Oferta de disciplina
             </label>
@@ -848,7 +848,7 @@ export default function FormEventoAcademico({
             {errosCampos.oferta_disciplina_id && (
               <p
                 id="erro-oferta_disciplina_id"
-                className="mt-1.5 text-xs font-medium text-red-700"
+                className="mt-1.5 text-xs font-medium text-[var(--color-danger)]"
               >
                 {errosCampos.oferta_disciplina_id}
               </p>
@@ -859,7 +859,7 @@ export default function FormEventoAcademico({
           <div>
             <label
               htmlFor="evento-turma"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
               Turma base
             </label>
@@ -881,7 +881,7 @@ export default function FormEventoAcademico({
               ))}
             </select>
             {errosCampos.turma_base_id && (
-              <p id="erro-turma_base_id" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-turma_base_id" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.turma_base_id}
               </p>
             )}
@@ -891,9 +891,9 @@ export default function FormEventoAcademico({
           <div>
             <label
               htmlFor="evento-data"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
-              Data do evento <span className="text-red-700">*</span>
+              Data do evento <span className="text-[var(--color-danger)]">*</span>
             </label>
             <input
               id="evento-data"
@@ -908,7 +908,7 @@ export default function FormEventoAcademico({
               className={`${obterClasseInput("data_evento")} font-mono tabular-nums`}
             />
             {errosCampos.data_evento && (
-              <p id="erro-data_evento" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-data_evento" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.data_evento}
               </p>
             )}
@@ -918,7 +918,7 @@ export default function FormEventoAcademico({
           <div>
             <label
               htmlFor="evento-faixa"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
               Faixa de horário
             </label>
@@ -943,7 +943,7 @@ export default function FormEventoAcademico({
               ))}
             </select>
             {errosCampos.faixa_horario_id && (
-              <p id="erro-faixa_horario_id" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-faixa_horario_id" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.faixa_horario_id}
               </p>
             )}
@@ -953,7 +953,7 @@ export default function FormEventoAcademico({
           <div>
             <label
               htmlFor="evento-local"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
               Local / Sala
             </label>
@@ -971,7 +971,7 @@ export default function FormEventoAcademico({
               className={obterClasseInput("local_evento")}
             />
             {errosCampos.local_evento && (
-              <p id="erro-local_evento" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-local_evento" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.local_evento}
               </p>
             )}
@@ -981,7 +981,7 @@ export default function FormEventoAcademico({
           <div>
             <label
               htmlFor="evento-peso"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
               Peso na nota (0 a 100)
             </label>
@@ -1001,7 +1001,7 @@ export default function FormEventoAcademico({
               className={`${obterClasseInput("peso_nota")} font-mono tabular-nums`}
             />
             {errosCampos.peso_nota && (
-              <p id="erro-peso_nota" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-peso_nota" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.peso_nota}
               </p>
             )}
@@ -1011,7 +1011,7 @@ export default function FormEventoAcademico({
           <div className="md:col-span-2">
             <label
               htmlFor="evento-descricao"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
               Descrição / Conteúdo
             </label>
@@ -1027,7 +1027,7 @@ export default function FormEventoAcademico({
               className={obterClasseInput("descricao")}
             />
             {errosCampos.descricao && (
-              <p className="mt-1.5 text-xs font-medium text-red-700">
+              <p className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.descricao}
               </p>
             )}
@@ -1044,20 +1044,20 @@ export default function FormEventoAcademico({
               checked={formulario.impacta_outros_horarios}
               onChange={handleChange}
               disabled={enviando}
-              className="h-4 w-4 rounded border-slate-300 text-[#1B5E3A] accent-[#1B5E3A]"
+              className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
             />
-            <span className="text-sm text-slate-700">
+            <span className="text-sm text-[var(--text-secondary)]">
               Impacta outros horários (propaga automaticamente para a Camada 2B do curso)
             </span>
           </label>
         </div>
 
         {/* Painel de Checagem de Conflitos em Tempo Real */}
-        <div className="rounded-lg border border-slate-200 bg-[#F7F9F8] p-4 space-y-3">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Search className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
-              <h3 className="text-sm font-semibold text-slate-900">
+              <Search className="w-4 h-4 text-[var(--text-secondary)] shrink-0" aria-hidden="true" />
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                 Verificação determinística de conflitos
               </h3>
             </div>
@@ -1065,35 +1065,37 @@ export default function FormEventoAcademico({
               type="button"
               onClick={executarChecagemConflitos}
               disabled={checandoConflitos || !formulario.data_evento}
-              className="text-xs font-semibold text-[#1B5E3A] hover:underline disabled:opacity-50 cursor-pointer"
+              className="text-xs font-semibold text-[var(--color-primary)] hover:underline disabled:opacity-50 cursor-pointer"
             >
               {checandoConflitos ? "Verificando..." : "Reverificar agora"}
             </button>
           </div>
 
           {!formulario.data_evento ? (
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-[var(--text-secondary)]">
               Informe a data (e opcionalmente oferta/faixa horária) para checar conflitos em tempo real.
             </p>
           ) : checandoConflitos ? (
-            <div className="flex items-center gap-2 text-xs text-slate-600">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--color-primary)]" aria-hidden="true" />
               <span>Consultando sobreposições, carga diária e disponibilidade docente...</span>
             </div>
           ) : erroConflito ? (
-            <p className="text-xs text-amber-800">{erroConflito}</p>
+            <p className="rounded-lg border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-3 py-2 text-xs text-[var(--text-primary)]">
+              {erroConflito}
+            </p>
           ) : analiseConflito ? (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-700">
-                <span className="font-semibold">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+                <span className="font-semibold text-[var(--text-primary)]">
                   Situação:{" "}
                   <span
                     className={
                       analiseConflito.possui_conflito
                         ? analiseConflito.severidade_maxima === "CRITICA"
-                          ? "text-red-700"
-                          : "text-amber-800"
-                        : "text-[#1B5E3A]"
+                          ? "text-[var(--color-danger)]"
+                          : "underline decoration-[var(--color-warning)] decoration-2 underline-offset-2"
+                        : "text-[var(--color-success)]"
                     }
                   >
                     {analiseConflito.possui_conflito
@@ -1112,22 +1114,22 @@ export default function FormEventoAcademico({
                 <span aria-hidden="true">·</span>
                 <span>
                   Docente multi-curso:{" "}
-                  <strong>
+                  <strong className="text-[var(--text-primary)]">
                     {analiseConflito.disponivel_docente_multicurso ? "Disponível" : "Ocupado"}
                   </strong>
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
                   Camada 4:{" "}
-                  <strong>
+                  <strong className="text-[var(--text-primary)]">
                     {analiseConflito.disponivel_docente_camada_4 ? "Livre" : "Indisponível"}
                   </strong>
                 </span>
               </div>
 
               {analiseConflito.possui_alerta_napne && (
-                <div className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900 flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 shrink-0 text-sky-700" aria-hidden="true" />
+                <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--color-sage-soft)] px-3 py-2 text-xs text-[var(--text-primary)] flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
                   <span>
                     Alerta NAPNE (agregado LGPD):{" "}
                     <strong className="font-mono tabular-nums">
@@ -1140,17 +1142,17 @@ export default function FormEventoAcademico({
 
               {Array.isArray(analiseConflito.conflitos) &&
                 analiseConflito.conflitos.length > 0 && (
-                  <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+                  <ul className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
                     {analiseConflito.conflitos.map((conflito, idx) => (
                       <li
                         key={`${conflito.codigo || "c"}-${idx}`}
                         className="p-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 text-xs"
                       >
                         <div className="space-y-0.5">
-                          <p className="font-semibold text-slate-900">
+                          <p className="font-semibold text-[var(--text-primary)]">
                             {conflito.mensagem}
                           </p>
-                          <p className="text-slate-500">
+                          <p className="text-[var(--text-muted)]">
                             {conflito.categoria}
                             {conflito.norma_referencia
                               ? ` · ${conflito.norma_referencia}`
@@ -1163,8 +1165,8 @@ export default function FormEventoAcademico({
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap self-start ${
                             conflito.severidade === "CRITICA"
-                              ? "bg-red-50 text-red-700 border-red-200"
-                              : "bg-amber-50 text-amber-800 border-amber-200"
+                              ? "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]"
+                              : "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]"
                           }`}
                         >
                           {conflito.severidade}
@@ -1176,15 +1178,15 @@ export default function FormEventoAcademico({
 
               {analiseConflito.possui_conflito && (
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-[var(--text-secondary)]">
                     Deseja alinhar a data com docentes e representantes antes de confirmar?
                   </p>
                   <button
                     type="button"
                     onClick={handleAlternarPainelNegociacao}
-                    className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-[var(--color-warning)] bg-[var(--color-warning-soft)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
                   >
-                    <MessageSquarePlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <MessageSquarePlus className="w-3.5 h-3.5 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
                     <span>Abrir Negociação</span>
                   </button>
                 </div>
@@ -1195,16 +1197,16 @@ export default function FormEventoAcademico({
 
         {/* Painel de Melhores Datas Sugeridas */}
         {(erroSugestoes || sugestoesDatas) && (
-          <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <CalendarCheck2 className="w-4 h-4 text-[#1B5E3A]" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-slate-900">
+                <CalendarCheck2 className="w-4 h-4 text-[var(--color-primary)]" aria-hidden="true" />
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                   Melhores datas ranqueadas (0–100)
                 </h3>
               </div>
               {sugestoesDatas && (
-                <span className="text-xs text-slate-500 font-mono tabular-nums">
+                <span className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
                   VERDE: {sugestoesDatas.total_opcoes_verde ?? 0} · AMARELO:{" "}
                   {sugestoesDatas.total_opcoes_amarelo ?? 0}
                 </span>
@@ -1212,17 +1214,17 @@ export default function FormEventoAcademico({
             </div>
 
             {erroSugestoes && (
-              <p className="text-xs font-medium text-red-700">{erroSugestoes}</p>
+              <p className="text-xs font-medium text-[var(--color-danger)]">{erroSugestoes}</p>
             )}
 
             {sugestoesDatas &&
               Array.isArray(sugestoesDatas.opcoes) &&
               (sugestoesDatas.opcoes.length === 0 ? (
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[var(--text-secondary)]">
                   Nenhum slot disponível na janela analisada.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-200 border border-slate-200 rounded-lg">
+                <div className="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] rounded-xl">
                   {sugestoesDatas.opcoes.map((opcao, idx) => (
                     <div
                       key={`${opcao.data}-${opcao.faixa_horario_id}-${idx}`}
@@ -1230,11 +1232,11 @@ export default function FormEventoAcademico({
                     >
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-mono tabular-nums font-semibold text-slate-900">
+                          <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
                             {formatarDataBr(opcao.data)} ({opcao.dia_semana})
                           </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums text-slate-700">
+                          <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+                          <span className="font-mono tabular-nums text-[var(--text-secondary)]">
                             {opcao.faixa_horario_codigo}{" "}
                             {opcao.hora_inicio
                               ? `(${formatarHoraCurta(opcao.hora_inicio)}–${formatarHoraCurta(
@@ -1245,20 +1247,20 @@ export default function FormEventoAcademico({
                           <span
                             className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold ${
                               opcao.classificacao === "VERDE"
-                                ? "bg-[#EEF5F1] text-[#14482C] border-[#1B5E3A]/25"
-                                : "bg-amber-50 text-amber-800 border-amber-200"
+                                ? "bg-[var(--color-success-soft)] text-[var(--text-primary)] border-[var(--color-success)]"
+                                : "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]"
                             }`}
                           >
                             {opcao.classificacao} · {opcao.score}/100
                           </span>
                           {opcao.eh_sabado_referencia && (
-                            <span className="text-sky-800 font-medium">
+                            <span className="text-[var(--color-primary)] font-medium">
                               Sábado de referência
                             </span>
                           )}
                         </div>
                         {Array.isArray(opcao.motivos) && opcao.motivos.length > 0 && (
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-[var(--text-muted)]">
                             {opcao.motivos.join(" · ")}
                           </p>
                         )}
@@ -1267,7 +1269,7 @@ export default function FormEventoAcademico({
                       <button
                         type="button"
                         onClick={() => handleAplicarSlotSugerido(opcao)}
-                        className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                       >
                         Aplicar data e faixa
                       </button>
@@ -1279,13 +1281,13 @@ export default function FormEventoAcademico({
         )}
 
         {/* Ações principais do formulário */}
-        <div className="pt-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="pt-4 border-t border-[var(--border-subtle)] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
           <button
             type="button"
             onClick={handleAlternarPainelNegociacao}
-            className="min-h-[42px] px-4 py-2 rounded-lg border border-amber-300 bg-white hover:bg-amber-50 text-amber-900 text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+            className="min-h-[42px] px-4 py-2 rounded-lg border border-[var(--color-warning)] bg-[var(--bg-surface)] hover:bg-[var(--color-warning-soft)] text-[var(--text-primary)] text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
           >
-            <MessageSquarePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <MessageSquarePlus className="w-4 h-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
             <span>
               {mostrarPainelNegociacao ? "Ocultar negociação" : "Abrir Negociação"}
             </span>
@@ -1297,7 +1299,7 @@ export default function FormEventoAcademico({
                 type="button"
                 onClick={handleCancelar}
                 disabled={enviando}
-                className="min-h-[42px] px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 whitespace-nowrap cursor-pointer"
+                className="min-h-[42px] px-4 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-sm font-medium text-[var(--text-primary)] whitespace-nowrap cursor-pointer transition-colors"
               >
                 Cancelar
               </button>
@@ -1306,7 +1308,7 @@ export default function FormEventoAcademico({
             <button
               type="submit"
               disabled={enviando}
-              className="min-h-[42px] px-5 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+              className="min-h-[42px] px-5 py-2 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
             >
               {enviando ? (
                 <>
@@ -1329,18 +1331,18 @@ export default function FormEventoAcademico({
         <form
           onSubmit={handleAbrirNegociacao}
           noValidate
-          className="rounded-lg border border-amber-200 bg-amber-50/50 p-4 space-y-4"
+          className="rounded-xl border border-[var(--color-warning)] bg-[var(--color-warning-soft)] p-4 space-y-4"
         >
           <div className="flex items-start gap-2.5">
             <AlertTriangle
-              className="w-4 h-4 text-amber-700 shrink-0 mt-0.5"
+              className="w-4 h-4 text-[var(--color-warning)] shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                 Abrir negociação de conflito (EM_ALINHAMENTO)
               </h3>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[var(--text-secondary)]">
                 O evento será salvo/colocado em alinhamento e uma thread será aberta em{" "}
                 <span className="font-mono">/negociacoes-conflito</span>.
               </p>
@@ -1351,9 +1353,9 @@ export default function FormEventoAcademico({
             <div className="md:col-span-2">
               <label
                 htmlFor="negociacao-motivo"
-                className="block text-xs font-medium text-slate-800 mb-1"
+                className="block text-xs font-medium text-[var(--text-primary)] mb-1"
               >
-                Motivo do conflito <span className="text-red-700">*</span>
+                Motivo do conflito <span className="text-[var(--color-danger)]">*</span>
               </label>
               <input
                 id="negociacao-motivo"
@@ -1365,7 +1367,7 @@ export default function FormEventoAcademico({
                 className={obterClasseInput("motivo_conflito")}
               />
               {errosCampos.motivo_conflito && (
-                <p className="mt-1 text-xs font-medium text-red-700">
+                <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
                   {errosCampos.motivo_conflito}
                 </p>
               )}
@@ -1374,7 +1376,7 @@ export default function FormEventoAcademico({
             <div>
               <label
                 htmlFor="negociacao-nova-data"
-                className="block text-xs font-medium text-slate-800 mb-1"
+                className="block text-xs font-medium text-[var(--text-primary)] mb-1"
               >
                 Nova data proposta (opcional)
               </label>
@@ -1393,14 +1395,14 @@ export default function FormEventoAcademico({
               type="button"
               onClick={() => setMostrarPainelNegociacao(false)}
               disabled={abrindoNegociacao}
-              className="min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+              className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer transition-colors"
             >
               Fechar
             </button>
             <button
               type="submit"
               disabled={abrindoNegociacao}
-              className="min-h-[40px] px-4 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+              className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 text-[var(--text-on-primary)] text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
             >
               {abrindoNegociacao ? (
                 <>

@@ -137,8 +137,8 @@ export default function BotaoProvaEstendida({
     <div className="space-y-2.5">
       {/* Linha principal de botões +20 / +30 min */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-slate-600 inline-flex items-center gap-1.5">
-          <Clock className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+        <span className="text-xs font-medium text-[var(--text-muted)] inline-flex items-center gap-1.5">
+          <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
           <span>Estender prova:</span>
         </span>
 
@@ -153,8 +153,8 @@ export default function BotaoProvaEstendida({
               onClick={() => handleSelecionarMinutos(minutos)}
               className={`min-h-[40px] px-3.5 py-2 rounded-lg border text-xs font-semibold font-mono tabular-nums transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
                 ativo
-                  ? "border-[#1B5E3A] bg-[#1B5E3A] text-white"
-                  : "border-slate-300 bg-white hover:bg-[#EEF5F1] hover:border-[#1B5E3A] text-slate-800"
+                  ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--text-on-primary)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] hover:border-[var(--color-primary)] text-[var(--text-primary)]"
               }`}
             >
               +{minutos} min
@@ -163,7 +163,7 @@ export default function BotaoProvaEstendida({
         })}
 
         {minutosAcumulados > 0 && (
-          <span className="text-xs font-mono tabular-nums font-semibold text-[#1B5E3A]">
+          <span className="text-xs font-mono tabular-nums font-semibold text-[var(--color-primary)]">
             Total estendido: +{minutosAcumulados} min
           </span>
         )}
@@ -173,15 +173,15 @@ export default function BotaoProvaEstendida({
       {minutosSelecionados !== null && (
         <form
           onSubmit={handleConfirmarExtensao}
-          className="rounded-lg border border-slate-200 bg-[#F7F9F8] p-3.5 space-y-3"
+          className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3.5 space-y-3"
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="text-xs text-slate-700">
-              <p className="font-semibold text-slate-900">
+            <div className="text-xs text-[var(--text-secondary)]">
+              <p className="font-semibold text-[var(--text-primary)]">
                 Confirmar extensão de +{minutosSelecionados} minutos
                 {eventoTitulo ? ` — ${eventoTitulo}` : ""}
               </p>
-              <p className="mt-0.5 text-slate-600">
+              <p className="mt-0.5 text-[var(--text-muted)]">
                 Docentes do horário seguinte com alunos em comum receberão alerta Web Push automaticamente.
               </p>
             </div>
@@ -189,7 +189,7 @@ export default function BotaoProvaEstendida({
               type="button"
               onClick={handleCancelarConfirmacao}
               aria-label="Cancelar extensão de prova"
-              className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
+              className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -198,7 +198,7 @@ export default function BotaoProvaEstendida({
           <div>
             <label
               htmlFor={`extensao-justificativa-${eventoId}`}
-              className="block text-xs font-medium text-slate-700 mb-1"
+              className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
             >
               Justificativa breve (opcional)
             </label>
@@ -210,10 +210,10 @@ export default function BotaoProvaEstendida({
               onChange={handleAlterarJustificativa}
               disabled={enviando}
               placeholder="Ex.: Início atrasado em 15 minutos por ajuste de laboratório"
-              className="w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-[#1B5E3A]"
+              className="w-full min-h-[40px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)]"
             />
             {erroCampo && (
-              <p className="mt-1 text-xs font-medium text-red-700">{erroCampo}</p>
+              <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">{erroCampo}</p>
             )}
           </div>
 
@@ -222,14 +222,14 @@ export default function BotaoProvaEstendida({
               type="button"
               onClick={handleCancelarConfirmacao}
               disabled={enviando}
-              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={enviando}
-              className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 text-[var(--text-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               {enviando ? (
                 <>
@@ -250,9 +250,9 @@ export default function BotaoProvaEstendida({
       {erro && (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800 flex items-center gap-2"
+          className="rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] flex items-center gap-2"
         >
-          <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+          <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)]" aria-hidden="true" />
           <span>{erro}</span>
         </div>
       )}
@@ -260,10 +260,10 @@ export default function BotaoProvaEstendida({
       {resultadoExtensao && (
         <div
           role="status"
-          className="rounded-lg border border-[#1B5E3A]/30 bg-[#EEF5F1] px-3.5 py-2.5 text-xs text-[#14482C] space-y-1"
+          className="rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] space-y-1"
         >
           <div className="flex items-center gap-2 font-semibold">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-[#1B5E3A]" aria-hidden="true" />
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--color-success)]" aria-hidden="true" />
             <span>
               Prova estendida em +{resultadoExtensao.minutos_adicionados} min (total:{" "}
               <span className="font-mono tabular-nums">
@@ -272,13 +272,13 @@ export default function BotaoProvaEstendida({
               ).
             </span>
           </div>
-          <p className="text-[#14482C]/90">
+          <p className="text-[var(--text-secondary)]">
             Docentes do horário seguinte notificados:{" "}
-            <strong className="font-mono tabular-nums">
+            <strong className="font-mono tabular-nums text-[var(--text-primary)]">
               {resultadoExtensao.total_docentes_notificados ?? 0}
             </strong>{" "}
             · Envios Web Push:{" "}
-            <strong className="font-mono tabular-nums">
+            <strong className="font-mono tabular-nums text-[var(--text-primary)]">
               {resultadoExtensao.total_notificacoes_push_enviadas ?? 0}
             </strong>
             {resultadoExtensao.faixa_horario_seguinte_codigo

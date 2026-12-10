@@ -13,6 +13,7 @@ import {
  * @property {boolean} carregandoAuth
  * @property {string} erroAuth
  * @property {(credenciais: { login: string, senha: string }) => Promise<any>} entrar
+ * @property {(loginResponseDto: any, loginFallback?: string) => any} concluirLogin
  * @property {() => void} sair
  * @property {() => Promise<boolean>} validarSessao
  */
@@ -35,30 +36,45 @@ export default function AuthProvider({ children }) {
     definirTokenAutenticacao(token);
   }, [token]);
 
+  function concluirLogin(loginResponseDto, loginFallback = "") {
+    const jwt = loginResponseDto?.token || null;
+    if (!jwt) {
+      throw new Error("Resposta de autenticação inválida: token JWT ausente.");
+    }
+
+    definirTokenAutenticacao(jwt);
+    setToken(jwt);
+    setErroAuth("");
+
+    const dadosUsuario = {
+      usuarioId: loginResponseDto?.usuarioId ?? null,
+      login: loginResponseDto?.login ?? loginFallback,
+      nomeCompleto:
+        loginResponseDto?.nomeCompleto ??
+        loginResponseDto?.login ??
+        loginFallback,
+      papelPrincipal: loginResponseDto?.papelPrincipal ?? "ESTUDANTE",
+      cursosPermitidos: Array.isArray(loginResponseDto?.cursosPermitidos)
+        ? loginResponseDto.cursosPermitidos
+        : [],
+      mandatosDaVigentesCursos: Array.isArray(
+        loginResponseDto?.mandatosDaVigentesCursos
+      )
+        ? loginResponseDto.mandatosDaVigentesCursos
+        : [],
+      expiraEmSegundos: loginResponseDto?.expiraEmSegundos ?? null,
+    };
+
+    setUsuario(dadosUsuario);
+    return dadosUsuario;
+  }
+
   async function entrar({ login, senha }) {
     setCarregandoAuth(true);
     setErroAuth("");
     try {
       const resposta = await autenticarUsuario({ login, senha });
-      const jwt = resposta?.token || null;
-      definirTokenAutenticacao(jwt);
-      setToken(jwt);
-
-      const dadosUsuario = {
-        usuarioId: resposta?.usuarioId ?? null,
-        login: resposta?.login ?? login,
-        nomeCompleto: resposta?.nomeCompleto ?? login,
-        papelPrincipal: resposta?.papelPrincipal ?? "ESTUDANTE",
-        cursosPermitidos: Array.isArray(resposta?.cursosPermitidos)
-          ? resposta.cursosPermitidos
-          : [],
-        mandatosDaVigentesCursos: Array.isArray(resposta?.mandatosDaVigentesCursos)
-          ? resposta.mandatosDaVigentesCursos
-          : [],
-        expiraEmSegundos: resposta?.expiraEmSegundos ?? null,
-      };
-      setUsuario(dadosUsuario);
-      return dadosUsuario;
+      return concluirLogin(resposta, login);
     } catch (erro) {
       setErroAuth(erro?.message || "Não foi possível realizar a autenticação.");
       throw erro;
@@ -120,6 +136,7 @@ export default function AuthProvider({ children }) {
     carregandoAuth,
     erroAuth,
     entrar,
+    concluirLogin,
     sair,
     validarSessao,
   };

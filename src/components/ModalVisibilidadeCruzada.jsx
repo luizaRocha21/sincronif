@@ -245,14 +245,14 @@ export default function ModalVisibilidadeCruzada({
       aria-modal="true"
       aria-labelledby="titulo-modal-visibilidade-cruzada"
       onClick={handleCliqueFundo}
-      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[var(--bg-page)]/80 backdrop-blur-xs flex items-center justify-center p-4"
     >
-      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden shadow-[var(--shadow-popover)]">
         {/* Cabeçalho */}
-        <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-4">
+        <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-start justify-between gap-4">
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <span className="font-semibold text-[#1B5E3A]">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+              <span className="font-semibold text-[var(--color-primary)]">
                 Visibilidade Cruzada (RF14)
               </span>
               {dataEventoExibicao && (
@@ -270,7 +270,7 @@ export default function ModalVisibilidadeCruzada({
             </div>
             <h2
               id="titulo-modal-visibilidade-cruzada"
-              className="mt-1 text-lg font-semibold text-slate-900"
+              className="mt-1 text-lg font-semibold text-[var(--text-primary)]"
             >
               {tituloEventoExibicao}
             </h2>
@@ -280,7 +280,7 @@ export default function ModalVisibilidadeCruzada({
             type="button"
             onClick={onFechar}
             aria-label="Fechar modal de visibilidade cruzada"
-            className="min-h-[40px] min-w-[40px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center shrink-0 cursor-pointer"
+            className="min-h-[40px] min-w-[40px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)] inline-flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -289,9 +289,9 @@ export default function ModalVisibilidadeCruzada({
         {/* Corpo com scroll interno */}
         <div className="p-5 space-y-4 overflow-y-auto flex-1">
           {/* Aviso de minimização LGPD */}
-          <div className="rounded-lg border border-slate-200 bg-[#F7F9F8] px-4 py-3 text-xs text-slate-700 flex items-start gap-2.5">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-3 text-xs text-[var(--text-secondary)] flex items-start gap-2.5">
             <ShieldCheck
-              className="w-4 h-4 shrink-0 text-[#1B5E3A] mt-0.5"
+              className="w-4 h-4 shrink-0 text-[var(--color-primary)] mt-0.5"
               aria-hidden="true"
             />
             <span>
@@ -308,7 +308,7 @@ export default function ModalVisibilidadeCruzada({
                 aria-label="Selecionar docente"
                 value={docenteSelecionadoId}
                 onChange={handleAlterarDocente}
-                className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800"
+                className="min-h-[40px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)]"
               >
                 {docentes.map((doc) => (
                   <option key={doc.id} value={doc.id}>
@@ -320,7 +320,7 @@ export default function ModalVisibilidadeCruzada({
 
             <div className="relative flex-1">
               <Search
-                className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -328,7 +328,7 @@ export default function ModalVisibilidadeCruzada({
                 value={termoBusca}
                 onChange={handleAlterarBusca}
                 placeholder="Filtrar por nome, matrícula SUAP ou faixa horária..."
-                className="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:border-[#1B5E3A]"
+                className="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)]"
               />
             </div>
 
@@ -337,7 +337,7 @@ export default function ModalVisibilidadeCruzada({
                 aria-label="Filtrar por oferta"
                 value={filtroOfertaId}
                 onChange={handleAlterarFiltroOferta}
-                className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800"
+                className="min-h-[40px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)]"
               >
                 <option value="TODAS">Todas as ofertas</option>
                 {ofertasPresentes.map((ofertaId) => (
@@ -351,7 +351,7 @@ export default function ModalVisibilidadeCruzada({
             <div
               role="group"
               aria-label="Filtrar por tipo de impacto"
-              className="inline-flex items-center p-1 rounded-lg bg-slate-100 self-start"
+              className="inline-flex items-center p-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] self-start"
             >
               {[
                 { id: "TODOS", rotulo: "Todos" },
@@ -362,10 +362,10 @@ export default function ModalVisibilidadeCruzada({
                   key={tab.id}
                   type="button"
                   onClick={() => setFiltroSobreposicao(tab.id)}
-                  className={`min-h-[34px] px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
                     filtroSobreposicao === tab.id
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
+                      ? "bg-[var(--color-primary)] text-[var(--text-on-primary)] font-semibold"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
                   }`}
                 >
                   {tab.rotulo}
@@ -377,7 +377,7 @@ export default function ModalVisibilidadeCruzada({
               type="button"
               onClick={carregarAlunosImpactados}
               disabled={carregando}
-              className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="min-h-[40px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${carregando ? "animate-spin" : ""}`}
@@ -390,16 +390,16 @@ export default function ModalVisibilidadeCruzada({
           {erro && (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-center justify-between gap-3"
+              className="rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-center justify-between gap-3"
             >
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+                <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)]" aria-hidden="true" />
                 <span>{erro}</span>
               </div>
               <button
                 type="button"
                 onClick={carregarAlunosImpactados}
-                className="text-xs font-semibold underline whitespace-nowrap cursor-pointer"
+                className="text-xs font-semibold text-[var(--color-danger)] underline whitespace-nowrap cursor-pointer"
               >
                 Tentar novamente
               </button>
@@ -408,30 +408,30 @@ export default function ModalVisibilidadeCruzada({
 
           {/* Tabela de estudantes impactados */}
           {carregando ? (
-            <div className="border border-slate-200 rounded-lg p-4 space-y-3 animate-pulse">
+            <div className="border border-[var(--border-subtle)] rounded-xl p-4 space-y-3 animate-pulse">
               {[1, 2, 3, 4].map((idx) => (
-                <div key={idx} className="h-9 bg-slate-100 rounded" />
+                <div key={idx} className="h-9 bg-[var(--bg-surface-muted)] rounded" />
               ))}
             </div>
           ) : !docenteSelecionadoId ? (
-            <div className="border border-slate-200 rounded-lg p-8 text-center text-sm text-slate-600">
+            <div className="border border-[var(--border-subtle)] rounded-xl p-8 text-center text-sm text-[var(--text-muted)]">
               Informe ou selecione um perfil docente para listar os estudantes impactados.
             </div>
           ) : alunosFiltrados.length === 0 ? (
-            <div className="border border-slate-200 rounded-lg p-8 text-center space-y-1.5">
-              <Users className="w-5 h-5 mx-auto text-slate-400" aria-hidden="true" />
-              <p className="text-sm font-medium text-slate-800">
+            <div className="border border-[var(--border-subtle)] rounded-xl p-8 text-center space-y-1.5">
+              <Users className="w-5 h-5 mx-auto text-[var(--text-muted)]" aria-hidden="true" />
+              <p className="text-sm font-medium text-[var(--text-primary)]">
                 Nenhum estudante impactado encontrado para os filtros aplicados.
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[var(--text-muted)]">
                 Ajuste a busca ou limpe o filtro de horário para ver todos os vínculos.
               </p>
             </div>
           ) : (
-            <div className="border border-slate-200 rounded-lg overflow-x-auto">
+            <div className="border border-[var(--border-subtle)] rounded-xl overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#F7F9F8] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                  <tr className="bg-[var(--bg-surface-muted)] border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]">
                     <th className="py-2.5 px-4">Estudante</th>
                     <th className="py-2.5 px-4">Matrícula SUAP</th>
                     <th className="py-2.5 px-4">Oferta / Turma</th>
@@ -439,42 +439,50 @@ export default function ModalVisibilidadeCruzada({
                     <th className="py-2.5 px-4 text-right">Sobreposição</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 text-sm">
+                <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
                   {alunosFiltrados.map((aluno) => (
                     <tr
                       key={`${aluno.perfil_estudante_id}-${aluno.sessao_aula_docente_id || "o"}`}
-                      className="hover:bg-slate-50"
+                      className="hover:bg-[var(--bg-surface-hover)]"
                     >
                       <td className="py-2.5 px-4">
-                        <p className="font-medium text-slate-900">
+                        <p className="font-medium text-[var(--text-primary)]">
                           {aluno.nome_completo || aluno.nome_exibicao || "Estudante"}
                         </p>
                         {aluno.nome_exibicao &&
                           aluno.nome_exibicao !== aluno.nome_completo && (
-                            <p className="text-xs text-slate-500">{aluno.nome_exibicao}</p>
+                            <p className="text-xs text-[var(--text-muted)]">{aluno.nome_exibicao}</p>
                           )}
                       </td>
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-slate-700 whitespace-nowrap">
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-[var(--text-secondary)] whitespace-nowrap">
                         {aluno.matricula_suap || "—"}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-700 font-mono tabular-nums whitespace-nowrap">
+                      <td className="py-2.5 px-4 text-xs text-[var(--text-secondary)] font-mono tabular-nums whitespace-nowrap">
                         Oferta #{aluno.oferta_disciplina_docente_id ?? "—"}
                         {aluno.turma_base_id ? ` · Turma #${aluno.turma_base_id}` : ""}
                       </td>
-                      <td className="py-2.5 px-4 text-xs font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                      <td className="py-2.5 px-4 text-xs font-mono tabular-nums text-[var(--text-secondary)] whitespace-nowrap">
                         <span className="inline-flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                          <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                           {aluno.faixa_horario_codigo || "No mesmo dia"}
                         </span>
                       </td>
                       <td className="py-2.5 px-4 text-right whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-medium ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] font-semibold text-[var(--text-primary)] ${
                             aluno.mesmo_horario_evento
-                              ? "bg-red-50 text-red-700 border-red-200"
-                              : "bg-amber-50 text-amber-800 border-amber-200"
+                              ? "bg-[var(--color-danger-soft)] border-[var(--color-danger)]"
+                              : "bg-[var(--color-warning-soft)] border-[var(--color-warning)]"
                           }`}
                         >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              aluno.mesmo_horario_evento
+                                ? "bg-[var(--color-danger)]"
+                                : "bg-[var(--color-warning)]"
+                            }`}
+                            aria-hidden="true"
+                          />
                           {aluno.mesmo_horario_evento
                             ? "Mesmo horário"
                             : "Mesmo dia"}
@@ -489,14 +497,14 @@ export default function ModalVisibilidadeCruzada({
         </div>
 
         {/* Rodapé */}
-        <div className="px-5 py-3.5 border-t border-slate-200 bg-[#F7F9F8] flex items-center justify-between gap-3">
-          <span className="text-xs text-slate-500 font-mono tabular-nums">
+        <div className="px-5 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] flex items-center justify-between gap-3">
+          <span className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
             Exibindo {alunosFiltrados.length} de {listaBruta.length} registro(s)
           </span>
           <button
             type="button"
             onClick={onFechar}
-            className="min-h-[40px] px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-800 cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-sm font-medium text-[var(--text-primary)] cursor-pointer"
           >
             Fechar
           </button>

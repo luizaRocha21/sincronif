@@ -123,26 +123,26 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
 
   function obterClasseInput(campo) {
     const possuiErro = Boolean(errosCampos[campo]);
-    return `w-full min-h-[44px] rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:outline-2 ${
+    return `w-full min-h-[44px] rounded-xl border bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors duration-150 focus:outline-none ${
       possuiErro
-        ? "border-red-500 focus:border-red-600 focus:outline-red-500/20"
-        : "border-slate-300 focus:border-[#1B5E3A] focus:outline-[#1B5E3A]/20"
+        ? "border-[var(--color-danger)] focus:border-[var(--color-danger)]"
+        : "border-[var(--border-strong)] focus:border-[var(--color-primary)]"
     }`;
   }
 
   return (
     <section
       aria-labelledby="titulo-form-usuario"
-      className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6"
+      className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 shadow-[var(--shadow-surface)]"
     >
-      <div className="pb-5 border-b border-slate-200">
+      <div className="pb-5 border-b border-[var(--border-subtle)]">
         <h2
           id="titulo-form-usuario"
-          className="text-lg sm:text-xl font-semibold text-slate-900 tracking-tight"
+          className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-tight"
         >
           Cadastrar usuário
         </h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           Preencha os dados institucionais para criar uma nova conta no SincronIF.
         </p>
       </div>
@@ -150,9 +150,9 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
       {mensagemSucesso && (
         <div
           role="status"
-          className="mt-5 rounded-lg border border-[#1B5E3A]/30 bg-[#EEF5F1] px-4 py-3 text-sm text-[#14482C] flex items-start gap-2.5"
+          className="mt-5 rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-start gap-2.5"
         >
-          <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-[#1B5E3A]" aria-hidden="true" />
+          <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-[var(--color-success)]" aria-hidden="true" />
           <span>{mensagemSucesso}</span>
         </div>
       )}
@@ -160,9 +160,9 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
       {erroGeral && (
         <div
           role="alert"
-          className="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-start gap-2.5"
+          className="mt-5 rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-start gap-2.5"
         >
-          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-700" aria-hidden="true" />
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-[var(--color-danger)]" aria-hidden="true" />
           <span>{erroGeral}</span>
         </div>
       )}
@@ -173,9 +173,9 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
           <div className="md:col-span-2">
             <label
               htmlFor="usuario-nomeCompleto"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
-              Nome completo <span className="text-red-700">*</span>
+              Nome completo <span className="text-[var(--color-danger)]">*</span>
             </label>
             <input
               id="usuario-nomeCompleto"
@@ -194,7 +194,7 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
               className={obterClasseInput("nomeCompleto")}
             />
             {errosCampos.nomeCompleto && (
-              <p id="erro-nomeCompleto" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-nomeCompleto" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.nomeCompleto}
               </p>
             )}
@@ -204,7 +204,7 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
           <div>
             <label
               htmlFor="usuario-nomeExibicao"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
               Nome de exibição
             </label>
@@ -223,7 +223,7 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
               className={obterClasseInput("nomeExibicao")}
             />
             {errosCampos.nomeExibicao && (
-              <p id="erro-nomeExibicao" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-nomeExibicao" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.nomeExibicao}
               </p>
             )}
@@ -233,9 +233,9 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
           <div>
             <label
               htmlFor="usuario-papelPrincipal"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
-              Papel principal <span className="text-red-700">*</span>
+              Papel principal <span className="text-[var(--color-danger)]">*</span>
             </label>
             <select
               id="usuario-papelPrincipal"
@@ -257,7 +257,7 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
               ))}
             </select>
             {errosCampos.papelPrincipal && (
-              <p id="erro-papelPrincipal" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-papelPrincipal" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.papelPrincipal}
               </p>
             )}
@@ -267,9 +267,9 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
           <div>
             <label
               htmlFor="usuario-login"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
-              Login institucional <span className="text-red-700">*</span>
+              Login institucional <span className="text-[var(--color-danger)]">*</span>
             </label>
             <input
               id="usuario-login"
@@ -286,7 +286,7 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
               className={`${obterClasseInput("login")} font-mono`}
             />
             {errosCampos.login && (
-              <p id="erro-login" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-login" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.login}
               </p>
             )}
@@ -296,9 +296,9 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
           <div>
             <label
               htmlFor="usuario-email"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
-              E-mail institucional <span className="text-red-700">*</span>
+              E-mail institucional <span className="text-[var(--color-danger)]">*</span>
             </label>
             <input
               id="usuario-email"
@@ -315,7 +315,7 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
               className={obterClasseInput("email")}
             />
             {errosCampos.email && (
-              <p id="erro-email" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-email" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.email}
               </p>
             )}
@@ -325,9 +325,9 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
           <div>
             <label
               htmlFor="usuario-hashAcesso"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
-              Credencial de acesso <span className="text-red-700">*</span>
+              Credencial de acesso <span className="text-[var(--color-danger)]">*</span>
             </label>
             <div className="relative">
               <input
@@ -352,7 +352,7 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
                 aria-label={
                   mostrarCredencial ? "Ocultar credencial" : "Mostrar credencial"
                 }
-                className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-md text-slate-500 hover:text-slate-800 cursor-pointer"
+                className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 {mostrarCredencial ? (
                   <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -362,7 +362,7 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
               </button>
             </div>
             {errosCampos.hashAcesso && (
-              <p id="erro-hashAcesso" className="mt-1.5 text-xs font-medium text-red-700">
+              <p id="erro-hashAcesso" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
                 {errosCampos.hashAcesso}
               </p>
             )}
@@ -372,7 +372,7 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
           <div>
             <label
               htmlFor="usuario-telefoneWhatsapp"
-              className="block text-sm font-medium text-slate-800 mb-1.5"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
               Telefone / WhatsApp
             </label>
@@ -394,7 +394,7 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
             {errosCampos.telefoneWhatsapp && (
               <p
                 id="erro-telefoneWhatsapp"
-                className="mt-1.5 text-xs font-medium text-red-700"
+                className="mt-1.5 text-xs font-medium text-[var(--color-danger)]"
               >
                 {errosCampos.telefoneWhatsapp}
               </p>
@@ -412,21 +412,21 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
               checked={formulario.ativo}
               onChange={handleChange}
               disabled={enviando}
-              className="h-4 w-4 rounded border-slate-300 text-[#1B5E3A] focus:ring-[#1B5E3A] accent-[#1B5E3A]"
+              className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--color-primary)]"
             />
-            <span className="text-sm text-slate-700">
+            <span className="text-sm text-[var(--text-secondary)]">
               Manter conta ativa imediatamente após o cadastro
             </span>
           </label>
         </div>
 
         {/* Ações */}
-        <div className="pt-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3">
+        <div className="pt-4 border-t border-[var(--border-subtle)] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3">
           <button
             type="button"
             onClick={handleCancelar}
             disabled={enviando}
-            className="min-h-[44px] px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors duration-150 whitespace-nowrap cursor-pointer"
+            className="min-h-[44px] px-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50 transition-colors duration-150 whitespace-nowrap cursor-pointer"
           >
             Cancelar
           </button>
@@ -434,7 +434,7 @@ export default function FormUsuario({ onUsuarioSalvo, onCancelar }) {
           <button
             type="submit"
             disabled={enviando}
-            className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#1B5E3A] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#154B2E] active:bg-[#103A24] disabled:opacity-60 transition-colors duration-150 whitespace-nowrap cursor-pointer"
+            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[var(--color-primary)] text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] disabled:opacity-60 transition-colors duration-150 whitespace-nowrap cursor-pointer"
           >
             {enviando ? (
               <>

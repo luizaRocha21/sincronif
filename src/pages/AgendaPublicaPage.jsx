@@ -1,0 +1,751 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  RefreshCw,
+} from "lucide-react";
+import PublicNavbar from "../components/PublicNavbar.jsx";
+import { listarAgendaPublicaMes } from "../services/api.js";
+
+const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+const MESES_PT_BR = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
+
+const ROTULOS_CAMADA = {
+  CAMADA_1: "Camada 1 · Institucional",
+  CAMADA_2A: "Camada 2A · Aulas",
+  CAMADA_2B: "Camada 2B · Curso",
+};
+
+const ROTULOS_STATUS = {
+  CONFIRMADO: "Confirmado",
+  CONFIRMADA: "Confirmada",
+  PREVISTO: "Previsto",
+  PENDENTE: "Pendente",
+  EM_ALINHAMENTO: "Em alinhamento",
+  REMARCADO: "Remarcado",
+  REPOSICAO: "Reposição",
+  ANTECIPACAO: "Antecipação",
+  LIBERADA_ACORDO: "Liberada em acordo",
+  ASSINCRONA: "Assíncrona",
+};
+
+const TIPOS_ALERTA_PROVA = new Set([
+  "PROVA_PRESENCIAL",
+  "ENTREGA_TRABALHO",
+  "SEMINARIO",
+  "DEFESA_TCC",
+  "AULA_CAMPO",
+]);
+
+const STATUS_ALERTA = new Set(["PENDENTE", "EM_ALINHAMENTO", "REMARCADO"]);
+
+const TIPOS_ESTUDANTIS = new Set(["EVENTO_ESTUDANTIL", "EVENTO_CURSO"]);
+
+function formatarIsoLocal(ano, mes, dia) {
+  return `${String(ano).padStart(4, "0")}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+}
+
+function obterHojeIso() {
+  const agora = new Date();
+  return formatarIsoLocal(
+    agora.getFullYear(),
+    agora.getMonth() + 1,
+    agora.getDate()
+  );
+}
+
+function classificarCategoriaVisual(evento) {
+  const tipo = String(evento?.tipoEvento || "").toUpperCase();
+  const status = String(evento?.status || "").toUpperCase();
+
+  if (TIPOS_ESTUDANTIS.has(tipo)) {
+    return {
+      chave: "estudantil",
+      rotulo: "Evento Estudantil",
+      classeMarcador: "bg-[var(--color-danger)]",
+      classeFundo: "bg-[var(--color-danger-soft)]",
+    };
+  }
+
+  if (TIPOS_ALERTA_PROVA.has(tipo) || STATUS_ALERTA.has(status)) {
+    return {
+      chave: "alerta",
+      rotulo: "Alerta / Prova",
+      classeMarcador: "bg-[var(--color-warning)]",
+      classeFundo: "bg-[var(--color-warning-soft)]",
+    };
+  }
+
+  return {
+    chave: "confirmacao",
+    rotulo: "Confirmação / Institucional",
+    classeMarcador: "bg-[var(--color-success)]",
+    classeFundo: "bg-[var(--color-success-soft)]",
+  };
+}
+
+function formatarDataPorExtenso(dataIso) {
+  if (!dataIso) {
+    return "";
+  }
+  const [anoStr, mesStr, diaStr] = dataIso.split("-");
+  const data = new Date(Number(anoStr), Number(mesStr) - 1, Number(diaStr));
+  if (Number.isNaN(data.getTime())) {
+    return dataIso;
+  }
+  return new Intl.DateTimeFormat("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(data);
+}
+
+function gerarCelulasMes(ano, mes) {
+  const primeiroDiaSemana = new Date(ano, mes - 1, 1).getDay();
+  const totalDiasMes = new Date(ano, mes, 0).getDate();
+  const celulas = [];
+
+  for (let i = 0; i < primeiroDiaSemana; i += 1) {
+    celulas.push(null);
+  }
+
+  for (let dia = 1; dia <= totalDiasMes; dia += 1) {
+    celulas.push({
+      dia,
+      iso: formatarIsoLocal(ano, mes, dia),
+    });
+  }
+
+  while (celulas.length % 7 !== 0) {
+    celulas.push(null);
+  }
+
+  return celulas;
+}
+
+/**
+ * Agenda Mensal Pública do IFBA Campus Irecê (somente leitura, sem autenticação).
+ * Consome exclusivamente GET /public/agenda-mes com filtros de mês/ano e curso (Todos / ADS / MIND).
+ */
+export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
+  const hoje = useMemo(() => new Date(), []);
+  const hojeIso = useMemo(() => obterHojeIso(), []);
+
+  const [ano, setAno] = useState(() => hoje.getFullYear());
+  const [mes, setMes] = useState(() => hoje.getMonth() + 1);
+  const [cursoCodigo, setCursoCodigo] = useState("");
+  const [diaSelecionado, setDiaSelecionado] = useState(() => obterHojeIso());
+
+  const [eventos, setEventos] = useState([]);
+  const [cursosApi, setCursosApi] = useState([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
+
+  const carregarAgenda = useCallback(async () => {
+    setCarregando(true);
+    setErro("");
+    try {
+      const resposta = await listarAgendaPublicaMes(
+        ano,
+        mes,
+        cursoCodigo || undefined
+      );
+      if (Array.isArray(resposta)) {
+        setEventos(resposta);
+      } else {
+        setEventos(Array.isArray(resposta?.eventos) ? resposta.eventos : []);
+        if (Array.isArray(resposta?.cursos)) {
+          setCursosApi(resposta.cursos);
+        }
+      }
+    } catch (err) {
+      setEventos([]);
+      setErro(
+        err?.message ||
+          "Não foi possível carregar a agenda pública do mês no momento."
+      );
+    } finally {
+      setCarregando(false);
+    }
+  }, [ano, mes, cursoCodigo]);
+
+  useEffect(() => {
+    carregarAgenda();
+  }, [carregarAgenda]);
+
+  // Mantém o dia selecionado dentro do mês visualizado
+  useEffect(() => {
+    const prefixoMes = `${String(ano).padStart(4, "0")}-${String(mes).padStart(2, "0")}-`;
+    if (diaSelecionado.startsWith(prefixoMes)) {
+      return;
+    }
+    if (hojeIso.startsWith(prefixoMes)) {
+      setDiaSelecionado(hojeIso);
+      return;
+    }
+    setDiaSelecionado(`${prefixoMes}01`);
+  }, [ano, mes, diaSelecionado, hojeIso]);
+
+  const opcoesCursos = useMemo(() => {
+    const mapa = new Map();
+    mapa.set("ADS", { codigo: "ADS", rotulo: "ADS" });
+    mapa.set("MIND", { codigo: "MIND", rotulo: "MIND" });
+
+    cursosApi.forEach((curso) => {
+      const codigo = String(curso?.codigo || curso?.sigla || "")
+        .trim()
+        .toUpperCase();
+      if (codigo) {
+        mapa.set(codigo, {
+          codigo,
+          rotulo: curso?.sigla || codigo,
+        });
+      }
+    });
+
+    return [
+      { codigo: "", rotulo: "Todos" },
+      ...Array.from(mapa.values()),
+    ];
+  }, [cursosApi]);
+
+  const anosDisponiveis = useMemo(() => {
+    const anoBase = hoje.getFullYear();
+    return [anoBase - 1, anoBase, anoBase + 1, anoBase + 2];
+  }, [hoje]);
+
+  const celulasMes = useMemo(() => gerarCelulasMes(ano, mes), [ano, mes]);
+
+  const eventosPorDia = useMemo(() => {
+    const mapa = new Map();
+    eventos.forEach((evento) => {
+      const data = evento?.dataEvento;
+      if (!data) {
+        return;
+      }
+      const lista = mapa.get(data) || [];
+      lista.push(evento);
+      mapa.set(data, lista);
+    });
+    return mapa;
+  }, [eventos]);
+
+  const eventosDoDia = useMemo(
+    () => eventosPorDia.get(diaSelecionado) || [],
+    [eventosPorDia, diaSelecionado]
+  );
+
+  const diasComEventosNoMes = useMemo(() => {
+    return Array.from(eventosPorDia.entries())
+      .sort(([dataA], [dataB]) => dataA.localeCompare(dataB))
+      .slice(0, 6);
+  }, [eventosPorDia]);
+
+  function irParaMesAnterior() {
+    if (mes === 1) {
+      setMes(12);
+      setAno((atual) => atual - 1);
+    } else {
+      setMes((atual) => atual - 1);
+    }
+  }
+
+  function irParaProximoMes() {
+    if (mes === 12) {
+      setMes(1);
+      setAno((atual) => atual + 1);
+    } else {
+      setMes((atual) => atual + 1);
+    }
+  }
+
+  function voltarParaHoje() {
+    const agora = new Date();
+    setAno(agora.getFullYear());
+    setMes(agora.getMonth() + 1);
+    setDiaSelecionado(obterHojeIso());
+  }
+
+  function tratarAlterarMes(evento) {
+    setMes(Number(evento.target.value));
+  }
+
+  function tratarAlterarAno(evento) {
+    setAno(Number(evento.target.value));
+  }
+
+  function tratarSelecionarCurso(codigo) {
+    setCursoCodigo(codigo);
+  }
+
+  function tratarSelecionarDia(dataIso) {
+    setDiaSelecionado(dataIso);
+  }
+
+  function tratarRecarregar() {
+    carregarAgenda();
+  }
+
+  function tratarIrAgendaTopo() {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <PublicNavbar
+        paginaAtual="agenda"
+        onIrInicio={onIrInicio}
+        onIrAgenda={tratarIrAgendaTopo}
+        onIrEntrar={onIrEntrar}
+      />
+
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+        {/* Cabeçalho da página */}
+        <section className="flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-6 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-[var(--color-primary)]">
+              Consulta Pública · Camadas 1, 2A e 2B
+            </p>
+            <h1 className="mt-1 font-[var(--font-display)] text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+              Agenda Pública do Mês
+            </h1>
+            <p className="mt-1.5 max-w-2xl text-sm text-[var(--text-secondary)]">
+              Acompanhe o calendário institucional, aulas e eventos públicos dos cursos
+              ativos do IFBA Campus Irecê sem precisar fazer login.
+            </p>
+          </div>
+
+          {/* Legenda de cores com rótulo textual explícito */}
+          <div
+            aria-label="Legenda de categorias de eventos"
+            className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[var(--text-secondary)] sm:text-sm"
+          >
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <span
+                aria-hidden="true"
+                className="h-3 w-3 rounded-sm bg-[var(--color-success)]"
+              />
+              <span>Confirmações / Institucional</span>
+            </span>
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <span
+                aria-hidden="true"
+                className="h-3 w-3 rounded-sm bg-[var(--color-warning)]"
+              />
+              <span>Alertas / Provas</span>
+            </span>
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <span
+                aria-hidden="true"
+                className="h-3 w-3 rounded-sm bg-[var(--color-danger)]"
+              />
+              <span>Eventos Estudantis</span>
+            </span>
+          </div>
+        </section>
+
+        {/* Barra de filtros: Mês/Ano + Curso */}
+        <section
+          aria-label="Controles de período e filtro por curso"
+          className="mt-6 flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-surface)] md:flex-row md:items-center md:justify-between"
+        >
+          {/* Navegação e seletores de mês e ano */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={irParaMesAnterior}
+              aria-label="Mês anterior"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-surface-alt)]"
+            >
+              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+            </button>
+
+            <label className="sr-only" htmlFor="filtro-mes-publico">
+              Mês
+            </label>
+            <select
+              id="filtro-mes-publico"
+              value={mes}
+              onChange={tratarAlterarMes}
+              className="min-h-[40px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm font-medium text-[var(--text-primary)]"
+            >
+              {MESES_PT_BR.map((nomeMes, indice) => (
+                <option key={nomeMes} value={indice + 1}>
+                  {nomeMes}
+                </option>
+              ))}
+            </select>
+
+            <label className="sr-only" htmlFor="filtro-ano-publico">
+              Ano
+            </label>
+            <select
+              id="filtro-ano-publico"
+              value={ano}
+              onChange={tratarAlterarAno}
+              className="min-h-[40px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm font-medium tabular-nums text-[var(--text-primary)]"
+            >
+              {anosDisponiveis.map((anoOpcao) => (
+                <option key={anoOpcao} value={anoOpcao}>
+                  {anoOpcao}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={irParaProximoMes}
+              aria-label="Próximo mês"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-surface-alt)]"
+            >
+              <ChevronRight aria-hidden="true" className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={voltarParaHoje}
+              className="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-surface-hover)]"
+            >
+              Hoje
+            </button>
+          </div>
+
+          {/* Filtro rápido de curso (Todos / ADS / MIND) + atualizar */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              role="group"
+              aria-label="Filtrar eventos por curso"
+              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-1"
+            >
+              {opcoesCursos.map((opcao) => {
+                const selecionado = cursoCodigo === opcao.codigo;
+                return (
+                  <button
+                    key={opcao.codigo || "TODOS"}
+                    type="button"
+                    onClick={() => tratarSelecionarCurso(opcao.codigo)}
+                    aria-pressed={selecionado}
+                    className={`min-h-[34px] whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 ${
+                      selecionado
+                        ? "bg-[var(--color-primary)] font-semibold text-[var(--text-on-primary)]"
+                        : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+                    }`}
+                  >
+                    {opcao.rotulo}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={tratarRecarregar}
+              disabled={carregando}
+              aria-label="Atualizar agenda do mês"
+              className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-surface-alt)] disabled:opacity-60"
+            >
+              <RefreshCw
+                aria-hidden="true"
+                className={`h-4 w-4 ${carregando ? "animate-spin" : ""}`}
+              />
+              <span className="hidden sm:inline">Atualizar</span>
+            </button>
+          </div>
+        </section>
+
+        {/* Aviso de erro de rede/API */}
+        {erro && (
+          <div
+            role="alert"
+            className="mt-6 flex flex-col items-start justify-between gap-3 rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] p-4 text-sm text-[var(--text-primary)] sm:flex-row sm:items-center"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-danger)]"
+              />
+              <p>{erro}</p>
+            </div>
+            <button
+              type="button"
+              onClick={tratarRecarregar}
+              className="inline-flex min-h-[36px] shrink-0 items-center rounded-lg border border-[var(--color-danger)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-alt)]"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        )}
+
+        {/* Grade Mensal + Lista detalhada do dia selecionado */}
+        <section className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          {/* Grade mensal (8 colunas) */}
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-surface)] sm:p-5 lg:col-span-8">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2 className="font-[var(--font-display)] text-lg font-bold text-[var(--text-primary)]">
+                {MESES_PT_BR[mes - 1]} de {ano}
+              </h2>
+              <span className="text-xs font-medium tabular-nums text-[var(--text-muted)]">
+                {carregando
+                  ? "Carregando eventos..."
+                  : `${eventos.length} ${
+                      eventos.length === 1 ? "evento no mês" : "eventos no mês"
+                    }`}
+              </span>
+            </div>
+
+            {/* Cabeçalho dos dias da semana */}
+            <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-[var(--text-muted)]">
+              {DIAS_SEMANA.map((diaNome) => (
+                <div key={diaNome} className="py-1.5">
+                  {diaNome}
+                </div>
+              ))}
+            </div>
+
+            {/* Células do calendário */}
+            {carregando ? (
+              <div
+                aria-busy="true"
+                className="mt-1 grid grid-cols-7 gap-1.5"
+              >
+                {Array.from({ length: 35 }).map((_, indice) => (
+                  <div
+                    key={indice}
+                    className="h-20 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] sm:h-24"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="mt-1 grid grid-cols-7 gap-1.5">
+                {celulasMes.map((celula, indice) => {
+                  if (!celula) {
+                    return (
+                      <div
+                        key={`vazio-${indice}`}
+                        aria-hidden="true"
+                        className="h-20 rounded-xl bg-[var(--bg-surface-alt)]/40 sm:h-24"
+                      />
+                    );
+                  }
+
+                  const listaDia = eventosPorDia.get(celula.iso) || [];
+                  const selecionado = celula.iso === diaSelecionado;
+                  const ehHoje = celula.iso === hojeIso;
+
+                  return (
+                    <button
+                      key={celula.iso}
+                      type="button"
+                      onClick={() => tratarSelecionarDia(celula.iso)}
+                      aria-pressed={selecionado}
+                      aria-label={`${celula.dia} de ${MESES_PT_BR[mes - 1]} de ${ano}, ${listaDia.length} ${
+                        listaDia.length === 1 ? "evento" : "eventos"
+                      }`}
+                      className={`flex h-20 flex-col items-stretch justify-between rounded-xl border p-1.5 text-left transition-colors duration-150 sm:h-24 sm:p-2 ${
+                        selecionado
+                          ? "border-[var(--color-primary)] bg-[var(--color-sage-soft)]"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-alt)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-semibold tabular-nums ${
+                            ehHoje
+                              ? "bg-[var(--color-primary)] text-[var(--text-on-primary)]"
+                              : "text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {celula.dia}
+                        </span>
+                        {listaDia.length > 0 && (
+                          <span className="text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
+                            {listaDia.length}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Marcadores coloridos por tipo de evento */}
+                      <div className="flex flex-col gap-1 overflow-hidden">
+                        {/* Mobile: marcadores compactos */}
+                        <div className="flex flex-wrap items-center gap-1 sm:hidden">
+                          {listaDia.slice(0, 4).map((evento) => {
+                            const categoria = classificarCategoriaVisual(evento);
+                            return (
+                              <span
+                                key={evento.id}
+                                aria-hidden="true"
+                                className={`h-2 w-2 rounded-sm ${categoria.classeMarcador}`}
+                              />
+                            );
+                          })}
+                        </div>
+
+                        {/* Desktop: faixas legíveis com marcador de cor */}
+                        <div className="hidden sm:flex sm:flex-col sm:gap-1">
+                          {listaDia.slice(0, 2).map((evento) => {
+                            const categoria = classificarCategoriaVisual(evento);
+                            return (
+                              <span
+                                key={evento.id}
+                                className={`flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] font-medium text-[var(--text-primary)] ${categoria.classeFundo}`}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={`h-2 w-2 shrink-0 rounded-xs ${categoria.classeMarcador}`}
+                                />
+                                <span className="truncate">{evento.titulo}</span>
+                              </span>
+                            );
+                          })}
+                          {listaDia.length > 2 && (
+                            <span className="px-1 text-[10px] font-medium text-[var(--text-muted)]">
+                              +{listaDia.length - 2} mais
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Lista detalhada do dia selecionado (4 colunas) */}
+          <aside
+            aria-label="Detalhes dos eventos do dia selecionado"
+            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-4"
+          >
+            <div className="border-b border-[var(--border-subtle)] pb-4">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--color-primary)]">
+                <CalendarDays aria-hidden="true" className="h-4 w-4" />
+                <span>Dia selecionado</span>
+              </div>
+              <h3 className="mt-1.5 font-[var(--font-display)] text-lg font-bold capitalize text-[var(--text-primary)]">
+                {formatarDataPorExtenso(diaSelecionado)}
+              </h3>
+              <p className="mt-1 text-xs tabular-nums text-[var(--text-muted)]">
+                {eventosDoDia.length}{" "}
+                {eventosDoDia.length === 1
+                  ? "registro público nesta data"
+                  : "registros públicos nesta data"}
+              </p>
+            </div>
+
+            {carregando ? (
+              <div className="mt-4 space-y-3">
+                {[1, 2, 3].map((item) => (
+                  <div
+                    key={item}
+                    className="h-20 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]"
+                  />
+                ))}
+              </div>
+            ) : eventosDoDia.length === 0 ? (
+              <div className="mt-5">
+                <p className="text-sm text-[var(--text-secondary)]">
+                  Nenhum evento público registrado para esta data com o filtro atual.
+                </p>
+
+                {diasComEventosNoMes.length > 0 && (
+                  <div className="mt-6 border-t border-[var(--border-subtle)] pt-4">
+                    <p className="text-xs font-semibold text-[var(--text-muted)]">
+                      Datas com eventos em {MESES_PT_BR[mes - 1]}
+                    </p>
+                    <ul className="mt-2.5 space-y-1.5">
+                      {diasComEventosNoMes.map(([dataIso, lista]) => (
+                        <li key={dataIso}>
+                          <button
+                            type="button"
+                            onClick={() => tratarSelecionarDia(dataIso)}
+                            className="flex w-full items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-2 text-left text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--bg-surface-hover)]"
+                          >
+                            <span className="capitalize">
+                              {formatarDataPorExtenso(dataIso)}
+                            </span>
+                            <span className="shrink-0 font-semibold tabular-nums text-[var(--color-primary)]">
+                              {lista.length}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <ul className="mt-4 divide-y divide-[var(--border-subtle)]">
+                {eventosDoDia.map((evento) => {
+                  const categoria = classificarCategoriaVisual(evento);
+                  const rotuloCamada =
+                    ROTULOS_CAMADA[evento.camada] || evento.camada || "Agenda pública";
+                  const rotuloStatus =
+                    ROTULOS_STATUS[evento.status] || evento.status || "Confirmado";
+
+                  return (
+                    <li key={evento.id} className="py-4 first:pt-0 last:pb-0">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                          <span
+                            aria-hidden="true"
+                            className={`h-2.5 w-2.5 rounded-xs ${categoria.classeMarcador}`}
+                          />
+                          <span>{categoria.rotulo}</span>
+                        </span>
+
+                        {evento.faixaHorarioCodigo && (
+                          <span className="inline-flex items-center gap-1 font-[var(--font-mono)] text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
+                            <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                            <span>{evento.faixaHorarioCodigo}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <h4 className="mt-1.5 font-[var(--font-display)] text-sm font-bold text-[var(--text-primary)]">
+                        {evento.titulo}
+                      </h4>
+
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
+                        <span>{rotuloCamada}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{evento.cursoCodigo || "Campus"}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{rotuloStatus}</span>
+                      </div>
+
+                      {evento.cursoNome && (
+                        <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                          {evento.cursoNome}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </aside>
+        </section>
+      </main>
+    </div>
+  );
+}

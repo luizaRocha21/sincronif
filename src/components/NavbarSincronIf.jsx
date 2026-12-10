@@ -56,13 +56,13 @@ export default function NavbarSincronIf({
   }
 
   return (
-    <header className="sticky top-0 z-30 bg-[#1B5E3A] text-white border-b border-white/10">
+    <header className="sticky top-0 z-30 bg-[var(--bg-surface)] text-[var(--text-primary)] border-b border-[var(--border-subtle)] shadow-[var(--shadow-surface)]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
         {/* Zona 1: Marca institucional */}
         <a
           href="#docente"
           onClick={handleIrParaInicio}
-          className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white rounded"
+          className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-[var(--text-primary)] whitespace-nowrap shrink-0 rounded"
           aria-label="SincronIF — Página inicial"
         >
           <svg
@@ -71,7 +71,7 @@ export default function NavbarSincronIf({
             viewBox="0 0 24 24"
             fill="none"
             aria-hidden="true"
-            className="shrink-0"
+            className="shrink-0 text-[var(--color-primary)]"
           >
             <rect x="3" y="3" width="7" height="7" rx="1.5" fill="currentColor" />
             <rect
@@ -112,10 +112,10 @@ export default function NavbarSincronIf({
                 type="button"
                 onClick={() => handleSelecionarLink(link.id)}
                 aria-current={ativo ? "page" : undefined}
-                className={`min-h-[44px] inline-flex items-center border-b-2 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                className={`min-h-[44px] inline-flex items-center border-b-2 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                   ativo
-                    ? "border-white text-white"
-                    : "border-transparent text-white/80 hover:text-white hover:border-white/40"
+                    ? "border-[var(--color-primary)] text-[var(--text-primary)] font-semibold"
+                    : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                 }`}
               >
                 {link.rotulo}
@@ -129,7 +129,7 @@ export default function NavbarSincronIf({
           <button
             type="button"
             onClick={handleAcaoPrincipal}
-            className="min-h-[40px] px-3.5 sm:px-4 py-2 rounded-lg bg-white text-[#1B5E3A] text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#EEF5F1] active:scale-[0.99] transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="min-h-[40px] px-3.5 sm:px-4 py-2 rounded-xl bg-[var(--color-primary)] text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center gap-2 hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {autenticado ? (
               <>

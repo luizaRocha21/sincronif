@@ -58,19 +58,21 @@ export async function apiRequest(endpoint, options = {}) {
   const normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   const url = `${API_BASE_URL}${normalizedEndpoint}`;
 
+  const { omitirAuth = false, ...fetchOptions } = options;
+
   const headers = {
     Accept: "application/json",
-    ...(options.headers || {}),
+    ...(fetchOptions.headers || {}),
   };
 
-  if (authTokenEmMemoria && !headers.Authorization) {
+  if (!omitirAuth && authTokenEmMemoria && !headers.Authorization) {
     headers.Authorization = `Bearer ${authTokenEmMemoria}`;
   }
 
   if (
-    options.body !== undefined &&
-    options.body !== null &&
-    !(options.body instanceof FormData) &&
+    fetchOptions.body !== undefined &&
+    fetchOptions.body !== null &&
+    !(fetchOptions.body instanceof FormData) &&
     !headers["Content-Type"]
   ) {
     headers["Content-Type"] = "application/json";
@@ -79,7 +81,7 @@ export async function apiRequest(endpoint, options = {}) {
   let response;
   try {
     response = await fetch(url, {
-      ...options,
+      ...fetchOptions,
       headers,
     });
   } catch {
@@ -148,11 +150,39 @@ function montarQueryString(parametros = {}) {
   return query ? `?${query}` : "";
 }
 
+// --- Agenda Mensal Pública (somente leitura, sem token Bearer) ---
+export function listarAgendaPublicaMes(ano, mes, cursoCodigo) {
+  return apiRequest(
+    `/public/agenda-mes${montarQueryString({ ano, mes, cursoCodigo })}`,
+    {
+      method: "GET",
+      omitirAuth: true,
+    }
+  );
+}
+
 // --- Autenticação ---
 export function autenticarUsuario(credenciais) {
   return apiRequest("/auth/login", {
     method: "POST",
     body: JSON.stringify(credenciais),
+    omitirAuth: true,
+  });
+}
+
+export function registrarUsuario(payload) {
+  return apiRequest("/auth/register", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    omitirAuth: true,
+  });
+}
+
+export function autenticarComGoogle(idToken) {
+  return apiRequest("/auth/google", {
+    method: "POST",
+    body: JSON.stringify({ idToken }),
+    omitirAuth: true,
   });
 }
 
@@ -381,7 +411,10 @@ const api = {
   definirTokenAutenticacao,
   obterTokenAutenticacao,
   apiRequest,
+  listarAgendaPublicaMes,
   autenticarUsuario,
+  registrarUsuario,
+  autenticarComGoogle,
   validarSessaoAtual,
   listarUsuarios,
   buscarUsuarioPorId,

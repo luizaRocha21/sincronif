@@ -21,54 +21,54 @@ const API_BASE_URL = (
 const BADGES_NEGOCIACAO = {
   ABERTA: {
     texto: "Aberta",
-    classe: "bg-amber-50 text-amber-800 border-amber-200",
+    classe: "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]",
   },
   EM_DIALOGO: {
     texto: "Em diálogo",
-    classe: "bg-sky-50 text-sky-800 border-sky-200",
+    classe: "bg-[var(--bg-surface-muted)] text-[var(--text-primary)] border-[var(--border-strong)]",
   },
   ESCALADA_COORDENACAO: {
     texto: "Escalada coordenação",
-    classe: "bg-red-50 text-red-700 border-red-200",
+    classe: "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]",
   },
   ACORDO_ESTABELECIDO: {
     texto: "Acordo estabelecido",
-    classe: "bg-[#EEF5F1] text-[#14482C] border-[#1B5E3A]/25",
+    classe: "bg-[var(--color-success-soft)] text-[var(--text-primary)] border-[var(--color-success)]",
   },
   RESOLVIDA: {
     texto: "Resolvida",
-    classe: "bg-[#EEF5F1] text-[#14482C] border-[#1B5E3A]/25",
+    classe: "bg-[var(--color-success-soft)] text-[var(--text-primary)] border-[var(--color-success)]",
   },
   ENCERRADA_SEM_ACORDO: {
     texto: "Encerrada sem acordo",
-    classe: "bg-slate-100 text-slate-700 border-slate-200",
+    classe: "bg-[var(--bg-surface-muted)] text-[var(--text-muted)] border-[var(--border-subtle)]",
   },
 };
 
 const BADGES_FLUXO = {
   PENDENTE_TURMA: {
     texto: "Pendente turma",
-    classe: "bg-amber-50 text-amber-800 border-amber-200",
+    classe: "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]",
   },
   PENDENTE_DOCENTE: {
     texto: "Pendente docente",
-    classe: "bg-amber-50 text-amber-800 border-amber-200",
+    classe: "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]",
   },
   PENDENTE_COORDENACAO: {
     texto: "Pendente coordenação",
-    classe: "bg-sky-50 text-sky-800 border-sky-200",
+    classe: "bg-[var(--bg-surface-muted)] text-[var(--text-primary)] border-[var(--border-strong)]",
   },
   APROVADA: {
     texto: "Aprovada",
-    classe: "bg-[#EEF5F1] text-[#14482C] border-[#1B5E3A]/25",
+    classe: "bg-[var(--color-success-soft)] text-[var(--text-primary)] border-[var(--color-success)]",
   },
   REJEITADA: {
     texto: "Recusada",
-    classe: "bg-red-50 text-red-700 border-red-200",
+    classe: "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]",
   },
   CANCELADA: {
     texto: "Cancelada",
-    classe: "bg-slate-100 text-slate-600 border-slate-200",
+    classe: "bg-[var(--bg-surface-muted)] text-[var(--text-muted)] border-[var(--border-subtle)]",
   },
 };
 
@@ -637,11 +637,11 @@ export default function CentralMediacaoDocente({ token = null }) {
   function renderizarBadge(mapa, valor) {
     const cfg = mapa[valor] || {
       texto: valor || "Indefinido",
-      classe: "bg-slate-100 text-slate-700 border-slate-200",
+      classe: "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
     };
     return (
       <span
-        className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-medium whitespace-nowrap ${cfg.classe}`}
+        className={`inline-flex items-center px-2.5 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap ${cfg.classe}`}
       >
         {cfg.texto}
       </span>
@@ -651,15 +651,15 @@ export default function CentralMediacaoDocente({ token = null }) {
   return (
     <section
       aria-label="Central de Mediação Docente"
-      className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-6"
+      className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 space-y-6 shadow-[var(--shadow-surface)]"
     >
       {/* Cabeçalho e abas principais */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-200">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-[var(--border-subtle)]">
         <div>
-          <h2 className="text-lg sm:text-xl font-semibold text-slate-900 tracking-tight">
+          <h2 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-tight">
             Central de Mediação Docente
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             Resolva conflitos de datas em diálogo contextualizado e gerencie reposições e acordos de liberação.
           </p>
         </div>
@@ -667,17 +667,17 @@ export default function CentralMediacaoDocente({ token = null }) {
         <div
           role="tablist"
           aria-label="Abas da Central de Mediação Docente"
-          className="inline-flex items-center p-1 rounded-lg bg-slate-100 self-start"
+          className="inline-flex items-center p-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] self-start"
         >
           <button
             type="button"
             role="tab"
             aria-selected={abaInterna === "NEGOCIACOES"}
             onClick={() => handleSelecionarAbaInterna("NEGOCIACOES")}
-            className={`min-h-[40px] px-4 py-1.5 rounded-md text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`min-h-[40px] px-4 py-1.5 rounded-lg text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               abaInterna === "NEGOCIACOES"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-[var(--color-primary)] text-[var(--text-on-primary)] font-semibold"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
             }`}
           >
             <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -689,10 +689,10 @@ export default function CentralMediacaoDocente({ token = null }) {
             role="tab"
             aria-selected={abaInterna === "REPOSICOES"}
             onClick={() => handleSelecionarAbaInterna("REPOSICOES")}
-            className={`min-h-[40px] px-4 py-1.5 rounded-md text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`min-h-[40px] px-4 py-1.5 rounded-lg text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               abaInterna === "REPOSICOES"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-[var(--color-primary)] text-[var(--text-on-primary)] font-semibold"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
             }`}
           >
             <CalendarClock className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -708,7 +708,7 @@ export default function CentralMediacaoDocente({ token = null }) {
             <div className="flex items-center gap-2">
               <label
                 htmlFor="filtro-status-negociacao"
-                className="text-xs font-medium text-slate-600"
+                className="text-xs font-medium text-[var(--text-muted)]"
               >
                 Status
               </label>
@@ -716,7 +716,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                 id="filtro-status-negociacao"
                 value={filtroStatusNegociacao}
                 onChange={handleAlterarFiltroStatusNegociacao}
-                className="min-h-[40px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800"
+                className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)]"
               >
                 <option value="TODOS">Todos os status</option>
                 <option value="ABERTA">Abertas</option>
@@ -732,7 +732,7 @@ export default function CentralMediacaoDocente({ token = null }) {
               type="button"
               onClick={carregarNegociacoes}
               disabled={carregandoNegociacoes}
-              className="min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${
@@ -747,9 +747,9 @@ export default function CentralMediacaoDocente({ token = null }) {
           {avisoNegociacoes && (
             <div
               role="status"
-              className="rounded-lg border border-[#1B5E3A]/30 bg-[#EEF5F1] px-4 py-3 text-sm text-[#14482C] flex items-center gap-2"
+              className="rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-center gap-2"
             >
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-[#1B5E3A]" aria-hidden="true" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--color-success)]" aria-hidden="true" />
               <span>{avisoNegociacoes}</span>
             </div>
           )}
@@ -757,17 +757,17 @@ export default function CentralMediacaoDocente({ token = null }) {
           {erroNegociacoes && (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-center gap-2"
+              className="rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-center gap-2"
             >
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+              <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)]" aria-hidden="true" />
               <span>{erroNegociacoes}</span>
             </div>
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Lista lateral de threads */}
-            <div className="lg:col-span-5 border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-4 py-3 bg-[#F7F9F8] border-b border-slate-200 flex items-center justify-between text-xs font-semibold text-slate-600">
+            <div className="lg:col-span-5 border border-[var(--border-subtle)] rounded-xl overflow-hidden bg-[var(--bg-surface)]">
+              <div className="px-4 py-3 bg-[var(--bg-surface-muted)] border-b border-[var(--border-subtle)] flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
                 <span>Threads de conflito</span>
                 <span className="font-mono tabular-nums">{negociacoes.length}</span>
               </div>
@@ -775,15 +775,15 @@ export default function CentralMediacaoDocente({ token = null }) {
               {carregandoNegociacoes ? (
                 <div className="p-4 space-y-3 animate-pulse">
                   {[1, 2, 3].map((idx) => (
-                    <div key={idx} className="h-16 bg-slate-100 rounded-lg" />
+                    <div key={idx} className="h-16 bg-[var(--bg-surface-muted)] rounded-lg" />
                   ))}
                 </div>
               ) : negociacoes.length === 0 ? (
-                <div className="p-6 text-center text-sm text-slate-600">
+                <div className="p-6 text-center text-sm text-[var(--text-muted)]">
                   Nenhuma negociação de conflito encontrada para o filtro atual.
                 </div>
               ) : (
-                <ul className="divide-y divide-slate-200 max-h-[540px] overflow-y-auto">
+                <ul className="divide-y divide-[var(--border-subtle)] max-h-[540px] overflow-y-auto">
                   {negociacoes.map((neg) => {
                     const selecionada = neg.id === negociacaoSelecionadaId;
                     return (
@@ -793,25 +793,25 @@ export default function CentralMediacaoDocente({ token = null }) {
                           onClick={() => handleSelecionarNegociacao(neg.id)}
                           className={`w-full p-4 text-left transition-colors cursor-pointer space-y-1.5 ${
                             selecionada
-                              ? "bg-[#EEF5F1]"
-                              : "bg-white hover:bg-slate-50"
+                              ? "bg-[var(--color-sage-soft)]"
+                              : "bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)]"
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-mono tabular-nums font-semibold text-slate-700">
+                            <span className="text-xs font-mono tabular-nums font-semibold text-[var(--text-secondary)]">
                               Thread #{neg.id} · Evento #{neg.evento_principal_id}
                             </span>
                             {renderizarBadge(BADGES_NEGOCIACAO, neg.status)}
                           </div>
-                          <p className="text-sm font-medium text-slate-900 line-clamp-2">
+                          <p className="text-sm font-medium text-[var(--text-primary)] line-clamp-2">
                             {neg.motivo_conflito}
                           </p>
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-mono tabular-nums">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-mono tabular-nums">
                             <span>Conflito: {formatarDataBr(neg.data_conflito)}</span>
                             {neg.nova_data_proposta && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="text-[#1B5E3A] font-medium">
+                                <span className="text-[var(--color-primary)] font-semibold">
                                   Proposta: {formatarDataBr(neg.nova_data_proposta)}
                                 </span>
                               </>
@@ -826,17 +826,17 @@ export default function CentralMediacaoDocente({ token = null }) {
             </div>
 
             {/* Thread de mensagens + Conclusão transacional */}
-            <div className="lg:col-span-7 border border-slate-200 rounded-lg bg-[#F7F9F8] flex flex-col">
+            <div className="lg:col-span-7 border border-[var(--border-subtle)] rounded-xl bg-[var(--bg-surface-muted)] flex flex-col overflow-hidden">
               {!negociacaoSelecionada ? (
-                <div className="p-10 text-center text-sm text-slate-600">
+                <div className="p-10 text-center text-sm text-[var(--text-muted)]">
                   Selecione uma negociação ao lado para visualizar o diálogo e registrar propostas.
                 </div>
               ) : (
                 <>
-                  <div className="p-4 bg-white border-b border-slate-200 flex flex-wrap items-start justify-between gap-3">
+                  <div className="p-4 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-mono tabular-nums">
-                        <span className="font-semibold text-slate-800">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-mono tabular-nums">
+                        <span className="font-semibold text-[var(--text-primary)]">
                           Negociação #{negociacaoSelecionada.id}
                         </span>
                         <span aria-hidden="true">·</span>
@@ -849,7 +849,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                             : ""}
                         </span>
                       </div>
-                      <h3 className="text-sm font-semibold text-slate-900">
+                      <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                         {negociacaoSelecionada.motivo_conflito}
                       </h3>
                     </div>
@@ -865,7 +865,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                         <button
                           type="button"
                           onClick={() => setMostrarConclusao((v) => !v)}
-                          className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[#1B5E3A] bg-[#EEF5F1] hover:bg-[#DFECE4] text-[#14482C] text-xs font-semibold whitespace-nowrap cursor-pointer"
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--color-primary)] bg-[var(--color-sage-soft)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)] text-xs font-semibold whitespace-nowrap cursor-pointer"
                         >
                           {mostrarConclusao ? "Fechar conclusão" : "Concluir negociação"}
                         </button>
@@ -877,16 +877,16 @@ export default function CentralMediacaoDocente({ token = null }) {
                   {mostrarConclusao && (
                     <form
                       onSubmit={handleConcluirNegociacao}
-                      className="p-4 bg-white border-b border-slate-200 space-y-3"
+                      className="p-4 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] space-y-3"
                     >
-                      <p className="text-xs font-semibold text-slate-900">
+                      <p className="text-xs font-semibold text-[var(--text-primary)]">
                         Encerramento transacional (atualiza status dos eventos em EM_ALINHAMENTO)
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                           <label
                             htmlFor="concluir-status-neg"
-                            className="block text-xs font-medium text-slate-700 mb-1"
+                            className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                           >
                             Resultado da negociação
                           </label>
@@ -894,7 +894,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                             id="concluir-status-neg"
                             value={statusFinalNegociacao}
                             onChange={(e) => setStatusFinalNegociacao(e.target.value)}
-                            className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs"
+                            className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
                           >
                             <option value="ACORDO_ESTABELECIDO">Acordo estabelecido</option>
                             <option value="RESOLVIDA">Resolvida</option>
@@ -905,7 +905,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                         <div>
                           <label
                             htmlFor="concluir-status-ev"
-                            className="block text-xs font-medium text-slate-700 mb-1"
+                            className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                           >
                             Novo status do evento
                           </label>
@@ -913,7 +913,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                             id="concluir-status-ev"
                             value={statusEventoPrincipal}
                             onChange={(e) => setStatusEventoPrincipal(e.target.value)}
-                            className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs"
+                            className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
                           >
                             <option value="CONFIRMADO">Confirmado</option>
                             <option value="REMARCADO">Remarcado</option>
@@ -924,7 +924,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                         <div>
                           <label
                             htmlFor="concluir-nova-data"
-                            className="block text-xs font-medium text-slate-700 mb-1"
+                            className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                           >
                             Nova data (se remarcado)
                           </label>
@@ -935,7 +935,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                             onChange={(e) =>
                               setNovaDataEventoPrincipal(e.target.value)
                             }
-                            className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono tabular-nums"
+                            className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono tabular-nums text-[var(--text-primary)]"
                           />
                         </div>
                       </div>
@@ -943,7 +943,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                       <div>
                         <label
                           htmlFor="concluir-parecer"
-                          className="block text-xs font-medium text-slate-700 mb-1"
+                          className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                         >
                           Parecer oficial de encerramento (opcional)
                         </label>
@@ -953,7 +953,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                           value={parecerConclusao}
                           onChange={(e) => setParecerConclusao(e.target.value)}
                           placeholder="Resumo do consenso firmado entre os docentes"
-                          className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
+                          className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                         />
                       </div>
 
@@ -961,14 +961,14 @@ export default function CentralMediacaoDocente({ token = null }) {
                         <button
                           type="button"
                           onClick={() => setMostrarConclusao(false)}
-                          className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 cursor-pointer"
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
                         >
                           Cancelar
                         </button>
                         <button
                           type="submit"
                           disabled={concluindoNegociacao}
-                          className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                          className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 text-[var(--text-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           {concluindoNegociacao ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -985,25 +985,25 @@ export default function CentralMediacaoDocente({ token = null }) {
                   <div className="p-4 space-y-3 max-h-[340px] overflow-y-auto">
                     {carregandoMensagens ? (
                       <div className="space-y-2 animate-pulse">
-                        <div className="h-14 bg-white rounded-lg" />
-                        <div className="h-14 bg-white rounded-lg" />
+                        <div className="h-14 bg-[var(--bg-surface)] rounded-lg" />
+                        <div className="h-14 bg-[var(--bg-surface)] rounded-lg" />
                       </div>
                     ) : mensagens.length === 0 ? (
-                      <p className="text-xs text-slate-500 text-center py-6">
+                      <p className="text-xs text-[var(--text-muted)] text-center py-6">
                         Nenhuma mensagem registrada ainda nesta negociação.
                       </p>
                     ) : (
                       mensagens.map((msg) => (
                         <div
                           key={msg.id}
-                          className={`p-3.5 rounded-lg border space-y-1 ${
+                          className={`p-3.5 rounded-xl border space-y-1 ${
                             msg.eh_proposta_oficial
-                              ? "border-[#1B5E3A]/30 bg-[#EEF5F1]"
-                              : "border-slate-200 bg-white"
+                              ? "border-[var(--color-primary)] bg-[var(--color-sage-soft)]"
+                              : "border-[var(--border-subtle)] bg-[var(--bg-surface)]"
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                            <span className="font-mono font-semibold text-slate-700">
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                            <span className="font-mono font-semibold text-[var(--text-secondary)]">
                               Usuário #{msg.autor_usuario_id}
                               {msg.eh_proposta_oficial
                                 ? " · Proposta oficial"
@@ -1013,9 +1013,9 @@ export default function CentralMediacaoDocente({ token = null }) {
                               {formatarDataHoraBr(msg.criado_em)}
                             </span>
                           </div>
-                          <p className="text-sm text-slate-900">{msg.conteudo}</p>
+                          <p className="text-sm text-[var(--text-primary)]">{msg.conteudo}</p>
                           {msg.data_proposta_alternativa && (
-                            <p className="text-xs font-mono tabular-nums text-[#14482C] font-medium">
+                            <p className="text-xs font-mono tabular-nums text-[var(--color-primary)] font-semibold">
                               Data alternativa proposta:{" "}
                               {formatarDataBr(msg.data_proposta_alternativa)}
                             </p>
@@ -1030,12 +1030,12 @@ export default function CentralMediacaoDocente({ token = null }) {
                     <form
                       onSubmit={handleEnviarMensagem}
                       noValidate
-                      className="p-4 bg-white border-t border-slate-200 space-y-3"
+                      className="p-4 bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] space-y-3"
                     >
                       <div>
                         <label
                           htmlFor="nova-mensagem-thread"
-                          className="block text-xs font-medium text-slate-700 mb-1"
+                          className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                         >
                           Nova mensagem ou contraproposta
                         </label>
@@ -1050,14 +1050,14 @@ export default function CentralMediacaoDocente({ token = null }) {
                             }
                           }}
                           placeholder="Escreva sua proposta de ajuste de data ou horário..."
-                          className={`w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus:outline-none ${
+                          className={`w-full rounded-lg border px-3 py-2 text-sm text-[var(--text-primary)] bg-[var(--bg-surface)] placeholder:text-[var(--text-muted)] ${
                             errosCamposMensagem.conteudo
-                              ? "border-red-500"
-                              : "border-slate-300 focus:border-[#1B5E3A]"
+                              ? "border-[var(--color-danger)]"
+                              : "border-[var(--border-subtle)] focus:border-[var(--color-primary)]"
                           }`}
                         />
                         {errosCamposMensagem.conteudo && (
-                          <p className="mt-1 text-xs font-medium text-red-700">
+                          <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
                             {errosCamposMensagem.conteudo}
                           </p>
                         )}
@@ -1072,16 +1072,16 @@ export default function CentralMediacaoDocente({ token = null }) {
                             onChange={(e) =>
                               setDataPropostaAlternativa(e.target.value)
                             }
-                            className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono tabular-nums"
+                            className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono tabular-nums text-[var(--text-primary)]"
                           />
-                          <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                          <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={ehPropostaOficial}
                               onChange={(e) =>
                                 setEhPropostaOficial(e.target.checked)
                               }
-                              className="h-4 w-4 rounded border-slate-300 accent-[#1B5E3A]"
+                              className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                             />
                             <span>Marcar como proposta oficial</span>
                           </label>
@@ -1090,7 +1090,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                         <button
                           type="submit"
                           disabled={enviandoMensagem}
-                          className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 text-[var(--text-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                         >
                           {enviandoMensagem ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -1115,9 +1115,9 @@ export default function CentralMediacaoDocente({ token = null }) {
           {avisoReposicoes && (
             <div
               role="status"
-              className="rounded-lg border border-[#1B5E3A]/30 bg-[#EEF5F1] px-4 py-3 text-sm text-[#14482C] flex items-center gap-2"
+              className="rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-center gap-2"
             >
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-[#1B5E3A]" aria-hidden="true" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--color-success)]" aria-hidden="true" />
               <span>{avisoReposicoes}</span>
             </div>
           )}
@@ -1125,15 +1125,15 @@ export default function CentralMediacaoDocente({ token = null }) {
           {erroReposicoes && (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-center gap-2"
+              className="rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-center gap-2"
             >
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+              <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)]" aria-hidden="true" />
               <span>{erroReposicoes}</span>
             </div>
           )}
 
           {/* Bloco 1: Ranking determinístico VERDE / AMARELO */}
-          <div className="border border-slate-200 rounded-lg p-4 bg-[#F7F9F8] space-y-4">
+          <div className="border border-[var(--border-subtle)] rounded-xl p-4 bg-[var(--bg-surface-muted)] space-y-4">
             <form
               onSubmit={handleCalcularOpcoesReposicao}
               className="flex flex-col md:flex-row md:items-end gap-3"
@@ -1141,7 +1141,7 @@ export default function CentralMediacaoDocente({ token = null }) {
               <div className="flex-1">
                 <label
                   htmlFor="sessao-origem-reposicao"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+                  className="block text-xs font-semibold text-[var(--text-secondary)] mb-1"
                 >
                   Ranking de slots para reposição (VERDE / AMARELO)
                 </label>
@@ -1149,7 +1149,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                   id="sessao-origem-reposicao"
                   value={sessaoOrigemId}
                   onChange={(e) => setSessaoOrigemId(e.target.value)}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)]"
                 >
                   <option value="">Selecione a sessão de aula a repor</option>
                   {sessoesOrigem.map((sessao) => (
@@ -1164,7 +1164,7 @@ export default function CentralMediacaoDocente({ token = null }) {
               <button
                 type="submit"
                 disabled={calculandoOpcoes || !sessaoOrigemId}
-                className="min-h-[42px] px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[42px] px-4 py-2 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-50 text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {calculandoOpcoes ? (
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -1176,15 +1176,15 @@ export default function CentralMediacaoDocente({ token = null }) {
             </form>
 
             {erroOpcoes && (
-              <p className="text-xs font-medium text-red-700">{erroOpcoes}</p>
+              <p className="text-xs font-medium text-[var(--color-danger)]">{erroOpcoes}</p>
             )}
 
             {opcoesReposicao && (
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                   <span>
                     Janela:{" "}
-                    <strong className="font-mono tabular-nums text-slate-800">
+                    <strong className="font-mono tabular-nums text-[var(--text-primary)]">
                       {formatarDataBr(opcoesReposicao.data_inicio_janela)} –{" "}
                       {formatarDataBr(opcoesReposicao.data_fim_janela)}
                     </strong>
@@ -1201,24 +1201,24 @@ export default function CentralMediacaoDocente({ token = null }) {
                     {opcoesReposicao.opcoes.map((opcao, idx) => (
                       <div
                         key={`${opcao.data}-${opcao.faixa_horario_id}-${idx}`}
-                        className="p-3.5 rounded-lg border border-slate-200 bg-white space-y-1.5"
+                        className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-mono tabular-nums font-semibold text-slate-900">
+                          <span className="text-xs font-mono tabular-nums font-semibold text-[var(--text-primary)]">
                             {formatarDataBr(opcao.data)} ({opcao.dia_semana})
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold font-mono tabular-nums ${
+                            className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold font-mono tabular-nums text-[var(--text-primary)] ${
                               opcao.classificacao === "VERDE"
-                                ? "bg-[#EEF5F1] text-[#14482C] border-[#1B5E3A]/25"
-                                : "bg-amber-50 text-amber-800 border-amber-200"
+                                ? "bg-[var(--color-success-soft)] border-[var(--color-success)]"
+                                : "bg-[var(--color-warning-soft)] border-[var(--color-warning)]"
                             }`}
                           >
                             {opcao.classificacao} · {opcao.score}/100
                           </span>
                         </div>
 
-                        <p className="text-xs text-slate-700 font-mono tabular-nums">
+                        <p className="text-xs text-[var(--text-secondary)] font-mono tabular-nums">
                           {opcao.faixa_horario_codigo}{" "}
                           {opcao.hora_inicio
                             ? `(${formatarHoraCurta(opcao.hora_inicio)}–${formatarHoraCurta(
@@ -1232,7 +1232,7 @@ export default function CentralMediacaoDocente({ token = null }) {
 
                         {Array.isArray(opcao.motivos) &&
                           opcao.motivos.length > 0 && (
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-[var(--text-muted)]">
                               {opcao.motivos.join(" · ")}
                             </p>
                           )}
@@ -1240,7 +1240,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-[var(--text-muted)]">
                     Nenhuma opção VERDE ou AMARELO disponível nesta janela.
                   </p>
                 )}
@@ -1252,10 +1252,10 @@ export default function CentralMediacaoDocente({ token = null }) {
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-[var(--text-primary)]">
                   Acordos de Liberação (nível AMARELO)
                 </h3>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[var(--text-muted)]">
                   Ao aceitar a liberação, o sistema cria automaticamente a sessão REPOSICAO e notifica os envolvidos.
                 </p>
               </div>
@@ -1263,7 +1263,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                 type="button"
                 onClick={carregarDadosReposicoes}
                 disabled={carregandoReposicoes}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${
@@ -1277,11 +1277,11 @@ export default function CentralMediacaoDocente({ token = null }) {
 
             {carregandoReposicoes ? (
               <div className="space-y-3 animate-pulse">
-                <div className="h-24 bg-slate-100 rounded-lg" />
-                <div className="h-24 bg-slate-100 rounded-lg" />
+                <div className="h-24 bg-[var(--bg-surface-muted)] rounded-xl" />
+                <div className="h-24 bg-[var(--bg-surface-muted)] rounded-xl" />
               </div>
             ) : acordos.length === 0 ? (
-              <div className="border border-slate-200 rounded-lg p-6 text-center text-sm text-slate-600">
+              <div className="border border-[var(--border-subtle)] rounded-xl p-6 text-center text-sm text-[var(--text-muted)]">
                 Nenhum acordo de liberação registrado no momento.
               </div>
             ) : (
@@ -1297,12 +1297,12 @@ export default function CentralMediacaoDocente({ token = null }) {
                   return (
                     <article
                       key={acordo.id}
-                      className="border border-slate-200 rounded-lg p-4 bg-white space-y-3"
+                      className="border border-[var(--border-subtle)] rounded-xl p-4 bg-[var(--bg-surface)] space-y-3"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                         <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-mono tabular-nums">
-                            <span className="font-semibold text-slate-900">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-mono tabular-nums">
+                            <span className="font-semibold text-[var(--text-primary)]">
                               Acordo #{acordo.id}
                             </span>
                             <span aria-hidden="true">·</span>
@@ -1313,12 +1313,12 @@ export default function CentralMediacaoDocente({ token = null }) {
                             <span>Sessão ref. #{acordo.sessao_aula_id}</span>
                           </div>
                           {acordo.atividade_compensatoria && (
-                            <p className="text-sm text-slate-700">
+                            <p className="text-sm text-[var(--text-secondary)]">
                               {acordo.atividade_compensatoria}
                             </p>
                           )}
                           {acordo.sessao_gerada_id && (
-                            <p className="text-xs font-mono tabular-nums font-semibold text-[#1B5E3A]">
+                            <p className="text-xs font-mono tabular-nums font-semibold text-[var(--color-primary)]">
                               Sessão REPOSICAO gerada: #{acordo.sessao_gerada_id}
                             </p>
                           )}
@@ -1333,7 +1333,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                             type="button"
                             disabled={processando}
                             onClick={() => handleAbrirConfirmacaoAceite(acordo)}
-                            className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                            className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 text-[var(--text-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                           >
                             <Check className="w-4 h-4" aria-hidden="true" />
                             <span>Aceitar liberação</span>
@@ -1346,7 +1346,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                               setAcordoEmAceite(null);
                               setAcordoEmRecusaId(acordo.id);
                             }}
-                            className="min-h-[40px] px-4 py-2 rounded-lg border border-red-300 bg-white hover:bg-red-50 disabled:opacity-60 text-red-700 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                            className="min-h-[40px] px-4 py-2 rounded-lg border border-[var(--color-danger)] bg-[var(--bg-surface)] hover:bg-[var(--color-danger-soft)] disabled:opacity-60 text-[var(--color-danger)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                           >
                             <XCircle className="w-4 h-4" aria-hidden="true" />
                             <span>Recusar liberação</span>
@@ -1358,17 +1358,17 @@ export default function CentralMediacaoDocente({ token = null }) {
                       {confirmandoAceite && (
                         <form
                           onSubmit={handleConfirmarAceiteAcordo}
-                          className="rounded-lg border border-[#1B5E3A]/30 bg-[#EEF5F1] p-3.5 space-y-3"
+                          className="rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] p-3.5 space-y-3"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-semibold text-[#14482C]">
+                            <p className="text-xs font-semibold text-[var(--text-primary)]">
                               Confirmar aceite do Acordo #{acordo.id} e gerar sessão REPOSICAO
                             </p>
                             <button
                               type="button"
                               onClick={() => setAcordoEmAceite(null)}
                               aria-label="Cancelar aceite"
-                              className="p-1 text-slate-600 hover:text-slate-900 cursor-pointer"
+                              className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                             >
                               <X className="w-4 h-4" aria-hidden="true" />
                             </button>
@@ -1381,7 +1381,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                               onChange={(e) => setSalaAceite(e.target.value)}
                               placeholder="Sala utilizada (opcional)"
                               maxLength={80}
-                              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                             />
                             <input
                               type="text"
@@ -1389,7 +1389,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                               onChange={(e) => setConteudoAceite(e.target.value)}
                               placeholder="Conteúdo programático (opcional)"
                               maxLength={255}
-                              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                             />
                             <input
                               type="text"
@@ -1397,7 +1397,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                               onChange={(e) => setObservacaoAceite(e.target.value)}
                               placeholder="Observação aos estudantes (opcional)"
                               maxLength={1000}
-                              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                             />
                             <input
                               type="text"
@@ -1405,7 +1405,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                               onChange={(e) => setParecerAceite(e.target.value)}
                               placeholder="Parecer final (opcional)"
                               maxLength={2000}
-                              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                             />
                           </div>
 
@@ -1413,14 +1413,14 @@ export default function CentralMediacaoDocente({ token = null }) {
                             <button
                               type="button"
                               onClick={() => setAcordoEmAceite(null)}
-                              className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+                              className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
                             >
                               Cancelar
                             </button>
                             <button
                               type="submit"
                               disabled={processando}
-                              className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                              className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 text-[var(--text-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                             >
                               {processando && (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -1433,15 +1433,15 @@ export default function CentralMediacaoDocente({ token = null }) {
 
                       {/* Confirmação inline de Recusa */}
                       {confirmandoRecusa && (
-                        <div className="rounded-lg border border-red-200 bg-red-50 p-3 flex flex-wrap items-center justify-between gap-3">
-                          <span className="text-xs font-medium text-red-900">
+                        <div className="rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] p-3 flex flex-wrap items-center justify-between gap-3">
+                          <span className="text-xs font-medium text-[var(--text-primary)]">
                             Confirmar recusa do Acordo de Liberação #{acordo.id}?
                           </span>
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => setAcordoEmRecusaId(null)}
-                              className="min-h-[34px] px-3 py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+                              className="min-h-[34px] px-3 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
                             >
                               Voltar
                             </button>
@@ -1449,7 +1449,7 @@ export default function CentralMediacaoDocente({ token = null }) {
                               type="button"
                               disabled={processando}
                               onClick={() => handleConfirmarRecusaAcordo(acordo)}
-                              className="min-h-[34px] px-3 py-1 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold cursor-pointer"
+                              className="min-h-[34px] px-3 py-1 rounded-lg bg-[var(--color-danger)] hover:opacity-90 text-[var(--text-on-primary)] text-xs font-semibold cursor-pointer"
                             >
                               {processando ? "Recusando..." : "Sim, recusar"}
                             </button>
@@ -1465,14 +1465,14 @@ export default function CentralMediacaoDocente({ token = null }) {
 
           {/* Resumo de solicitações AMARELO */}
           {solicitacoes.length > 0 && (
-            <div className="space-y-2.5 pt-2 border-t border-slate-200">
-              <h3 className="text-sm font-semibold text-slate-900">
+            <div className="space-y-2.5 pt-2 border-t border-[var(--border-subtle)]">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                 Solicitações de Reposição (nível AMARELO)
               </h3>
-              <div className="border border-slate-200 rounded-lg overflow-x-auto">
+              <div className="border border-[var(--border-subtle)] rounded-xl overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#F7F9F8] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <tr className="bg-[var(--bg-surface-muted)] border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]">
                       <th className="py-2.5 px-4">ID</th>
                       <th className="py-2.5 px-4">Data sugerida</th>
                       <th className="py-2.5 px-4">Oferta</th>
@@ -1480,19 +1480,19 @@ export default function CentralMediacaoDocente({ token = null }) {
                       <th className="py-2.5 px-4 text-right">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 text-xs">
+                  <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
                     {solicitacoes.map((sol) => (
-                      <tr key={sol.id} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-4 font-mono tabular-nums font-semibold text-slate-800">
+                      <tr key={sol.id} className="hover:bg-[var(--bg-surface-hover)]">
+                        <td className="py-2.5 px-4 font-mono tabular-nums font-semibold text-[var(--text-primary)]">
                           #{sol.id}
                         </td>
-                        <td className="py-2.5 px-4 font-mono tabular-nums text-slate-700">
+                        <td className="py-2.5 px-4 font-mono tabular-nums text-[var(--text-secondary)]">
                           {formatarDataBr(sol.data_sugerida)}
                         </td>
-                        <td className="py-2.5 px-4 font-mono tabular-nums text-slate-700">
+                        <td className="py-2.5 px-4 font-mono tabular-nums text-[var(--text-secondary)]">
                           Oferta #{sol.oferta_disciplina_id}
                         </td>
-                        <td className="py-2.5 px-4 text-slate-700 max-w-xs truncate">
+                        <td className="py-2.5 px-4 text-[var(--text-secondary)] max-w-xs truncate">
                           {sol.justificativa}
                         </td>
                         <td className="py-2.5 px-4 text-right">

@@ -443,12 +443,12 @@ export default function ModuloGestaoDA({
   return (
     <section
       aria-label="Módulo de Gestão do Diretório Acadêmico"
-      className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-6"
+      className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 space-y-6 shadow-[var(--shadow-surface)]"
     >
       {/* Cabeçalho com identificação do MandatoDA vigente */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-200">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-[var(--border-subtle)]">
         <div>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#1B5E3A] font-medium">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-primary)] font-medium">
             <Award className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Mandato DA vigente</span>
             {mandatoDoCursoAtual?.nomeGestao && (
@@ -472,10 +472,10 @@ export default function ModuloGestaoDA({
               </>
             )}
           </div>
-          <h2 className="mt-1 text-lg sm:text-xl font-semibold text-slate-900 tracking-tight">
+          <h2 className="mt-1 text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-tight">
             Gestão do Diretório Acadêmico (Camada 2B)
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Publique, edite e gerencie eventos estudantis diretamente na Camada 2B do seu curso.
           </p>
         </div>
@@ -486,7 +486,7 @@ export default function ModuloGestaoDA({
               aria-label="Selecionar curso do mandato DA"
               value={cursoSelecionadoId}
               onChange={handleAlterarCurso}
-              className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800"
+              className="min-h-[40px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--color-primary)]"
             >
               {cursosPermitidosDa.map((id) => (
                 <option key={id} value={id}>
@@ -500,7 +500,7 @@ export default function ModuloGestaoDA({
             type="button"
             onClick={carregarEventosCamada2B}
             disabled={carregandoEventos}
-            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${
@@ -514,7 +514,7 @@ export default function ModuloGestaoDA({
           <button
             type="button"
             onClick={handleNovoEventoDa}
-            className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Novo evento estudantil</span>
@@ -525,9 +525,9 @@ export default function ModuloGestaoDA({
       {avisoSucesso && (
         <div
           role="status"
-          className="rounded-lg border border-[#1B5E3A]/30 bg-[#EEF5F1] px-4 py-3 text-sm text-[#14482C] flex items-center gap-2"
+          className="rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-center gap-2"
         >
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#1B5E3A]" aria-hidden="true" />
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--color-success)]" aria-hidden="true" />
           <span>{avisoSucesso}</span>
         </div>
       )}
@@ -535,9 +535,9 @@ export default function ModuloGestaoDA({
       {erro && (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-center gap-2"
+          className="rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-center gap-2"
         >
-          <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+          <AlertCircle className="w-4 h-4 shrink-0 text-[var(--color-danger)]" aria-hidden="true" />
           <span>{erro}</span>
         </div>
       )}
@@ -547,10 +547,10 @@ export default function ModuloGestaoDA({
         <form
           onSubmit={handleSalvarEventoDa}
           noValidate
-          className="rounded-lg border border-slate-200 bg-[#F7F9F8] p-4 sm:p-5 space-y-4"
+          className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4 sm:p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-900">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
               {formulario.id
                 ? `Editar evento estudantil #${formulario.id}`
                 : "Publicar evento estudantil na Camada 2B"}
@@ -559,7 +559,7 @@ export default function ModuloGestaoDA({
               type="button"
               onClick={handleCancelarFormulario}
               aria-label="Fechar formulário"
-              className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
+              className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -569,9 +569,9 @@ export default function ModuloGestaoDA({
             <div className="md:col-span-2 lg:col-span-3">
               <label
                 htmlFor="da-titulo"
-                className="block text-xs font-medium text-slate-800 mb-1"
+                className="block text-xs font-medium text-[var(--text-primary)] mb-1"
               >
-                Título do evento <span className="text-red-700">*</span>
+                Título do evento <span className="text-[var(--color-danger)]">*</span>
               </label>
               <input
                 id="da-titulo"
@@ -583,12 +583,12 @@ export default function ModuloGestaoDA({
                 onChange={handleChange}
                 placeholder="Ex.: Assembleia Geral do DA / Semana Acadêmica"
                 aria-invalid={Boolean(errosCampos.titulo)}
-                className={`w-full min-h-[42px] px-3 py-2 rounded-lg border bg-white text-sm ${
-                  errosCampos.titulo ? "border-red-500" : "border-slate-300"
+                className={`w-full min-h-[42px] px-3 py-2 rounded-lg border bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--color-primary)] ${
+                  errosCampos.titulo ? "border-[var(--color-danger)]" : "border-[var(--border-subtle)]"
                 }`}
               />
               {errosCampos.titulo && (
-                <p className="mt-1 text-xs font-medium text-red-700">
+                <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
                   {errosCampos.titulo}
                 </p>
               )}
@@ -597,9 +597,9 @@ export default function ModuloGestaoDA({
             <div>
               <label
                 htmlFor="da-data"
-                className="block text-xs font-medium text-slate-800 mb-1"
+                className="block text-xs font-medium text-[var(--text-primary)] mb-1"
               >
-                Data do evento <span className="text-red-700">*</span>
+                Data do evento <span className="text-[var(--color-danger)]">*</span>
               </label>
               <input
                 id="da-data"
@@ -609,12 +609,12 @@ export default function ModuloGestaoDA({
                 value={formulario.data_evento}
                 onChange={handleChange}
                 aria-invalid={Boolean(errosCampos.data_evento)}
-                className={`w-full min-h-[42px] px-3 py-2 rounded-lg border bg-white text-sm font-mono tabular-nums ${
-                  errosCampos.data_evento ? "border-red-500" : "border-slate-300"
+                className={`w-full min-h-[42px] px-3 py-2 rounded-lg border bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] font-mono tabular-nums focus:outline-none focus:border-[var(--color-primary)] ${
+                  errosCampos.data_evento ? "border-[var(--color-danger)]" : "border-[var(--border-subtle)]"
                 }`}
               />
               {errosCampos.data_evento && (
-                <p className="mt-1 text-xs font-medium text-red-700">
+                <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
                   {errosCampos.data_evento}
                 </p>
               )}
@@ -623,7 +623,7 @@ export default function ModuloGestaoDA({
             <div>
               <label
                 htmlFor="da-faixa"
-                className="block text-xs font-medium text-slate-800 mb-1"
+                className="block text-xs font-medium text-[var(--text-primary)] mb-1"
               >
                 Faixa de horário (opcional)
               </label>
@@ -632,7 +632,7 @@ export default function ModuloGestaoDA({
                 name="faixa_horario_id"
                 value={formulario.faixa_horario_id}
                 onChange={handleChange}
-                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--color-primary)]"
               >
                 <option value="">Dia inteiro / livre</option>
                 {faixas.map((faixa) => (
@@ -648,7 +648,7 @@ export default function ModuloGestaoDA({
             <div>
               <label
                 htmlFor="da-local"
-                className="block text-xs font-medium text-slate-800 mb-1"
+                className="block text-xs font-medium text-[var(--text-primary)] mb-1"
               >
                 Local
               </label>
@@ -660,14 +660,14 @@ export default function ModuloGestaoDA({
                 value={formulario.local_evento}
                 onChange={handleChange}
                 placeholder="Ex.: Auditório do Campus"
-                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--color-primary)]"
               />
             </div>
 
             <div className="md:col-span-2">
               <label
                 htmlFor="da-descricao"
-                className="block text-xs font-medium text-slate-800 mb-1"
+                className="block text-xs font-medium text-[var(--text-primary)] mb-1"
               >
                 Descrição / Pauta
               </label>
@@ -678,14 +678,14 @@ export default function ModuloGestaoDA({
                 value={formulario.descricao}
                 onChange={handleChange}
                 placeholder="Pauta, palestrantes ou orientações para os estudantes"
-                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--color-primary)]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="da-status"
-                className="block text-xs font-medium text-slate-800 mb-1"
+                className="block text-xs font-medium text-[var(--text-primary)] mb-1"
               >
                 Status
               </label>
@@ -694,7 +694,7 @@ export default function ModuloGestaoDA({
                 name="status"
                 value={formulario.status}
                 onChange={handleChange}
-                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--color-primary)]"
               >
                 <option value="PREVISTO">Previsto</option>
                 <option value="CONFIRMADO">Confirmado</option>
@@ -706,13 +706,13 @@ export default function ModuloGestaoDA({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
               <input
                 type="checkbox"
                 name="impacta_outros_horarios"
                 checked={formulario.impacta_outros_horarios}
                 onChange={handleChange}
-                className="h-4 w-4 rounded border-slate-300 accent-[#1B5E3A]"
+                className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
               />
               <span>Sinalizar impacto em outros horários do curso</span>
             </label>
@@ -722,14 +722,14 @@ export default function ModuloGestaoDA({
                 type="button"
                 onClick={handleCancelarFormulario}
                 disabled={salvando}
-                className="min-h-[40px] px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+                className="min-h-[40px] px-4 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer transition-colors"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={salvando}
-                className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 text-[var(--text-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 {salvando ? (
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -745,8 +745,8 @@ export default function ModuloGestaoDA({
 
       {/* Listagem de eventos da Camada 2B do curso */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
-          <span className="font-semibold text-slate-800">
+        <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+          <span className="font-semibold text-[var(--text-primary)]">
             Agenda da Camada 2B — {obterNomeCurso(cursoSelecionadoId)}
           </span>
           <span className="font-mono tabular-nums">
@@ -755,25 +755,25 @@ export default function ModuloGestaoDA({
         </div>
 
         {carregandoEventos || verificandoMandato ? (
-          <div className="border border-slate-200 rounded-lg p-4 space-y-3 animate-pulse">
+          <div className="border border-[var(--border-subtle)] rounded-xl p-4 space-y-3 animate-pulse">
             {[1, 2, 3].map((idx) => (
-              <div key={idx} className="h-12 bg-slate-100 rounded" />
+              <div key={idx} className="h-12 bg-[var(--bg-surface-muted)] rounded-lg" />
             ))}
           </div>
         ) : eventosCamada2B.length === 0 ? (
-          <div className="border border-slate-200 rounded-lg p-8 text-center space-y-2">
-            <p className="text-sm font-medium text-slate-800">
+          <div className="border border-[var(--border-subtle)] rounded-xl p-8 text-center space-y-2">
+            <p className="text-sm font-medium text-[var(--text-primary)]">
               Nenhum evento publicado na Camada 2B deste curso.
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--text-muted)]">
               Use &ldquo;Novo evento estudantil&rdquo; para divulgar atividades do Diretório Acadêmico.
             </p>
           </div>
         ) : (
-          <div className="border border-slate-200 rounded-lg overflow-x-auto">
+          <div className="border border-[var(--border-subtle)] rounded-xl overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F7F9F8] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <tr className="bg-[var(--bg-surface-muted)] border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]">
                   <th className="py-3 px-4">Data</th>
                   <th className="py-3 px-4">Evento</th>
                   <th className="py-3 px-4">Origem / Tipo</th>
@@ -781,7 +781,7 @@ export default function ModuloGestaoDA({
                   <th className="py-3 px-4 text-right">Ações DA</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
+              <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
                 {eventosCamada2B.map((evento) => {
                   const ehEventoEstudantilDa =
                     evento.camada === "GERAL_CURSO" &&
@@ -789,29 +789,29 @@ export default function ModuloGestaoDA({
                   const confirmandoExclusao = eventoEmExclusaoId === evento.id;
 
                   return (
-                    <tr key={evento.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 font-mono tabular-nums text-xs text-slate-700 whitespace-nowrap">
+                    <tr key={evento.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
+                      <td className="py-3 px-4 font-mono tabular-nums text-xs text-[var(--text-secondary)] whitespace-nowrap">
                         {formatarDataBr(evento.data_evento)}
                       </td>
                       <td className="py-3 px-4">
-                        <p className="font-medium text-slate-900">
+                        <p className="font-medium text-[var(--text-primary)]">
                           {evento.titulo}
                         </p>
                         {(evento.local_evento || evento.descricao) && (
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-[var(--text-muted)]">
                             {[evento.local_evento, evento.descricao]
                               .filter(Boolean)
                               .join(" · ")}
                           </p>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
+                      <td className="py-3 px-4 text-xs text-[var(--text-secondary)] whitespace-nowrap">
                         {evento.propagado_camada_2b
                           ? "Propagado (Camada 3)"
                           : evento.tipo_evento}
                       </td>
                       <td className="py-3 px-4 text-xs whitespace-nowrap">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-slate-200 bg-slate-100 text-slate-700 font-medium">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] font-medium">
                           {evento.status}
                         </span>
                       </td>
@@ -822,7 +822,7 @@ export default function ModuloGestaoDA({
                               <button
                                 type="button"
                                 onClick={() => setEventoEmExclusaoId(null)}
-                                className="min-h-[32px] px-2.5 py-1 rounded border border-slate-300 bg-white text-xs text-slate-700 cursor-pointer"
+                                className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs text-[var(--text-primary)] cursor-pointer transition-colors"
                               >
                                 Cancelar
                               </button>
@@ -830,7 +830,7 @@ export default function ModuloGestaoDA({
                                 type="button"
                                 disabled={excluindoId === evento.id}
                                 onClick={() => handleConfirmarExclusao(evento.id)}
-                                className="min-h-[32px] px-2.5 py-1 rounded bg-red-700 hover:bg-red-800 text-white text-xs font-semibold cursor-pointer"
+                                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[var(--color-danger)] hover:opacity-90 text-[var(--text-on-primary)] text-xs font-semibold cursor-pointer transition-opacity"
                               >
                                 {excluindoId === evento.id
                                   ? "Excluindo..."
@@ -842,7 +842,7 @@ export default function ModuloGestaoDA({
                               <button
                                 type="button"
                                 onClick={() => handleEditarEventoDa(evento)}
-                                className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+                                className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                               >
                                 <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>Editar</span>
@@ -850,7 +850,7 @@ export default function ModuloGestaoDA({
                               <button
                                 type="button"
                                 onClick={() => setEventoEmExclusaoId(evento.id)}
-                                className="min-h-[34px] px-2.5 py-1 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-xs font-medium text-red-700 inline-flex items-center gap-1 cursor-pointer"
+                                className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--color-danger)] bg-[var(--bg-surface)] hover:bg-[var(--color-danger-soft)] text-xs font-medium text-[var(--color-danger)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                               >
                                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>Excluir</span>
@@ -858,7 +858,7 @@ export default function ModuloGestaoDA({
                             </div>
                           )
                         ) : (
-                          <span className="text-xs text-slate-400">
+                          <span className="text-xs text-[var(--text-muted)]">
                             Somente leitura
                           </span>
                         )}

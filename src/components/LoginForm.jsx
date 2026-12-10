@@ -80,19 +80,19 @@ export default function LoginForm({ onLoginSucesso }) {
   return (
     <section
       aria-labelledby="titulo-login-sincronif"
-      className="w-full max-w-md mx-auto bg-white border border-slate-200 rounded-xl p-6 sm:p-8"
+      className="w-full max-w-md mx-auto bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 sm:p-8 shadow-[var(--shadow-surface)]"
     >
       <div className="mb-6">
-        <p className="text-xs font-medium text-[#1B5E3A]">
+        <p className="text-xs font-semibold text-[var(--color-primary)]">
           IFBA Campus Irecê · Acesso Institucional
         </p>
         <h2
           id="titulo-login-sincronif"
-          className="mt-1 text-2xl font-bold tracking-tight text-slate-900 text-balance"
+          className="mt-1 text-2xl font-bold tracking-tight text-[var(--text-primary)] text-balance"
         >
           Entrar no SincronIF
         </h2>
-        <p className="mt-1.5 text-sm text-slate-600">
+        <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
           Utilize seu login SUAP ou e-mail institucional para acompanhar o
           cronograma diário de aulas e deslocamento.
         </p>
@@ -101,9 +101,9 @@ export default function LoginForm({ onLoginSucesso }) {
       {erroGeral && (
         <div
           role="alert"
-          className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-start gap-2.5"
+          className="mb-5 rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-start gap-2.5"
         >
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-danger)]" aria-hidden="true" />
           <span>{erroGeral}</span>
         </div>
       )}
@@ -112,7 +112,7 @@ export default function LoginForm({ onLoginSucesso }) {
         <div>
           <label
             htmlFor="login-identificador"
-            className="block text-sm font-medium text-slate-800 mb-1.5"
+            className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
           >
             Login SUAP ou e-mail
           </label>
@@ -126,14 +126,14 @@ export default function LoginForm({ onLoginSucesso }) {
             placeholder="matricula ou nome@ifba.edu.br"
             aria-invalid={Boolean(errosCampos.login)}
             aria-describedby={errosCampos.login ? "erro-login" : undefined}
-            className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border text-sm text-slate-900 bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-[#1B5E3A]/25 ${
+            className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] bg-[var(--bg-surface)] transition-colors focus:outline-none ${
               errosCampos.login
-                ? "border-red-400 focus:border-red-500"
-                : "border-slate-300 focus:border-[#1B5E3A]"
+                ? "border-[var(--color-danger)] focus:border-[var(--color-danger)]"
+                : "border-[var(--border-strong)] focus:border-[var(--color-primary)]"
             }`}
           />
           {errosCampos.login && (
-            <p id="erro-login" className="mt-1 text-xs text-red-700">
+            <p id="erro-login" className="mt-1 text-xs font-medium text-[var(--color-danger)]">
               {errosCampos.login}
             </p>
           )}
@@ -142,7 +142,7 @@ export default function LoginForm({ onLoginSucesso }) {
         <div>
           <label
             htmlFor="login-senha"
-            className="block text-sm font-medium text-slate-800 mb-1.5"
+            className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
           >
             Senha
           </label>
@@ -157,17 +157,17 @@ export default function LoginForm({ onLoginSucesso }) {
               placeholder="Digite sua senha"
               aria-invalid={Boolean(errosCampos.senha)}
               aria-describedby={errosCampos.senha ? "erro-senha" : undefined}
-              className={`w-full min-h-[44px] pl-3.5 pr-11 py-2.5 rounded-lg border text-sm text-slate-900 bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-[#1B5E3A]/25 ${
+              className={`w-full min-h-[44px] pl-3.5 pr-11 py-2.5 rounded-xl border text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] bg-[var(--bg-surface)] transition-colors focus:outline-none ${
                 errosCampos.senha
-                  ? "border-red-400 focus:border-red-500"
-                  : "border-slate-300 focus:border-[#1B5E3A]"
+                  ? "border-[var(--color-danger)] focus:border-[var(--color-danger)]"
+                  : "border-[var(--border-strong)] focus:border-[var(--color-primary)]"
               }`}
             />
             <button
               type="button"
               onClick={handleAlternarMostrarSenha}
               aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
             >
               {mostrarSenha ? (
                 <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -177,7 +177,7 @@ export default function LoginForm({ onLoginSucesso }) {
             </button>
           </div>
           {errosCampos.senha && (
-            <p id="erro-senha" className="mt-1 text-xs text-red-700">
+            <p id="erro-senha" className="mt-1 text-xs font-medium text-[var(--color-danger)]">
               {errosCampos.senha}
             </p>
           )}
@@ -186,7 +186,7 @@ export default function LoginForm({ onLoginSucesso }) {
         <button
           type="submit"
           disabled={carregandoAuth}
-          className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] active:bg-[#103A24] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5E3A]"
+          className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] disabled:opacity-60 text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer"
         >
           <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{carregandoAuth ? "Autenticando..." : "Entrar"}</span>

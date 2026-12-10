@@ -1,5 +1,7 @@
 package br.com.ifba.infrastructure.security;
 
+import br.com.ifba.auth.dto.GoogleLoginRequestDto;
+import br.com.ifba.auth.dto.RegisterRequestDto;
 import br.com.ifba.infrastructure.security.dto.LoginRequestDto;
 import br.com.ifba.infrastructure.security.dto.LoginResponseDto;
 import br.com.ifba.infrastructure.security.dto.TokenValidacaoResponseDto;
@@ -18,7 +20,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Controlador REST de autenticação (BCrypt + JWT) e validação de sessão do SincronIF (padrão PRG04).
+ * Controlador REST de autenticação (BCrypt + JWT), cadastro público de estudante,
+ * login via Google ID Token e validação de sessão do SincronIF (padrão PRG04).
  *
  * @author Equipe SincronIF
  */
@@ -44,10 +47,56 @@ public class AuthController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<LoginResponseDto> login(
-            @RequestBody @Valid LoginRequestDto dto,
-            HttpServletRequest request) {
-        String ipOrigem = extrairIpCliente(request);
-        LoginResponseDto response = authService.autenticar(dto, ipOrigem);
+            @RequestBody @Valid final LoginRequestDto dto,
+            final HttpServletRequest request) {
+        final String ipOrigem = extrairIpCliente(request);
+        final LoginResponseDto response = authService.autenticar(dto, ipOrigem);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    /**
+     * Realiza o cadastro público seguro de um novo estudante com papel fixo ESTUDANTE,
+     * cria perfil estudantil básico se {@code cursoId} for informado e já emite o token JWT.
+     *
+     * @author Equipe SincronIF
+     * @apiNote Papel fixo ESTUDANTE no servidor para impedir escalonamento de privilégio.
+     * @param dto Dados de cadastro público do estudante.
+     * @param request Requisição HTTP para registro de IP de origem na auditoria.
+     * @return ResponseEntity contendo LoginResponseDto com JWT emitido (201 Created).
+     */
+    @PostMapping(
+            path = "/register",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<LoginResponseDto> register(
+            @RequestBody @Valid final RegisterRequestDto dto,
+            final HttpServletRequest request) {
+        final String ipOrigem = extrairIpCliente(request);
+        final LoginResponseDto response = authService.registrarEstudante(dto, ipOrigem);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /**
+     * Autentica ou provisiona automaticamente (papel ESTUDANTE) um usuário mediante
+     * validação do Google ID Token no endpoint oficial {@code oauth2.googleapis.com/tokeninfo}.
+     *
+     * @author Equipe SincronIF
+     * @apiNote Valida email_verified e audience (aud) contra google.oauth.client-id.
+     * @param dto Payload contendo o Google ID Token.
+     * @param request Requisição HTTP para registro de IP de origem na auditoria.
+     * @return ResponseEntity contendo LoginResponseDto com JWT emitido (200 OK).
+     */
+    @PostMapping(
+            path = "/google",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<LoginResponseDto> googleLogin(
+            @RequestBody @Valid final GoogleLoginRequestDto dto,
+            final HttpServletRequest request) {
+        final String ipOrigem = extrairIpCliente(request);
+        final LoginResponseDto response = authService.autenticarComGoogle(dto, ipOrigem);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
@@ -61,12 +110,12 @@ public class AuthController {
      */
     @GetMapping(path = "/validar", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<TokenValidacaoResponseDto> validar(
-            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader) {
-        TokenValidacaoResponseDto response = authService.validarTokenBearer(authorizationHeader);
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) final String authorizationHeader) {
+        final TokenValidacaoResponseDto response = authService.validarTokenBearer(authorizationHeader);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
-    private String extrairIpCliente(HttpServletRequest request) {
+    private String extrairIpCliente(final HttpServletRequest request) {
         return request != null ? request.getRemoteAddr() : null;
     }
 }

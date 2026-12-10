@@ -41,40 +41,50 @@ const CONFIG_CAMADAS = [
     codigo: "1",
     nome: "Camada 1 · Institucional",
     descricao: "Feriados, recessos, sábados de referência e eventos do campus",
-    classeAtiva: "border-slate-900 bg-slate-900 text-white",
-    classeEtiqueta: "bg-slate-100 text-slate-800 border-slate-200",
+    classeAtiva:
+      "border-[var(--border-strong)] bg-[var(--text-primary)] text-[var(--bg-surface)]",
+    classeEtiqueta:
+      "bg-[var(--bg-surface-muted)] text-[var(--text-primary)] border-[var(--border-subtle)]",
   },
   {
     id: "CAMADA_2A",
     codigo: "2A",
     nome: "Camada 2A · Aulas",
     descricao: "Sessões diárias de aula, confirmações e reposições",
-    classeAtiva: "border-[#1B5E3A] bg-[#1B5E3A] text-white",
-    classeEtiqueta: "bg-[#EEF5F1] text-[#14482C] border-[#1B5E3A]/25",
+    classeAtiva:
+      "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--text-on-primary)]",
+    classeEtiqueta:
+      "bg-[var(--color-success-soft)] text-[var(--text-primary)] border-[var(--color-success)]",
   },
   {
     id: "CAMADA_2B",
     codigo: "2B",
     nome: "Camada 2B · Geral do Curso",
     descricao: "Eventos do curso, DA e provas propagadas automaticamente",
-    classeAtiva: "border-teal-800 bg-teal-800 text-white",
-    classeEtiqueta: "bg-teal-50 text-teal-900 border-teal-200",
+    classeAtiva:
+      "border-[var(--color-secondary)] bg-[var(--color-secondary)] text-[var(--text-on-primary)]",
+    classeEtiqueta:
+      "bg-[var(--color-sage-soft)] text-[var(--text-primary)] border-[var(--border-strong)]",
   },
   {
     id: "CAMADA_3",
     codigo: "3",
     nome: "Camada 3 · Disciplina",
     descricao: "Provas presenciais, entregas, seminários e defesas",
-    classeAtiva: "border-amber-700 bg-amber-700 text-white",
-    classeEtiqueta: "bg-amber-50 text-amber-900 border-amber-200",
+    classeAtiva:
+      "border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--text-primary)]",
+    classeEtiqueta:
+      "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]",
   },
   {
     id: "CAMADA_4",
     codigo: "4",
     nome: "Camada 4 · Pessoal",
     descricao: "Compromissos privados (visíveis apenas para você)",
-    classeAtiva: "border-indigo-700 bg-indigo-700 text-white",
-    classeEtiqueta: "bg-indigo-50 text-indigo-900 border-indigo-200",
+    classeAtiva:
+      "border-[var(--color-primary)] bg-[var(--color-sage-soft)] text-[var(--text-primary)]",
+    classeEtiqueta:
+      "bg-[var(--bg-surface-muted)] text-[var(--text-primary)] border-[var(--border-strong)]",
   },
 ];
 
@@ -82,81 +92,100 @@ const BADGES_STATUS = {
   // StatusEventoAcademicoEnum
   PREVISTO: {
     texto: "Previsto",
-    classe: "bg-slate-100 text-slate-700 border-slate-200",
+    classe:
+      "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
   },
   EM_ALINHAMENTO: {
     texto: "Em alinhamento",
-    classe: "bg-amber-50 text-amber-800 border-amber-200",
+    classe:
+      "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]",
   },
   CONFIRMADO: {
     texto: "Confirmado",
-    classe: "bg-[#EEF5F1] text-[#14482C] border-[#1B5E3A]/25",
+    classe:
+      "bg-[var(--color-success-soft)] text-[var(--text-primary)] border-[var(--color-success)]",
   },
   REMARCADO: {
     texto: "Remarcado",
-    classe: "bg-sky-50 text-sky-800 border-sky-200",
+    classe:
+      "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]",
   },
   CANCELADO: {
     texto: "Cancelado",
-    classe: "bg-red-50 text-red-700 border-red-200",
+    classe:
+      "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]",
   },
   // StatusSessaoAulaEnum
   PENDENTE: {
     texto: "Pendente",
-    classe: "bg-amber-50 text-amber-800 border-amber-200",
+    classe:
+      "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]",
   },
   CONFIRMADA: {
     texto: "Confirmada",
-    classe: "bg-[#EEF5F1] text-[#14482C] border-[#1B5E3A]/25",
+    classe:
+      "bg-[var(--color-success-soft)] text-[var(--text-primary)] border-[var(--color-success)]",
   },
   NEGADA: {
     texto: "Negada",
-    classe: "bg-red-50 text-red-700 border-red-200",
+    classe:
+      "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]",
   },
   ASSINCRONA: {
     texto: "Assíncrona",
-    classe: "bg-slate-100 text-slate-700 border-slate-200",
+    classe:
+      "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
   },
   REPOSICAO: {
     texto: "Reposição",
-    classe: "bg-teal-50 text-teal-800 border-teal-200",
+    classe:
+      "bg-[var(--color-sage-soft)] text-[var(--text-primary)] border-[var(--border-strong)]",
   },
   ANTECIPACAO: {
     texto: "Antecipação",
-    classe: "bg-teal-50 text-teal-800 border-teal-200",
+    classe:
+      "bg-[var(--color-sage-soft)] text-[var(--text-primary)] border-[var(--border-strong)]",
   },
   LIBERADA_ACORDO: {
     texto: "Liberada por acordo",
-    classe: "bg-slate-100 text-slate-600 border-slate-200",
+    classe:
+      "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
   },
   CANCELADA_DOCENTE: {
     texto: "Cancelada docente",
-    classe: "bg-red-50 text-red-700 border-red-200",
+    classe:
+      "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]",
   },
   CANCELADA_INSTITUCIONAL: {
     texto: "Cancelada campus",
-    classe: "bg-red-50 text-red-700 border-red-200",
+    classe:
+      "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]",
   },
   // Camada 1 / Camada 4
   FERIADO: {
     texto: "Feriado",
-    classe: "bg-red-50 text-red-700 border-red-200",
+    classe:
+      "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]",
   },
   RECESSO: {
     texto: "Recesso",
-    classe: "bg-slate-100 text-slate-700 border-slate-200",
+    classe:
+      "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
   },
   SABADO_REFERENCIA: {
     texto: "Sábado letivo",
-    classe: "bg-sky-50 text-sky-800 border-sky-200",
+    classe:
+      "bg-[var(--color-sage-soft)] text-[var(--text-primary)] border-[var(--border-strong)]",
   },
   INSTITUCIONAL: {
     texto: "Institucional",
-    classe: "bg-slate-100 text-slate-700 border-slate-200",
+    classe:
+      "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
   },
   PRIVADO: {
     texto: "Privado",
-    classe: "bg-indigo-50 text-indigo-800 border-indigo-200",
+    classe:
+      "bg-[var(--color-sage-soft)] text-[var(--text-primary)] border-[var(--border-strong)]",
   },
 };
 
@@ -671,7 +700,8 @@ export default function CalendarioQuatroCamadas({
   function renderizarBadgeStatus(status) {
     const config = BADGES_STATUS[status] || {
       texto: status || "Indefinido",
-      classe: "bg-slate-100 text-slate-700 border-slate-200",
+      classe:
+        "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
     };
     return (
       <span
@@ -685,15 +715,15 @@ export default function CalendarioQuatroCamadas({
   return (
     <section
       aria-label="Calendário acadêmico de quatro camadas"
-      className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-6"
+      className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 space-y-6 shadow-[var(--shadow-surface)]"
     >
       {/* Cabeçalho e controles principais */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-slate-200">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[var(--border-subtle)]">
         <div>
-          <h2 className="text-lg sm:text-xl font-semibold text-slate-900 tracking-tight">
+          <h2 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-tight">
             Calendário em Quatro Camadas
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Ative ou oculte camadas institucionais, de curso, disciplina e agenda pessoal.
           </p>
         </div>
@@ -703,7 +733,7 @@ export default function CalendarioQuatroCamadas({
             aria-label="Filtrar por curso"
             value={cursoSelecionadoId}
             onChange={handleAlterarCurso}
-            className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:border-[#1B5E3A]"
+            className="min-h-[40px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--color-primary)]"
           >
             <option value="">Todos os cursos</option>
             {cursos.map((curso) => (
@@ -717,7 +747,7 @@ export default function CalendarioQuatroCamadas({
             aria-label="Filtrar por status"
             value={filtroStatus}
             onChange={handleAlterarFiltroStatus}
-            className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:border-[#1B5E3A]"
+            className="min-h-[40px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--color-primary)]"
           >
             <option value="TODOS">Todos os status</option>
             <option value="PREVISTO">Previsto</option>
@@ -732,17 +762,17 @@ export default function CalendarioQuatroCamadas({
           <div
             role="tablist"
             aria-label="Modo de visualização"
-            className="inline-flex items-center p-1 rounded-lg bg-slate-100"
+            className="inline-flex items-center p-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]"
           >
             <button
               type="button"
               role="tab"
               aria-selected={modoVisualizacao === "GRADE"}
               onClick={() => setModoVisualizacao("GRADE")}
-              className={`min-h-[36px] px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer ${
+              className={`min-h-[36px] px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
                 modoVisualizacao === "GRADE"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-surface)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
               Grade mensal
@@ -752,10 +782,10 @@ export default function CalendarioQuatroCamadas({
               role="tab"
               aria-selected={modoVisualizacao === "LISTA"}
               onClick={() => setModoVisualizacao("LISTA")}
-              className={`min-h-[36px] px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer ${
+              className={`min-h-[36px] px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
                 modoVisualizacao === "LISTA"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-surface)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
               Lista do mês
@@ -766,7 +796,7 @@ export default function CalendarioQuatroCamadas({
             type="button"
             onClick={carregarDadosCalendario}
             disabled={carregando}
-            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-sm font-medium text-slate-700 inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-60 text-sm font-medium text-[var(--text-primary)] inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             <RefreshCw
               className={`w-4 h-4 shrink-0 ${carregando ? "animate-spin" : ""}`}
@@ -779,7 +809,7 @@ export default function CalendarioQuatroCamadas({
             <button
               type="button"
               onClick={() => onNovoEvento(dataSelecionada)}
-              className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1B5E3A] hover:bg-[#154B2E] text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Novo evento</span>
@@ -791,10 +821,10 @@ export default function CalendarioQuatroCamadas({
       {/* Toggles das Camadas 1, 2A, 2B, 3 e 4 */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-slate-600">
+          <span className="text-xs font-medium text-[var(--text-secondary)]">
             Camadas visíveis
           </span>
-          <span className="text-xs text-slate-500 font-mono tabular-nums">
+          <span className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
             {itensDoMes.length} registro(s) em {MESES_PT_BR[mesVisivel]}/{anoVisivel}
           </span>
         </div>
@@ -816,7 +846,7 @@ export default function CalendarioQuatroCamadas({
                 className={`min-h-[40px] px-3.5 py-2 rounded-lg border text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                   ativa
                     ? camada.classeAtiva
-                    : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 {ativa ? (
@@ -834,10 +864,10 @@ export default function CalendarioQuatroCamadas({
       {erroCarga && (
         <div
           role="alert"
-          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-center justify-between gap-3"
+          className="rounded-xl border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
             <span>{erroCarga}</span>
           </div>
           <button
@@ -857,14 +887,14 @@ export default function CalendarioQuatroCamadas({
             type="button"
             onClick={handleMesAnterior}
             aria-label="Mês anterior"
-            className="min-h-[40px] min-w-[40px] rounded-lg border border-slate-300 bg-white hover:bg-slate-50 inline-flex items-center justify-center text-slate-700 cursor-pointer"
+            className="min-h-[40px] min-w-[40px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] inline-flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
           >
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={handleIrParaHoje}
-            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap cursor-pointer"
+            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap cursor-pointer transition-colors"
           >
             Hoje
           </button>
@@ -872,13 +902,13 @@ export default function CalendarioQuatroCamadas({
             type="button"
             onClick={handleProximoMes}
             aria-label="Próximo mês"
-            className="min-h-[40px] min-w-[40px] rounded-lg border border-slate-300 bg-white hover:bg-slate-50 inline-flex items-center justify-center text-slate-700 cursor-pointer"
+            className="min-h-[40px] min-w-[40px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] inline-flex items-center justify-center text-[var(--text-primary)] cursor-pointer transition-colors"
           >
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <h3 className="text-base sm:text-lg font-semibold text-slate-900 tabular-nums">
+        <h3 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tabular-nums">
           {MESES_PT_BR[mesVisivel]} de {anoVisivel}
         </h3>
       </div>
@@ -887,12 +917,12 @@ export default function CalendarioQuatroCamadas({
       {modoVisualizacao === "GRADE" ? (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Grade 7 colunas */}
-          <div className="xl:col-span-8 border border-slate-200 rounded-lg overflow-hidden">
-            <div className="grid grid-cols-7 bg-[#F7F9F8] border-b border-slate-200">
+          <div className="xl:col-span-8 border border-[var(--border-subtle)] rounded-xl overflow-hidden">
+            <div className="grid grid-cols-7 bg-[var(--bg-surface-muted)] border-b border-[var(--border-subtle)]">
               {DIAS_SEMANA_CABECALHO.map((diaSemana) => (
                 <div
                   key={diaSemana}
-                  className="py-2.5 text-center text-xs font-semibold text-slate-600"
+                  className="py-2.5 text-center text-xs font-semibold text-[var(--text-secondary)]"
                 >
                   {diaSemana}
                 </div>
@@ -900,19 +930,19 @@ export default function CalendarioQuatroCamadas({
             </div>
 
             {carregando ? (
-              <div className="grid grid-cols-7 divide-x divide-y divide-slate-200 animate-pulse">
+              <div className="grid grid-cols-7 divide-x divide-y divide-[var(--border-subtle)] animate-pulse">
                 {Array.from({ length: 35 }).map((_, idx) => (
-                  <div key={idx} className="min-h-[92px] p-2 bg-white space-y-2">
-                    <div className="h-3.5 w-6 bg-slate-200 rounded" />
-                    <div className="h-3 w-full bg-slate-100 rounded" />
+                  <div key={idx} className="min-h-[92px] p-2 bg-[var(--bg-surface)] space-y-2">
+                    <div className="h-3.5 w-6 bg-[var(--bg-surface-hover)] rounded" />
+                    <div className="h-3 w-full bg-[var(--bg-surface-muted)] rounded" />
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-7 bg-slate-200 gap-px">
+              <div className="grid grid-cols-7 bg-[var(--border-subtle)] gap-px">
                 {celulasMes.map((celula, idx) => {
                   if (!celula) {
-                    return <div key={`vazio-${idx}`} className="min-h-[96px] bg-slate-50/70" />;
+                    return <div key={`vazio-${idx}`} className="min-h-[96px] bg-[var(--bg-surface-muted)]" />;
                   }
                   const itensDoDia = itensPorData.get(celula.dataIso) || [];
                   const selecionado = celula.dataIso === dataSelecionada;
@@ -925,22 +955,22 @@ export default function CalendarioQuatroCamadas({
                       onClick={() => handleSelecionarDia(celula.dataIso)}
                       className={`min-h-[96px] p-2 text-left flex flex-col justify-between transition-colors duration-150 cursor-pointer ${
                         selecionado
-                          ? "bg-[#EEF5F1]"
-                          : "bg-white hover:bg-slate-50"
+                          ? "bg-[var(--color-sage-soft)]"
+                          : "bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1 w-full">
                         <span
                           className={`text-xs font-mono tabular-nums font-semibold ${
                             ehHoje
-                              ? "text-[#1B5E3A] underline underline-offset-4"
-                              : "text-slate-700"
+                              ? "text-[var(--color-primary)] underline underline-offset-4"
+                              : "text-[var(--text-primary)]"
                           }`}
                         >
                           {celula.dia}
                         </span>
                         {itensDoDia.length > 0 && (
-                          <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                          <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
                             {itensDoDia.length}
                           </span>
                         )}
@@ -956,7 +986,7 @@ export default function CalendarioQuatroCamadas({
                               key={item.chave}
                               className={`px-1.5 py-0.5 rounded border text-[11px] truncate ${
                                 cfgCamada?.classeEtiqueta ||
-                                "bg-slate-100 text-slate-800 border-slate-200"
+                                "bg-[var(--bg-surface-muted)] text-[var(--text-primary)] border-[var(--border-subtle)]"
                               }`}
                             >
                               <span className="font-mono font-semibold mr-1">
@@ -967,7 +997,7 @@ export default function CalendarioQuatroCamadas({
                           );
                         })}
                         {itensDoDia.length > 2 && (
-                          <p className="text-[11px] text-slate-500 font-medium">
+                          <p className="text-[11px] text-[var(--text-muted)] font-medium">
                             +{itensDoDia.length - 2} mais
                           </p>
                         )}
@@ -980,20 +1010,20 @@ export default function CalendarioQuatroCamadas({
           </div>
 
           {/* Painel do dia selecionado */}
-          <aside className="xl:col-span-4 border border-slate-200 rounded-lg p-4 bg-[#F7F9F8] space-y-4">
-            <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-200">
+          <aside className="xl:col-span-4 border border-[var(--border-subtle)] rounded-xl p-4 bg-[var(--bg-surface-muted)] space-y-4">
+            <div className="flex items-start justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
               <div>
-                <p className="text-xs font-medium text-slate-500">Agenda do dia</p>
-                <h4 className="text-base font-semibold text-slate-900 font-mono tabular-nums">
+                <p className="text-xs font-medium text-[var(--text-muted)]">Agenda do dia</p>
+                <h4 className="text-base font-semibold text-[var(--text-primary)] font-mono tabular-nums">
                   {formatarDataBr(dataSelecionada)}
                 </h4>
               </div>
               <button
                 type="button"
                 onClick={() => setExibirFormPessoal((v) => !v)}
-                className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
               >
-                <Lock className="w-3.5 h-3.5 text-indigo-700" aria-hidden="true" />
+                <Lock className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
                 <span>+ Camada 4</span>
               </button>
             </div>
@@ -1001,15 +1031,15 @@ export default function CalendarioQuatroCamadas({
             {exibirFormPessoal && (
               <form
                 onSubmit={handleAdicionarCompromissoPessoal}
-                className="p-3 rounded-lg border border-indigo-200 bg-white space-y-3"
+                className="p-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] space-y-3"
               >
-                <p className="text-xs font-semibold text-indigo-900">
+                <p className="text-xs font-semibold text-[var(--color-primary)]">
                   Compromisso privado (Camada 4 — visível apenas para você)
                 </p>
                 <div>
                   <label
                     htmlFor="c4-titulo"
-                    className="block text-xs font-medium text-slate-700 mb-1"
+                    className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                   >
                     Título
                   </label>
@@ -1020,14 +1050,14 @@ export default function CalendarioQuatroCamadas({
                     value={tituloPessoal}
                     onChange={(e) => setTituloPessoal(e.target.value)}
                     placeholder="Ex.: Reunião externa / Estudo pessoal"
-                    className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-900"
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--color-primary)]"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label
                       htmlFor="c4-inicio"
-                      className="block text-xs font-medium text-slate-700 mb-1"
+                      className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                     >
                       Início
                     </label>
@@ -1036,13 +1066,13 @@ export default function CalendarioQuatroCamadas({
                       type="time"
                       value={horaInicioPessoal}
                       onChange={(e) => setHoraInicioPessoal(e.target.value)}
-                      className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono tabular-nums"
+                      className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] font-mono tabular-nums focus:outline-none focus:border-[var(--color-primary)]"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="c4-fim"
-                      className="block text-xs font-medium text-slate-700 mb-1"
+                      className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
                     >
                       Fim
                     </label>
@@ -1051,7 +1081,7 @@ export default function CalendarioQuatroCamadas({
                       type="time"
                       value={horaFimPessoal}
                       onChange={(e) => setHoraFimPessoal(e.target.value)}
-                      className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono tabular-nums"
+                      className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] font-mono tabular-nums focus:outline-none focus:border-[var(--color-primary)]"
                     />
                   </div>
                 </div>
@@ -1059,13 +1089,13 @@ export default function CalendarioQuatroCamadas({
                   <button
                     type="button"
                     onClick={() => setExibirFormPessoal(false)}
-                    className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 cursor-pointer"
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer transition-colors"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
-                    className="min-h-[36px] px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold cursor-pointer"
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-[var(--text-on-primary)] text-xs font-semibold cursor-pointer transition-colors"
                   >
                     Salvar privado
                   </button>
@@ -1075,22 +1105,22 @@ export default function CalendarioQuatroCamadas({
 
             {itensDiaSelecionado.length === 0 ? (
               <div className="py-8 text-center space-y-2">
-                <Calendar className="w-5 h-5 mx-auto text-slate-400" aria-hidden="true" />
-                <p className="text-sm font-medium text-slate-700">
+                <Calendar className="w-5 h-5 mx-auto text-[var(--text-muted)]" aria-hidden="true" />
+                <p className="text-sm font-medium text-[var(--text-primary)]">
                   Sem registros para as camadas ativas nesta data.
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   Ative outras camadas acima ou selecione outro dia no calendário.
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-slate-200 bg-white border border-slate-200 rounded-lg">
+              <ul className="divide-y divide-[var(--border-subtle)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl">
                 {itensDiaSelecionado.map((item) => (
                   <li key={item.chave} className="p-3.5 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                          <span className="font-mono font-semibold text-slate-800">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                          <span className="font-mono font-semibold text-[var(--text-primary)]">
                             Camada {item.camadaCodigo}
                           </span>
                           {item.horario && (
@@ -1105,7 +1135,7 @@ export default function CalendarioQuatroCamadas({
                           {item.propagado2b && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="text-teal-800 font-medium">
+                              <span className="text-[var(--color-primary)] font-medium">
                                 Propagado p/ 2B
                               </span>
                             </>
@@ -1115,12 +1145,12 @@ export default function CalendarioQuatroCamadas({
                         <button
                           type="button"
                           onClick={() => handleCliqueItem(item)}
-                          className="mt-1 text-left text-sm font-semibold text-slate-900 hover:text-[#1B5E3A] cursor-pointer"
+                          className="mt-1 text-left text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--color-primary)] cursor-pointer transition-colors"
                         >
                           {item.titulo}
                         </button>
                         {item.subtitulo && (
-                          <p className="text-xs text-slate-600">{item.subtitulo}</p>
+                          <p className="text-xs text-[var(--text-secondary)]">{item.subtitulo}</p>
                         )}
                       </div>
 
@@ -1130,13 +1160,13 @@ export default function CalendarioQuatroCamadas({
                     {(item.possuiConflito || item.minutosExtensao > 0) && (
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         {item.possuiConflito && (
-                          <span className="text-amber-800 font-medium inline-flex items-center gap-1">
-                            <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--text-primary)] font-medium">
+                            <AlertTriangle className="w-3.5 h-3.5 text-[var(--color-warning)]" aria-hidden="true" />
                             Conflito detectado
                           </span>
                         )}
                         {item.minutosExtensao > 0 && (
-                          <span className="font-mono tabular-nums text-[#1B5E3A] font-semibold">
+                          <span className="font-mono tabular-nums text-[var(--color-primary)] font-semibold">
                             Prova estendida (+{item.minutosExtensao} min)
                           </span>
                         )}
@@ -1150,7 +1180,7 @@ export default function CalendarioQuatroCamadas({
                           <button
                             type="button"
                             onClick={() => onAbrirVisibilidadeCruzada(item.origem)}
-                            className="text-xs font-semibold text-[#1B5E3A] hover:underline inline-flex items-center gap-1.5 cursor-pointer"
+                            className="text-xs font-semibold text-[var(--color-primary)] hover:underline inline-flex items-center gap-1.5 cursor-pointer"
                           >
                             <Users className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Ver alunos impactados (RF14)</span>
@@ -1165,15 +1195,15 @@ export default function CalendarioQuatroCamadas({
         </div>
       ) : (
         /* Modo Lista Cronológica do Mês */
-        <div className="border border-slate-200 rounded-lg overflow-x-auto">
+        <div className="border border-[var(--border-subtle)] rounded-xl overflow-x-auto">
           {itensDoMes.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-600">
+            <div className="p-8 text-center text-sm text-[var(--text-secondary)]">
               Nenhum evento ou sessão encontrado neste mês para as camadas selecionadas.
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F7F9F8] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <tr className="bg-[var(--bg-surface-muted)] border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]">
                   <th className="py-3 px-4">Data</th>
                   <th className="py-3 px-4">Camada</th>
                   <th className="py-3 px-4">Evento / Sessão</th>
@@ -1181,31 +1211,31 @@ export default function CalendarioQuatroCamadas({
                   <th className="py-3 px-4 text-right">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
+              <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
                 {itensDoMes.map((item) => (
                   <tr
                     key={item.chave}
-                    className="hover:bg-slate-50 transition-colors"
+                    className="hover:bg-[var(--bg-surface-hover)] transition-colors"
                   >
-                    <td className="py-3 px-4 font-mono tabular-nums text-xs text-slate-700 whitespace-nowrap">
+                    <td className="py-3 px-4 font-mono tabular-nums text-xs text-[var(--text-secondary)] whitespace-nowrap">
                       {formatarDataBr(item.data)}
                     </td>
-                    <td className="py-3 px-4 text-xs font-mono font-semibold text-slate-700 whitespace-nowrap">
+                    <td className="py-3 px-4 text-xs font-mono font-semibold text-[var(--text-secondary)] whitespace-nowrap">
                       Camada {item.camadaCodigo}
                     </td>
                     <td className="py-3 px-4">
                       <button
                         type="button"
                         onClick={() => handleCliqueItem(item)}
-                        className="font-medium text-slate-900 hover:text-[#1B5E3A] text-left cursor-pointer"
+                        className="font-medium text-[var(--text-primary)] hover:text-[var(--color-primary)] text-left cursor-pointer transition-colors"
                       >
                         {item.titulo}
                       </button>
                       {item.subtitulo && (
-                        <p className="text-xs text-slate-500">{item.subtitulo}</p>
+                        <p className="text-xs text-[var(--text-muted)]">{item.subtitulo}</p>
                       )}
                     </td>
-                    <td className="py-3 px-4 font-mono tabular-nums text-xs text-slate-600 whitespace-nowrap">
+                    <td className="py-3 px-4 font-mono tabular-nums text-xs text-[var(--text-secondary)] whitespace-nowrap">
                       {item.horario || "—"}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">

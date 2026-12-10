@@ -1,0 +1,42 @@
+package br.com.ifba.evento.dto;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import java.time.LocalDate;
+
+/**
+ * DTO público mínimo e imutável para exibição na Agenda Mensal Pública do IFBA
+ * (Camadas 1, 2A e 2B), em conformidade estrita com a LGPD (sem dados pessoais,
+ * sem Camada 4 e sem informações sensíveis/NAPNE).
+ *
+ * @author Equipe SincronIF
+ */
+public record PublicAgendaEventoDto(
+        @JsonProperty("id")
+        String id,
+
+        @JsonProperty("titulo")
+        String titulo,
+
+        @JsonProperty("dataEvento")
+        LocalDate dataEvento,
+
+        @JsonProperty("tipoEvento")
+        String tipoEvento,
+
+        @JsonProperty("camada")
+        String camada,
+
+        @JsonProperty("status")
+        String status,
+
+        @JsonProperty("cursoCodigo")
+        String cursoCodigo,
+
+        @JsonProperty("cursoNome")
+        String cursoNome,
+
+        @JsonProperty("faixaHorarioCodigo")
+        String faixaHorarioCodigo
+) {
+}

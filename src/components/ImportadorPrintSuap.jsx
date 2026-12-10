@@ -384,15 +384,15 @@ export default function ImportadorPrintSuap({
 
   return (
     <section className="space-y-6">
-      <header className="flex flex-col gap-1 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[#1B5E3A]">
-          <Clock className="h-4 w-4" />
+      <header className="flex flex-col gap-1 border-b border-[var(--border-subtle)] pb-4">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--color-primary)]">
+          <Clock className="h-4 w-4" aria-hidden="true" />
           <span>Horário Real Campus Irecê · 17:20–22:00 (RF07)</span>
         </div>
-        <h2 className="text-xl font-bold tracking-tight text-slate-900">
+        <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
           Importador de Grade por Print do SUAP
         </h2>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-[var(--text-muted)]">
           Envie o print da sua grade no SUAP. O SincronIF traduz os códigos
           N12, N34 e N56 para os horários reais do campus (17:20–18:50,
           18:50–20:20 e 20:30–22:00) e vincula matrículas oficiais ou locais
@@ -403,17 +403,17 @@ export default function ImportadorPrintSuap({
       {erroGeral && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="flex items-start gap-3 rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-danger)]" aria-hidden="true" />
           <div className="space-y-1">
             <p className="font-medium">{erroGeral}</p>
             {Object.keys(errosCampos).length > 0 && (
-              <ul className="list-disc pl-4 text-xs text-red-700">
+              <ul className="list-disc pl-4 text-xs text-[var(--text-secondary)]">
                 {Object.entries(errosCampos).map(([campo, detalhe]) =>
                   detalhe ? (
                     <li key={campo}>
-                      <span className="font-mono font-semibold">{campo}:</span>{" "}
+                      <span className="font-mono font-semibold text-[var(--text-primary)]">{campo}:</span>{" "}
                       {detalhe}
                     </li>
                   ) : null
@@ -427,30 +427,30 @@ export default function ImportadorPrintSuap({
       {mensagemSucesso && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-[#EEF5F1] px-4 py-3 text-sm text-[#103A24]"
+          className="flex items-start gap-3 rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--text-primary)]"
         >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1B5E3A]" />
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success)]" aria-hidden="true" />
           <p className="font-medium">{mensagemSucesso}</p>
         </div>
       )}
 
       <form
         onSubmit={handleEnviarPrintSubmit}
-        className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]"
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-base font-semibold text-slate-900">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
               1. Enviar Captura de Tela do SUAP
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--text-muted)]">
               Faixas noturnas de referência:{" "}
-              <span className="font-mono tabular-nums text-slate-700">
+              <span className="font-mono tabular-nums text-[var(--text-secondary)]">
                 N12 17:20–18:50 · N34 18:50–20:20 · N56 20:30–22:00
               </span>
             </p>
           </div>
-          <span className="font-mono text-xs tabular-nums text-slate-500">
+          <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
             PNG, JPEG ou WebP · Máx. 10 MB
           </span>
         </div>
@@ -459,16 +459,16 @@ export default function ImportadorPrintSuap({
           <div className={ehPerfilAdmin ? "md:col-span-8" : "md:col-span-12"}>
             <label
               htmlFor="print-suap-arquivo"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]"
             >
               Imagem do Quadro de Horários (SUAP)
             </label>
             <label
               htmlFor="print-suap-arquivo"
-              className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-700 transition-colors hover:border-[#1B5E3A] hover:bg-[#EEF5F1]/50"
+              className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-4 py-2.5 text-sm text-[var(--text-primary)] transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--bg-surface-hover)]"
             >
               <span className="flex items-center gap-2 truncate">
-                <ImageUp className="h-4 w-4 shrink-0 text-[#1B5E3A]" />
+                <ImageUp className="h-4 w-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
                 <span className="truncate">
                   {arquivoImagem
                     ? arquivoImagem.name
@@ -476,7 +476,7 @@ export default function ImportadorPrintSuap({
                 </span>
               </span>
               {arquivoImagem && (
-                <span className="shrink-0 font-mono text-xs tabular-nums text-slate-500">
+                <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--text-muted)]">
                   {(arquivoImagem.size / (1024 * 1024)).toFixed(2)} MB
                 </span>
               )}
@@ -490,7 +490,7 @@ export default function ImportadorPrintSuap({
               />
             </label>
             {errosCampos.arquivo && (
-              <p className="mt-1 text-xs text-red-600">{errosCampos.arquivo}</p>
+              <p className="mt-1 text-xs text-[var(--color-danger)]">{errosCampos.arquivo}</p>
             )}
           </div>
 
@@ -498,7 +498,7 @@ export default function ImportadorPrintSuap({
             <div className="md:col-span-4">
               <label
                 htmlFor="print-perfil-estudante"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]"
               >
                 ID Perfil Estudante (opcional)
               </label>
@@ -509,14 +509,14 @@ export default function ImportadorPrintSuap({
                 value={perfilEstudanteId}
                 onChange={handlePerfilIdChange}
                 placeholder="Próprio usuário se vazio"
-                className="min-h-[48px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm tabular-nums text-slate-900 focus:border-[#1B5E3A] focus:outline-none"
+                className="min-h-[48px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)]"
               />
             </div>
           )}
         </div>
 
         {previewUrl && (
-          <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-2">
+          <div className="mt-4 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-2">
             <img
               src={previewUrl}
               alt="Pré-visualização do print do SUAP selecionado"
@@ -525,20 +525,20 @@ export default function ImportadorPrintSuap({
           </div>
         )}
 
-        <div className="mt-5 flex justify-end border-t border-slate-100 pt-4">
+        <div className="mt-5 flex justify-end border-t border-[var(--border-subtle)] pt-4">
           <button
             type="submit"
             disabled={extraindo || confirmando}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#1B5E3A] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#154B2E] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-5 text-sm font-semibold text-[var(--text-on-primary)] transition-colors hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             {extraindo ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 <span>Analisando print...</span>
               </>
             ) : (
               <>
-                <ScanLine className="h-4 w-4" />
+                <ScanLine className="h-4 w-4" aria-hidden="true" />
                 <span>Extrair e Corrigir Horários</span>
               </>
             )}
@@ -549,26 +549,26 @@ export default function ImportadorPrintSuap({
       {resultadoExtracao && (
         <form
           onSubmit={handleConfirmarGradeSubmit}
-          className="space-y-6 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+          className="space-y-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]"
         >
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
                 2. Prévia Corrigida da Grade (17:20–22:00)
               </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                 Matrícula SUAP:{" "}
-                <span className="font-mono text-slate-700">
+                <span className="font-mono text-[var(--text-secondary)]">
                   {resultadoExtracao.matricula_suap_estudante || "—"}
                 </span>{" "}
                 · Período detectado:{" "}
-                <span className="font-mono text-slate-700">
+                <span className="font-mono text-[var(--text-secondary)]">
                   {resultadoExtracao.periodo_letivo_detectado || "Atual"}
                 </span>
               </p>
             </div>
 
-            <div className="font-mono text-xs tabular-nums text-slate-600">
+            <div className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
               {resultadoExtracao.total_diarios_extraidos} diários ·{" "}
               {resultadoExtracao.total_matriculas_oficiais_criadas +
                 resultadoExtracao.total_matriculas_oficiais_ja_existentes}{" "}
@@ -581,8 +581,8 @@ export default function ImportadorPrintSuap({
 
           {Array.isArray(resultadoExtracao.avisos) &&
             resultadoExtracao.avisos.length > 0 && (
-              <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div className="flex items-start gap-2.5 rounded-xl border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-4 py-3 text-xs text-[var(--text-primary)]">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
                 <ul className="list-disc space-y-0.5 pl-4">
                   {resultadoExtracao.avisos.map((aviso, index) => (
                     <li key={`aviso-print-${index}`}>{aviso}</li>
@@ -592,16 +592,16 @@ export default function ImportadorPrintSuap({
             )}
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[740px] border-collapse border border-slate-200 text-left text-xs">
+            <table className="w-full min-w-[740px] border-collapse border border-[var(--border-subtle)] text-left text-xs">
               <thead>
-                <tr className="bg-slate-50 text-slate-600">
-                  <th className="w-36 border border-slate-200 px-3 py-2.5 font-semibold">
+                <tr className="bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]">
+                  <th className="w-36 border border-[var(--border-subtle)] px-3 py-2.5 font-semibold">
                     Faixa Real
                   </th>
                   {DIAS_SEMANA_GRADE.map((dia) => (
                     <th
                       key={dia.key}
-                      className="border border-slate-200 px-3 py-2.5 font-semibold"
+                      className="border border-[var(--border-subtle)] px-3 py-2.5 font-semibold"
                     >
                       {dia.label}
                     </th>
@@ -611,11 +611,11 @@ export default function ImportadorPrintSuap({
               <tbody>
                 {linhasGrade.map((faixa) => (
                   <tr key={faixa.codigo}>
-                    <td className="border border-slate-200 bg-slate-50/70 px-3 py-3 align-top">
-                      <div className="font-mono font-bold text-[#1B5E3A]">
+                    <td className="border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-3 align-top">
+                      <div className="font-mono font-bold text-[var(--color-primary)]">
                         {faixa.codigo}
                       </div>
-                      <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-700">
+                      <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
                         {faixa.horaInicio && faixa.horaFim
                           ? `${faixa.horaInicio}–${faixa.horaFim}`
                           : "Horário real"}
@@ -627,26 +627,26 @@ export default function ImportadorPrintSuap({
                       return (
                         <td
                           key={`${faixa.codigo}_${dia.key}`}
-                          className="border border-slate-200 px-2.5 py-2 align-top"
+                          className="border border-[var(--border-subtle)] px-2.5 py-2 align-top"
                         >
                           {entradas.length === 0 ? (
-                            <span className="text-slate-300">—</span>
+                            <span className="text-[var(--text-muted)]">—</span>
                           ) : (
                             <div className="space-y-2">
                               {entradas.map((entrada, idx) => (
                                 <div
                                   key={`${faixa.codigo}-${dia.key}-${idx}`}
-                                  className="rounded-md bg-[#EEF5F1] px-2 py-1.5 text-slate-900"
+                                  className="rounded-lg border border-[var(--border-strong)] bg-[var(--color-sage-soft)] px-2 py-1.5 text-[var(--text-primary)]"
                                 >
-                                  <p className="font-semibold leading-snug text-[#103A24]">
+                                  <p className="font-semibold leading-snug text-[var(--text-primary)]">
                                     {entrada.disciplina}
                                   </p>
-                                  <p className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-600">
+                                  <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
                                     {entrada.horaInicio}–{entrada.horaFim}
                                     {entrada.sala ? ` · ${entrada.sala}` : ""}
                                   </p>
                                   {entrada.bruto && (
-                                    <p className="font-mono text-[10px] text-slate-500">
+                                    <p className="font-mono text-[10px] text-[var(--text-muted)]">
                                       SUAP: {entrada.bruto}
                                     </p>
                                   )}
@@ -663,20 +663,20 @@ export default function ImportadorPrintSuap({
             </table>
           </div>
 
-          <div className="space-y-3 border-t border-slate-200 pt-5">
-            <h4 className="text-sm font-semibold text-slate-800">
+          <div className="space-y-3 border-t border-[var(--border-subtle)] pt-5">
+            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
               Diários e Vínculos de Matrícula Extraídos
             </h4>
 
             {itensRevisao.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
+              <p className="rounded-xl border border-dashed border-[var(--border-subtle)] px-4 py-6 text-center text-sm text-[var(--text-muted)]">
                 Nenhum diário encontrado na captura de tela enviada.
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[700px] border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                       <th className="py-2 pr-3">Manter</th>
                       <th className="py-2 pr-3">Disciplina / Diário</th>
                       <th className="py-2 pr-3">Vínculo</th>
@@ -684,7 +684,7 @@ export default function ImportadorPrintSuap({
                       <th className="py-2 text-right">Alertas Push</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
                     {itensRevisao.map((item) => (
                       <tr
                         key={item.localKey}
@@ -698,14 +698,14 @@ export default function ImportadorPrintSuap({
                               handleAlternarManterItem(item.localKey)
                             }
                             aria-label={`Manter ${item.nome_disciplina}`}
-                            className="h-4 w-4 rounded border-slate-300 text-[#1B5E3A]"
+                            className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                           />
                         </td>
                         <td className="py-2.5 pr-3">
-                          <p className="font-semibold text-slate-900">
+                          <p className="font-semibold text-[var(--text-primary)]">
                             {item.nome_disciplina || "Disciplina sem título"}
                           </p>
-                          <p className="font-mono text-xs text-slate-500">
+                          <p className="font-mono text-xs text-[var(--text-muted)]">
                             {item.codigo_disciplina || "—"} · Diário{" "}
                             {item.diario_suap || "—"}
                             {item.docente_detectado
@@ -713,21 +713,21 @@ export default function ImportadorPrintSuap({
                               : ""}
                           </p>
                         </td>
-                        <td className="py-2.5 pr-3 text-xs text-slate-700">
-                          <span className="font-semibold text-[#1B5E3A]">
+                        <td className="py-2.5 pr-3 text-xs text-[var(--text-secondary)]">
+                          <span className="font-semibold text-[var(--color-primary)]">
                             {item.mesclavel
                               ? "Local mesclável (PRINT_SUAP_LOCAL)"
                               : "Matrícula Oficial"}
                           </span>
                           {Array.isArray(item.codigos_nao_reconhecidos) &&
                             item.codigos_nao_reconhecidos.length > 0 && (
-                              <p className="mt-0.5 font-mono text-[11px] text-amber-700">
+                              <p className="mt-0.5 font-mono text-[11px] text-[var(--color-warning)]">
                                 Não reconhecido:{" "}
                                 {item.codigos_nao_reconhecidos.join(", ")}
                               </p>
                             )}
                         </td>
-                        <td className="py-2.5 pr-3 font-mono text-xs tabular-nums text-slate-700">
+                        <td className="py-2.5 pr-3 font-mono text-xs tabular-nums text-[var(--text-secondary)]">
                           {Array.isArray(item.horarios_resolvidos) &&
                           item.horarios_resolvidos.length > 0
                             ? item.horarios_resolvidos
@@ -741,7 +741,7 @@ export default function ImportadorPrintSuap({
                             : "Sem horário resolvido"}
                         </td>
                         <td className="py-2.5 text-right">
-                          <label className="inline-flex items-center gap-1.5 text-xs text-slate-700">
+                          <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
                             <input
                               type="checkbox"
                               checked={item.notificacaoPushAtiva}
@@ -749,7 +749,7 @@ export default function ImportadorPrintSuap({
                               onChange={() =>
                                 handleAlternarPushItem(item.localKey)
                               }
-                              className="h-4 w-4 rounded border-slate-300 text-[#1B5E3A]"
+                              className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                             />
                             <span>
                               {item.notificacaoPushAtiva ? "Ativo" : "Mudo"}
@@ -764,8 +764,8 @@ export default function ImportadorPrintSuap({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-            <span className="text-xs text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+            <span className="text-xs text-[var(--text-muted)]">
               {confirmado
                 ? "Grade confirmada e sincronizada com a tabela de horários reais."
                 : "Desmarque qualquer diário incorreto antes de confirmar sua grade."}
@@ -773,16 +773,16 @@ export default function ImportadorPrintSuap({
             <button
               type="submit"
               disabled={confirmando || extraindo}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#1B5E3A] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#154B2E] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-5 text-sm font-semibold text-[var(--text-on-primary)] transition-colors hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
             >
               {confirmando ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   <span>Confirmando...</span>
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="h-4 w-4" />
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   <span>Confirmar Grade Corrigida</span>
                 </>
               )}
