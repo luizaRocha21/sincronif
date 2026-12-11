@@ -144,7 +144,7 @@ export default function AppShell({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="app-canvas-bg flex min-h-screen flex-col text-[var(--text-primary)]">
       {/* Cabeçalho principal autenticado */}
       <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">

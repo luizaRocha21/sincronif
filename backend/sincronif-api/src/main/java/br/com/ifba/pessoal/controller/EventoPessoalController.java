@@ -1,7 +1,10 @@
 package br.com.ifba.pessoal.controller;
 
-import br.com.ifba.infrastructure.enums.CategoriaEventoPessoalEnum;
+import br.com.ifba.classroom.entity.ClassroomAtividade;
+import br.com.ifba.client.GoogleClassroomWebClient;
+import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.infrastructure.security.AuthContextHolder;
 import br.com.ifba.infrastructure.security.JwtService;
 import br.com.ifba.pessoal.dto.EventoPessoalGetResponseDto;
 import br.com.ifba.pessoal.dto.EventoPessoalPostRequestDto;
@@ -33,12 +36,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 
 /**
  * Controlador REST para a Camada 4 ({@link EventoPessoal}), com isolamento estrito
- * por usuário autenticado via JWT, geração automática de marcos de TCC e consulta de
- * progresso de Estágio (200h) e Atividades Complementares (100h) (padrão PRG04).
+ * por usuário autenticado via JWT, integração automática das atividades sincronizadas
+ * do Google Classroom com data de entrega, geração automática de marcos de TCC e consulta
+ * de progresso de Estágio (200h) e Atividades Complementares (100h) (padrão PRG04).
  *
  * @author Equipe SincronIF
  */
@@ -47,36 +52,53 @@ import java.util.List;
 @RequiredArgsConstructor
 public class EventoPessoalController {
 
+    private static final String ORIGEM_PESSOAL = "PESSOAL";
+    private static final String ROTULO_ORIGEM_PESSOAL = "Agenda Pessoal";
+    private static final String ORIGEM_CLASSROOM = "CLASSROOM";
+    private static final String ROTULO_ORIGEM_CLASSROOM = "Atividade Classroom";
+    private static final int ANO_MINIMO = 2000;
+    private static final int ANO_MAXIMO = 2100;
+
     private final EventoPessoalIService eventoPessoalService;
     private final ObjectMapperUtil objectMapperUtil;
     private final JwtService jwtService;
 
     /**
-     * Lista paginada dos eventos pessoais da Camada 4 pertencentes exclusivamente ao
-     * usuário autenticado, com filtros opcionais por categoria e intervalo de datas.
+     * Lista paginada dos compromissos pessoais da Camada 4 integrados às atividades
+     * sincronizadas do Google Classroom (que possuam {@code data_entrega} no período
+     * consultado) pertencentes exclusivamente ao usuário autenticado.
      *
      * @author Equipe SincronIF
-     * @apiNote Criado na versão 1.0 (isolado por usuário via JWT)
+     * @apiNote Criado na versão 1.0 (isolado por usuário via JWT; suporta filtro por categoria, dataInicio/dataFim, ano/mes ou data)
      * @param authorizationHeader Cabeçalho HTTP Authorization no padrão Bearer.
-     * @param categoria Filtro opcional por categoria de evento pessoal.
+     * @param categoria Filtro opcional por categoria (incluindo {@code CLASSROOM}).
      * @param dataInicio Data inicial opcional (ISO YYYY-MM-DD).
      * @param dataFim Data final opcional (ISO YYYY-MM-DD).
+     * @param ano Ano opcional para consulta mensal (usado em conjunto com {@code mes}).
+     * @param mes Mês opcional (1..12) para consulta mensal (usado em conjunto com {@code ano}).
+     * @param data Data única opcional (ISO YYYY-MM-DD) para resumo diário.
      * @param pageable Parâmetros de paginação e ordenação.
      * @return ResponseEntity contendo Page de EventoPessoalGetResponseDto (200 OK).
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Page<EventoPessoalGetResponseDto>> findAll(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
-            @RequestParam(name = "categoria", required = false) CategoriaEventoPessoalEnum categoria,
+            @RequestParam(name = "categoria", required = false) String categoria,
             @RequestParam(name = "dataInicio", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @RequestParam(name = "dataFim", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+            @RequestParam(name = "ano", required = false) Integer ano,
+            @RequestParam(name = "mes", required = false) Integer mes,
+            @RequestParam(name = "data", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
             Pageable pageable) {
         Long usuarioAutenticadoId = extrairUsuarioAutenticadoId(authorizationHeader);
+        LocalDate[] intervalo = resolverIntervaloConsulta(dataInicio, dataFim, ano, mes, data);
+
         Page<EventoPessoalGetResponseDto> page = eventoPessoalService
-                .findAllByUsuario(usuarioAutenticadoId, categoria, dataInicio, dataFim, pageable)
-                .map(evento -> objectMapperUtil.map(evento, EventoPessoalGetResponseDto.class));
+                .consultarAgendaIntegrada(usuarioAutenticadoId, categoria, intervalo[0], intervalo[1], pageable)
+                .map(this::mapearItemIntegradoParaDto);
         return ResponseEntity.status(HttpStatus.OK).body(page);
     }
 
@@ -96,7 +118,7 @@ public class EventoPessoalController {
         Long usuarioAutenticadoId = extrairUsuarioAutenticadoId(authorizationHeader);
         EventoPessoal encontrado = eventoPessoalService.findByIdAndUsuario(id, usuarioAutenticadoId);
         return ResponseEntity.status(HttpStatus.OK)
-                .body(objectMapperUtil.map(encontrado, EventoPessoalGetResponseDto.class));
+                .body(mapearEventoPessoalParaDto(encontrado));
     }
 
     /**
@@ -120,7 +142,7 @@ public class EventoPessoalController {
         EventoPessoal entidade = objectMapperUtil.map(dto, EventoPessoal.class);
         EventoPessoal salvo = eventoPessoalService.save(entidade, usuarioAutenticadoId);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(objectMapperUtil.map(salvo, EventoPessoalGetResponseDto.class));
+                .body(mapearEventoPessoalParaDto(salvo));
     }
 
     /**
@@ -190,8 +212,9 @@ public class EventoPessoalController {
         MarcosTccGeradosResultado resultado = eventoPessoalService.gerarMarcosTcc(
                 periodoLetivoId, request, usuarioAutenticadoId);
 
-        List<EventoPessoalGetResponseDto> marcosDtos = objectMapperUtil.mapAll(
-                resultado.marcos(), EventoPessoalGetResponseDto.class);
+        List<EventoPessoalGetResponseDto> marcosDtos = resultado.marcos().stream()
+                .map(this::mapearEventoPessoalParaDto)
+                .toList();
 
         MarcosTccGeradosResponseDto response = new MarcosTccGeradosResponseDto(
                 resultado.periodoLetivoId(),
@@ -226,7 +249,79 @@ public class EventoPessoalController {
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
+    private LocalDate[] resolverIntervaloConsulta(
+            LocalDate dataInicio,
+            LocalDate dataFim,
+            Integer ano,
+            Integer mes,
+            LocalDate data) {
+        if (data != null) {
+            return new LocalDate[]{data, data};
+        }
+        if (ano != null || mes != null) {
+            if (ano == null || mes == null) {
+                throw new BusinessException("Informe ano e mes em conjunto para consultar a agenda mensal.");
+            }
+            if (ano < ANO_MINIMO || ano > ANO_MAXIMO) {
+                throw new BusinessException("O parâmetro 'ano' deve estar entre 2000 e 2100.");
+            }
+            if (mes < 1 || mes > 12) {
+                throw new BusinessException("O parâmetro 'mes' deve estar entre 1 e 12.");
+            }
+            YearMonth competencia = YearMonth.of(ano, mes);
+            return new LocalDate[]{competencia.atDay(1), competencia.atEndOfMonth()};
+        }
+        return new LocalDate[]{dataInicio, dataFim};
+    }
+
+    private EventoPessoalGetResponseDto mapearItemIntegradoParaDto(
+            EventoPessoalIService.ItemAgendaPessoalIntegrada item) {
+        if (!item.ehClassroom()) {
+            return mapearEventoPessoalParaDto(item.eventoPessoal());
+        }
+        return mapearAtividadeClassroomParaDto(item);
+    }
+
+    private EventoPessoalGetResponseDto mapearEventoPessoalParaDto(EventoPessoal evento) {
+        EventoPessoalGetResponseDto dto = objectMapperUtil.map(evento, EventoPessoalGetResponseDto.class);
+        dto.setCategoria(evento.getCategoria() != null ? evento.getCategoria().name() : null);
+        dto.setOrigem(ORIGEM_PESSOAL);
+        dto.setOrigemRotulo(ROTULO_ORIGEM_PESSOAL);
+        dto.setMateriaNome(null);
+        dto.setStatusEntrega(null);
+        dto.setLinkClassroom(null);
+        return dto;
+    }
+
+    private EventoPessoalGetResponseDto mapearAtividadeClassroomParaDto(
+            EventoPessoalIService.ItemAgendaPessoalIntegrada item) {
+        ClassroomAtividade atividade = item.atividadeClassroom();
+        EventoPessoalGetResponseDto dto = new EventoPessoalGetResponseDto();
+        dto.setId(atividade.getId() != null ? -atividade.getId() : null);
+        dto.setUsuarioId(atividade.getUsuarioId());
+        dto.setCategoria(ORIGEM_CLASSROOM);
+        dto.setOrigem(ORIGEM_CLASSROOM);
+        dto.setOrigemRotulo(ROTULO_ORIGEM_CLASSROOM);
+        dto.setMateriaNome(item.materiaNome());
+        dto.setStatusEntrega(atividade.getStatusEntrega());
+        dto.setLinkClassroom(atividade.getLinkClassroom());
+        dto.setTitulo(atividade.getTitulo());
+        dto.setDescricao(atividade.getDescricao());
+        dto.setDataEvento(item.dataReferencia());
+        dto.setHoraInicio(item.horaReferencia());
+        dto.setGeradoPorIa(Boolean.FALSE);
+        dto.setEditavel(Boolean.FALSE);
+        dto.setConcluido(GoogleClassroomWebClient.STATUS_ENTREGUE.equalsIgnoreCase(atividade.getStatusEntrega()));
+        dto.setCriadoEm(atividade.getAtualizadoEm());
+        dto.setAtualizadoEm(atividade.getAtualizadoEm());
+        return dto;
+    }
+
     private Long extrairUsuarioAutenticadoId(String authorizationHeader) {
+        Long usuarioContexto = AuthContextHolder.getUsuarioId();
+        if (usuarioContexto != null) {
+            return usuarioContexto;
+        }
         String token = jwtService.extrairTokenBearer(authorizationHeader);
         return jwtService.validarToken(token).usuarioId();
     }

@@ -1,6 +1,10 @@
 package br.com.ifba.pessoal.service;
 
 import br.com.ifba.auditoria.service.AuditoriaLogIService;
+import br.com.ifba.classroom.entity.ClassroomAtividade;
+import br.com.ifba.classroom.entity.ClassroomTurma;
+import br.com.ifba.classroom.repository.ClassroomAtividadeRepository;
+import br.com.ifba.classroom.repository.ClassroomTurmaRepository;
 import br.com.ifba.curso.entity.Curso;
 import br.com.ifba.curso.repository.CursoRepository;
 import br.com.ifba.estudante.entity.PerfilEstudante;
@@ -26,6 +30,7 @@ import br.com.ifba.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,8 +39,16 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -62,7 +75,12 @@ public class EventoPessoalService implements EventoPessoalIService {
     private static final BigDecimal SESSENTA = new BigDecimal("60");
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
+    private static final String CATEGORIA_CLASSROOM = "CLASSROOM";
+    private static final ZoneId ZONA_BAHIA = ZoneId.of("America/Bahia");
+
     private final EventoPessoalRepository eventoPessoalRepository;
+    private final ClassroomAtividadeRepository classroomAtividadeRepository;
+    private final ClassroomTurmaRepository classroomTurmaRepository;
     private final UsuarioRepository usuarioRepository;
     private final PeriodoLetivoRepository periodoLetivoRepository;
     private final OfertaDisciplinaRepository ofertaDisciplinaRepository;
@@ -109,6 +127,88 @@ public class EventoPessoalService implements EventoPessoalIService {
 
     @Override
     @Transactional(readOnly = true)
+    public Page<ItemAgendaPessoalIntegrada> consultarAgendaIntegrada(
+            Long usuarioAutenticadoId,
+            String categoria,
+            LocalDate dataInicio,
+            LocalDate dataFim,
+            Pageable pageable) {
+        validarUsuarioAtivo(usuarioAutenticadoId);
+        validarIntervaloDatas(dataInicio, dataFim);
+
+        String categoriaNormalizada = (categoria != null && !categoria.isBlank())
+                ? categoria.trim().toUpperCase(Locale.ROOT)
+                : null;
+
+        if (categoriaNormalizada != null && !CATEGORIA_CLASSROOM.equals(categoriaNormalizada)) {
+            CategoriaEventoPessoalEnum categoriaEnum = parseCategoriaPessoal(categoriaNormalizada);
+            Page<EventoPessoal> pagina = findAllByUsuario(
+                    usuarioAutenticadoId, categoriaEnum, dataInicio, dataFim, pageable);
+            return pagina.map(evento -> new ItemAgendaPessoalIntegrada(
+                    evento,
+                    null,
+                    null,
+                    evento.getDataEvento(),
+                    evento.getHoraInicio(),
+                    evento.getTitulo()
+            ));
+        }
+
+        List<ItemAgendaPessoalIntegrada> itensCombinados = new ArrayList<>();
+
+        if (categoriaNormalizada == null) {
+            List<EventoPessoal> eventosPessoais = (dataInicio != null)
+                    ? eventoPessoalRepository.findByUsuarioIdAndDataEventoBetweenOrderByDataEventoAscHoraInicioAsc(
+                            usuarioAutenticadoId, dataInicio, dataFim)
+                    : eventoPessoalRepository.findByUsuarioIdOrderByDataEventoAscHoraInicioAsc(usuarioAutenticadoId);
+
+            for (EventoPessoal evento : eventosPessoais) {
+                itensCombinados.add(new ItemAgendaPessoalIntegrada(
+                        evento,
+                        null,
+                        null,
+                        evento.getDataEvento(),
+                        evento.getHoraInicio(),
+                        evento.getTitulo()
+                ));
+            }
+        }
+
+        List<ClassroomAtividade> atividadesClassroom = buscarAtividadesClassroomNoPeriodo(
+                usuarioAutenticadoId, dataInicio, dataFim);
+
+        if (!atividadesClassroom.isEmpty()) {
+            Map<Long, String> nomesPorTurmaId = new HashMap<>();
+            for (ClassroomTurma turma : classroomTurmaRepository.findByUsuarioIdOrderByNomeAsc(usuarioAutenticadoId)) {
+                nomesPorTurmaId.put(turma.getId(), turma.getNome());
+            }
+
+            for (ClassroomAtividade atividade : atividadesClassroom) {
+                if (atividade.getDataEntrega() == null) {
+                    continue;
+                }
+                ZonedDateTime entregaBahia = atividade.getDataEntrega().atZoneSameInstant(ZONA_BAHIA);
+                itensCombinados.add(new ItemAgendaPessoalIntegrada(
+                        null,
+                        atividade,
+                        nomesPorTurmaId.get(atividade.getTurmaId()),
+                        entregaBahia.toLocalDate(),
+                        entregaBahia.toLocalTime(),
+                        atividade.getTitulo()
+                ));
+            }
+        }
+
+        itensCombinados.sort(Comparator
+                .comparing(ItemAgendaPessoalIntegrada::dataReferencia, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(ItemAgendaPessoalIntegrada::horaReferencia, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(ItemAgendaPessoalIntegrada::tituloOrdenacao, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+
+        return paginarLista(itensCombinados, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public EventoPessoal findByIdAndUsuario(Long id, Long usuarioAutenticadoId) {
         validarUsuarioAtivo(usuarioAutenticadoId);
         return eventoPessoalRepository.findByIdAndUsuarioId(id, usuarioAutenticadoId)
@@ -139,6 +239,9 @@ public class EventoPessoalService implements EventoPessoalIService {
         validarUsuarioAtivo(usuarioAutenticadoId);
         if (evento.getId() == null) {
             throw new BusinessException("O identificador do evento pessoal é obrigatório para atualização.");
+        }
+        if (evento.getId() < 0) {
+            throw new BusinessException("Atividades sincronizadas do Google Classroom são gerenciadas diretamente no Classroom.");
         }
 
         EventoPessoal existente = eventoPessoalRepository.findByIdAndUsuarioId(evento.getId(), usuarioAutenticadoId)
@@ -172,12 +275,55 @@ public class EventoPessoalService implements EventoPessoalIService {
     @Transactional
     public void delete(Long id, Long usuarioAutenticadoId) {
         validarUsuarioAtivo(usuarioAutenticadoId);
+        if (id != null && id < 0) {
+            throw new BusinessException("Atividades sincronizadas do Google Classroom são gerenciadas diretamente no Classroom.");
+        }
         EventoPessoal existente = eventoPessoalRepository.findByIdAndUsuarioId(id, usuarioAutenticadoId)
                 .orElseThrow(() -> new BusinessException(
                         "Evento pessoal não encontrado para o id: " + id));
 
         log.info("Removendo evento pessoal id={} do usuarioId={}", existente.getId(), usuarioAutenticadoId);
         eventoPessoalRepository.delete(existente);
+    }
+
+    private void validarIntervaloDatas(LocalDate dataInicio, LocalDate dataFim) {
+        if ((dataInicio != null && dataFim == null) || (dataInicio == null && dataFim != null)) {
+            throw new BusinessException("Informe dataInicio e dataFim em conjunto para filtrar por período.");
+        }
+        if (dataInicio != null && dataFim.isBefore(dataInicio)) {
+            throw new BusinessException("A data final do filtro não pode ser anterior à data inicial.");
+        }
+    }
+
+    private CategoriaEventoPessoalEnum parseCategoriaPessoal(String categoriaNormalizada) {
+        try {
+            return CategoriaEventoPessoalEnum.valueOf(categoriaNormalizada);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException("Categoria informada é inválida: " + categoriaNormalizada);
+        }
+    }
+
+    private List<ClassroomAtividade> buscarAtividadesClassroomNoPeriodo(
+            Long usuarioId,
+            LocalDate dataInicio,
+            LocalDate dataFim) {
+        if (dataInicio != null && dataFim != null) {
+            OffsetDateTime inicioPeriodo = ZonedDateTime.of(dataInicio, LocalTime.MIN, ZONA_BAHIA).toOffsetDateTime();
+            OffsetDateTime fimPeriodo = ZonedDateTime.of(dataFim, LocalTime.MAX, ZONA_BAHIA).toOffsetDateTime();
+            return classroomAtividadeRepository.listarComDataEntregaPorUsuarioNoPeriodo(
+                    usuarioId, inicioPeriodo, fimPeriodo);
+        }
+        return classroomAtividadeRepository.listarComDataEntregaPorUsuario(usuarioId);
+    }
+
+    private <T> Page<T> paginarLista(List<T> itens, Pageable pageable) {
+        if (pageable == null || pageable.isUnpaged()) {
+            return new PageImpl<>(itens);
+        }
+        int total = itens.size();
+        int inicio = (int) Math.min(pageable.getOffset(), total);
+        int fim = Math.min(inicio + pageable.getPageSize(), total);
+        return new PageImpl<>(itens.subList(inicio, fim), pageable, total);
     }
 
     @Override

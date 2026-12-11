@@ -695,3 +695,43 @@ CREATE INDEX IF NOT EXISTS idx_periodos_letivos_datas ON periodos_letivos(data_i
 CREATE INDEX IF NOT EXISTS idx_subperiodos_letivos_datas ON subperiodos_letivos(data_inicio, data_fim);
 CREATE INDEX IF NOT EXISTS idx_eventos_pessoais_usuario_data ON eventos_pessoais(usuario_id, data_evento);
 CREATE INDEX IF NOT EXISTS idx_materiais_classroom_embedding_hnsw ON materiais_classroom USING hnsw (embedding_vetorial vector_cosine_ops);
+
+-- =============================================================================
+-- 10. INTEGRAÇÃO INDIVIDUAL DO ESTUDANTE COM GOOGLE CLASSROOM
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS classroom_turmas (
+    id BIGSERIAL PRIMARY KEY,
+    usuario_id BIGINT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    google_course_id VARCHAR(120) NOT NULL,
+    nome VARCHAR(255) NOT NULL,
+    secao VARCHAR(255),
+    sala VARCHAR(160),
+    descricao TEXT,
+    link_classroom TEXT,
+    estado VARCHAR(40) NOT NULL DEFAULT 'ACTIVE',
+    sincronizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_classroom_turmas_usuario_course UNIQUE (usuario_id, google_course_id)
+);
+
+CREATE TABLE IF NOT EXISTS classroom_atividades (
+    id BIGSERIAL PRIMARY KEY,
+    usuario_id BIGINT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    turma_id BIGINT NOT NULL REFERENCES classroom_turmas(id) ON DELETE CASCADE,
+    google_course_id VARCHAR(120) NOT NULL,
+    google_coursework_id VARCHAR(140) NOT NULL,
+    titulo VARCHAR(255) NOT NULL,
+    descricao TEXT,
+    tipo VARCHAR(60) NOT NULL DEFAULT 'ASSIGNMENT',
+    data_entrega TIMESTAMPTZ,
+    pontuacao_maxima NUMERIC(10, 2),
+    status_entrega VARCHAR(30) NOT NULL DEFAULT 'PENDENTE',
+    link_classroom TEXT,
+    atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_classroom_atividades_usuario_coursework UNIQUE (usuario_id, google_course_id, google_coursework_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_classroom_turmas_usuario ON classroom_turmas(usuario_id);
+CREATE INDEX IF NOT EXISTS idx_classroom_atividades_usuario_status_data ON classroom_atividades(usuario_id, status_entrega, data_entrega);
+CREATE INDEX IF NOT EXISTS idx_classroom_atividades_turma ON classroom_atividades(turma_id);
+

@@ -4,17 +4,18 @@
 :root {
   color-scheme: light;
 
-  /* Superfícies — Tema Claro padrão (creme + superfícies suaves) */
-  --bg-canvas: #F6F4EC;
-  --bg-page: #F6F4EC;
+  /* Superfícies — Tema Claro (verde suave unificado + cartões brancos contrastantes) */
+  --bg-canvas: #E6EFE1;
+  --bg-page: #E6EFE1;
+  --bg-canvas-gradient: linear-gradient(135deg, #E6EFE1 0%, #D5E4CE 50%, #EBF2E6 100%);
   --bg-landing-canvas: linear-gradient(135deg, #E6EFE1 0%, #D5E4CE 50%, #EBF2E6 100%);
   --landing-wave-1: #C5D9BA;
   --landing-wave-2: #B4BE98;
   --landing-wave-3: #8FA360;
-  --bg-surface: #FDFCF7;
-  --bg-surface-alt: #EFECE1;
-  --bg-surface-muted: #EFECE1;
-  --bg-surface-hover: #E7E3D4;
+  --bg-surface: #FFFFFF;
+  --bg-surface-alt: #F4F7F2;
+  --bg-surface-muted: #F4F7F2;
+  --bg-surface-hover: #EAF1E7;
 
   /* Identidade — Verde oliva mutado e sálvia */
   --color-primary: #566134;
@@ -32,7 +33,7 @@
   --text-on-primary: #FDFCF7;
 
   /* Bordas */
-  --border-subtle: #DCD8C8;
+  --border-subtle: #CFDDC9;
   --border-strong: #B4BE98;
 
   /* Semânticas mutadas */
@@ -56,14 +57,14 @@
   --agenda-grid-line: rgba(86, 97, 52, 0.08);
   --agenda-grid-dot: rgba(45, 79, 60, 0.14);
   --agenda-flip-shadow: rgba(24, 32, 28, 0.22);
-  --agenda-curl-face: #E7E3D4;
+  --agenda-curl-face: #EAF1E7;
   --agenda-curl-back: #DCE8D5;
   --agenda-curl-shadow: rgba(24, 32, 28, 0.14);
 
   /* Foco e elevação */
   --focus-ring-color: #566134;
   --focus-ring-width: 2px;
-  --shadow-surface: 0 1px 2px rgba(24, 32, 28, 0.06);
+  --shadow-surface: 0 1px 3px rgba(24, 32, 28, 0.07), 0 1px 2px rgba(24, 32, 28, 0.04);
   --shadow-popover: 0 10px 28px rgba(24, 32, 28, 0.12);
 }
 
@@ -73,6 +74,7 @@
   /* Superfícies — Tema Escuro */
   --bg-canvas: #141916;
   --bg-page: #141916;
+  --bg-canvas-gradient: none;
   --bg-landing-canvas: linear-gradient(135deg, #131D16 0%, #1B2920 55%, #121A15 100%);
   --landing-wave-1: #1E3326;
   --landing-wave-2: #243D30;
@@ -139,6 +141,7 @@
   /* Superfícies — WCAG AAA Alto Contraste */
   --bg-canvas: #000000;
   --bg-page: #000000;
+  --bg-canvas-gradient: none;
   --bg-landing-canvas: #000000;
   --landing-wave-1: transparent;
   --landing-wave-2: transparent;
@@ -249,6 +252,8 @@
   body {
     color: var(--text-primary);
     background-color: var(--bg-canvas);
+    background-image: var(--bg-canvas-gradient);
+    background-attachment: fixed;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -466,7 +471,14 @@
     background-position: 0 0, 0 0;
   }
 
-  /* Fundo dinâmico verde suave exclusivo da Landing Page */
+  /* Fundo global unificado (verde suave no Tema Claro; sólido nos temas Escuro e Alto Contraste) */
+  .app-canvas-bg {
+    background-color: var(--bg-canvas);
+    background-image: var(--bg-canvas-gradient);
+    background-attachment: fixed;
+  }
+
+  /* Fundo dinâmico verde suave da Landing Page */
   .landing-canvas-bg {
     background: var(--bg-landing-canvas);
   }

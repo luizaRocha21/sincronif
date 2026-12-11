@@ -335,7 +335,7 @@ export default function AuthPage({
   const ocupandoRequisicao = enviando || enviandoGoogle;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="app-canvas-bg flex min-h-screen flex-col text-[var(--text-primary)]">
       {/* Cabeçalho com voltar para Landing Page e ThemeSwitcher visível */}
       <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
@@ -448,7 +448,7 @@ export default function AuthPage({
                     placeholder="seu.email@ifba.edu.br"
                     disabled={ocupandoRequisicao}
                     aria-invalid={Boolean(errosCampos.login)}
-                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-2.5 pl-10 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                   />
                 </div>
                 {errosCampos.login && (
@@ -479,7 +479,7 @@ export default function AuthPage({
                     placeholder="Digite sua senha"
                     disabled={ocupandoRequisicao}
                     aria-invalid={Boolean(errosCampos.senha)}
-                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-11 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-2.5 pl-10 pr-11 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                   />
                   <button
                     type="button"
@@ -546,7 +546,7 @@ export default function AuthPage({
                     placeholder="Seu nome completo"
                     disabled={ocupandoRequisicao}
                     aria-invalid={Boolean(errosCampos.nomeCompleto)}
-                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-2.5 pl-10 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                   />
                 </div>
                 {errosCampos.nomeCompleto && (
@@ -577,7 +577,7 @@ export default function AuthPage({
                     placeholder="seu.email@ifba.edu.br"
                     disabled={ocupandoRequisicao}
                     aria-invalid={Boolean(errosCampos.email)}
-                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-2.5 pl-10 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                   />
                 </div>
                 {errosCampos.email && (
@@ -609,7 +609,7 @@ export default function AuthPage({
                     placeholder="Mínimo de 8 caracteres"
                     disabled={ocupandoRequisicao}
                     aria-invalid={Boolean(errosCampos.senha)}
-                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2.5 pl-10 pr-11 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-2.5 pl-10 pr-11 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                   />
                   <button
                     type="button"
@@ -653,7 +653,7 @@ export default function AuthPage({
                   onChange={(e) => setCursoSelecionadoId(e.target.value)}
                   disabled={ocupandoRequisicao}
                   aria-invalid={Boolean(errosCampos.cursoId)}
-                  className="mt-1.5 w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5 text-sm text-[var(--text-primary)]"
+                  className="mt-1.5 w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-2.5 text-sm text-[var(--text-primary)]"
                 >
                   <option value="">Selecionar depois</option>
                   {cursosDisponiveis.map((curso) => (

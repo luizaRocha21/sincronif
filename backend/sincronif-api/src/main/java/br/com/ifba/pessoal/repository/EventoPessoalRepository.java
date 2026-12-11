@@ -44,6 +44,8 @@ public interface EventoPessoalRepository extends JpaRepository<EventoPessoal, Lo
     List<EventoPessoal> findByUsuarioIdAndCategoriaIn(
             Long usuarioId, Collection<CategoriaEventoPessoalEnum> categorias);
 
+    List<EventoPessoal> findByUsuarioIdOrderByDataEventoAscHoraInicioAsc(Long usuarioId);
+
     List<EventoPessoal> findByUsuarioIdAndDataEventoBetweenOrderByDataEventoAscHoraInicioAsc(
             Long usuarioId, LocalDate dataInicio, LocalDate dataFim);
 

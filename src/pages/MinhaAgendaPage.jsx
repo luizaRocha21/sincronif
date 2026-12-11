@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   Clock,
+  ExternalLink,
   FileUp,
   GraduationCap,
   RefreshCw,
@@ -47,6 +48,7 @@ const ROTULOS_ORIGEM = {
   CAMADA_2A: "Aulas",
   CAMADA_2B: "Curso e DA",
   CAMADA_4: "Pessoal",
+  CLASSROOM: "Classroom",
 };
 
 const ROTULOS_STATUS = {
@@ -54,6 +56,7 @@ const ROTULOS_STATUS = {
   CONFIRMADA: "Confirmada",
   PREVISTO: "Previsto",
   PENDENTE: "Pendente",
+  ENTREGUE: "Entregue",
   EM_ALINHAMENTO: "Em alinhamento",
   REMARCADO: "Remarcado",
   REPOSICAO: "Reposição",
@@ -62,6 +65,21 @@ const ROTULOS_STATUS = {
   ASSINCRONA: "Assíncrona",
   PESSOAL: "Agenda privada",
 };
+
+function obterUrlExternaSegura(url) {
+  if (!url || typeof url !== "string") {
+    return null;
+  }
+  try {
+    const parsed = new URL(url.trim());
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 const TIPOS_ALERTA_PROVA = new Set([
   "PROVA_PRESENCIAL",
@@ -163,6 +181,25 @@ function gerarDiasSemanaDaData(dataIso) {
 function classificarEventoAgenda(evento) {
   const tipo = String(evento?.tipoEvento || "").toUpperCase();
   const status = String(evento?.status || "").toUpperCase();
+
+  if (
+    evento?.ehClassroom ||
+    evento?.origem === "CLASSROOM" ||
+    evento?.camada === "CLASSROOM" ||
+    tipo === "CLASSROOM"
+  ) {
+    return {
+      rotulo: "Classroom",
+      classeMarcador:
+        status === "ENTREGUE"
+          ? "bg-[var(--color-success)]"
+          : "bg-[var(--color-primary)]",
+      classeFundo:
+        status === "ENTREGUE"
+          ? "bg-[var(--color-success-soft)]"
+          : "bg-[var(--color-sage-soft)]",
+    };
+  }
 
   if (
     TIPOS_ESTUDANTIS_OU_CANCELAMENTO.has(tipo) ||
@@ -433,6 +470,40 @@ export default function MinhaAgendaPage({ onNavegar }) {
             return;
           }
           const horaInicio = item?.hora_inicio || item?.horaInicio || "";
+          const ehClassroom =
+            String(item?.origem || "").toUpperCase() === "CLASSROOM" ||
+            String(item?.categoria || "").toUpperCase() === "CLASSROOM";
+
+          if (ehClassroom) {
+            const statusEntrega = String(
+              item?.status_entrega ||
+                item?.statusEntrega ||
+                (item?.concluido ? "ENTREGUE" : "PENDENTE")
+            ).toUpperCase();
+            const materiaNome = item?.materia_nome || item?.materiaNome || null;
+            const linkClassroom =
+              item?.link_classroom || item?.linkClassroom || null;
+
+            listaCombinada.push({
+              id: `classroom-${item.id}`,
+              titulo: item.titulo || "Atividade do Classroom",
+              dataEvento: dataIso,
+              tipoEvento: "CLASSROOM",
+              camada: "CLASSROOM",
+              origem: "CLASSROOM",
+              ehClassroom: true,
+              status: statusEntrega,
+              cursoCodigo: materiaNome || "Classroom",
+              cursoNome: materiaNome,
+              materiaNome,
+              linkClassroom,
+              faixaHorarioCodigo: horaInicio
+                ? String(horaInicio).slice(0, 5)
+                : null,
+            });
+            return;
+          }
+
           listaCombinada.push({
             id: `pessoal-${item.id}`,
             titulo: item.titulo || "Compromisso pessoal",
@@ -796,6 +867,11 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                   <span className="truncate">
                                     {evento.titulo}
                                   </span>
+                                  {evento.ehClassroom && (
+                                    <span className="ml-auto shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 text-[9px] font-semibold text-[var(--color-primary)]">
+                                      Classroom
+                                    </span>
+                                  )}
                                 </span>
                               );
                             })}
@@ -865,6 +941,11 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                 className={`h-2 w-2 shrink-0 rounded-xs ${cat.classeMarcador}`}
                               />
                               <span className="truncate">{evento.titulo}</span>
+                              {evento.ehClassroom && (
+                                <span className="ml-auto shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 text-[9px] font-semibold text-[var(--color-primary)]">
+                                  Classroom
+                                </span>
+                              )}
                             </span>
                           );
                         })
@@ -924,6 +1005,9 @@ export default function MinhaAgendaPage({ onNavegar }) {
                   ROTULOS_ORIGEM[evento.camada] || "Agenda";
                 const rotuloStatus =
                   ROTULOS_STATUS[evento.status] || "Confirmado";
+                const linkClassroomSeguro = evento.ehClassroom
+                  ? obterUrlExternaSegura(evento.linkClassroom)
+                  : null;
 
                 return (
                   <li key={evento.id} className="py-3.5 first:pt-0 last:pb-0">
@@ -933,7 +1017,13 @@ export default function MinhaAgendaPage({ onNavegar }) {
                           aria-hidden="true"
                           className={`h-2.5 w-2.5 rounded-xs ${cat.classeMarcador}`}
                         />
-                        <span>{cat.rotulo}</span>
+                        {evento.ehClassroom ? (
+                          <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--color-sage-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]">
+                            Classroom
+                          </span>
+                        ) : (
+                          <span>{cat.rotulo}</span>
+                        )}
                       </span>
 
                       {evento.faixaHorarioCodigo && (
@@ -951,10 +1041,29 @@ export default function MinhaAgendaPage({ onNavegar }) {
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
                       <span>{rotuloOrigem}</span>
                       <span aria-hidden="true">·</span>
-                      <span>{evento.cursoCodigo || "Campus"}</span>
+                      <span>
+                        {evento.materiaNome || evento.cursoCodigo || "Campus"}
+                      </span>
                       <span aria-hidden="true">·</span>
                       <span>{rotuloStatus}</span>
                     </div>
+
+                    {linkClassroomSeguro && (
+                      <div className="mt-2">
+                        <a
+                          href={linkClassroomSeguro}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-primary)] hover:underline"
+                        >
+                          <span>Abrir no Classroom</span>
+                          <ExternalLink
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 shrink-0"
+                          />
+                        </a>
+                      </div>
+                    )}
                   </li>
                 );
               })}

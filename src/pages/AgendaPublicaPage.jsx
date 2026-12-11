@@ -284,7 +284,7 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="app-canvas-bg min-h-screen text-[var(--text-primary)]">
       <PublicNavbar
         paginaAtual="agenda"
         onIrInicio={onIrInicio}

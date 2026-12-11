@@ -11,6 +11,7 @@ import ResumoDiaEstudante from "./components/ResumoDiaEstudante.jsx";
 import MinhaRotinaForm from "./components/MinhaRotinaForm.jsx";
 import ImportadorPrintSuap from "./components/ImportadorPrintSuap.jsx";
 import AgendaPessoalCamada4 from "./components/AgendaPessoalCamada4.jsx";
+import GoogleClassroomEstudante from "./components/GoogleClassroomEstudante.jsx";
 import CompanheiroEstudosIA from "./components/CompanheiroEstudosIA.jsx";
 import ModuloGestaoDA from "./components/ModuloGestaoDA.jsx";
 import CentralMediacaoDocente from "./components/CentralMediacaoDocente.jsx";
@@ -71,7 +72,7 @@ function SincronIfRouter() {
   );
   const [viewAtiva, setViewAtiva] = useState<ViewAutenticada>("minha-agenda");
   const [subAbaRotina, setSubAbaRotina] = useState<
-    "resumo" | "rotina" | "suap" | "pessoal"
+    "resumo" | "rotina" | "suap" | "pessoal" | "classroom"
   >("rotina");
   const [subAbaMediacao, setSubAbaMediacao] = useState<
     "mediacao" | "provas"
@@ -398,13 +399,19 @@ function SincronIfRouter() {
               { id: "resumo", rotulo: "Resumo do Dia" },
               { id: "suap", rotulo: "Importar Print SUAP" },
               { id: "pessoal", rotulo: "Agenda Pessoal" },
+              { id: "classroom", rotulo: "Google Classroom" },
             ].map((aba) => (
               <button
                 key={aba.id}
                 type="button"
                 onClick={() =>
                   setSubAbaRotina(
-                    aba.id as "resumo" | "rotina" | "suap" | "pessoal"
+                    aba.id as
+                      | "resumo"
+                      | "rotina"
+                      | "suap"
+                      | "pessoal"
+                      | "classroom"
                   )
                 }
                 aria-pressed={subAbaRotina === aba.id}
@@ -427,6 +434,7 @@ function SincronIfRouter() {
             />
           )}
           {subAbaRotina === "pessoal" && <AgendaPessoalCamada4 />}
+          {subAbaRotina === "classroom" && <GoogleClassroomEstudante />}
         </div>
       )}
 

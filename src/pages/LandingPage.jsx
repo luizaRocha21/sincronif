@@ -27,7 +27,7 @@ export default function LandingPage({ onIrEntrar, onIrAgenda }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="app-canvas-bg flex min-h-screen flex-col text-[var(--text-primary)]">
       <PublicNavbar
         paginaAtual="inicio"
         onIrInicio={tratarIrInicio}

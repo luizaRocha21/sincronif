@@ -506,6 +506,30 @@ export function atualizarPerfilEstudante(perfilPayload) {
   });
 }
 
+// --- Integração Google Classroom (Estudante) ---
+export function sincronizarClassroom(accessToken) {
+  return apiRequest("/classroom/sincronizar", {
+    method: "POST",
+    body: JSON.stringify({ accessToken }),
+  });
+}
+
+export function listarTurmasClassroom() {
+  return apiRequest("/classroom/turmas", {
+    method: "GET",
+  });
+}
+
+export function listarAtividadesClassroom(filtros = {}) {
+  const { turmaId, status } = filtros || {};
+  return apiRequest(
+    `/classroom/atividades${montarQueryString({ turmaId, status })}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
 const api = {
   API_BASE_URL,
   ApiError,
@@ -550,6 +574,9 @@ const api = {
   atualizarMeuPerfilEstudante,
   listarPerfisEstudante,
   atualizarPerfilEstudante,
+  sincronizarClassroom,
+  listarTurmasClassroom,
+  listarAtividadesClassroom,
 };
 
 export default api;

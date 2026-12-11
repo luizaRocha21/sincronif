@@ -1,6 +1,5 @@
 package br.com.ifba.pessoal.dto;
 
-import br.com.ifba.infrastructure.enums.CategoriaEventoPessoalEnum;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -12,7 +11,9 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 
 /**
- * DTO de resposta para representação de um {@code EventoPessoal} da Camada 4.
+ * DTO de resposta para representação de um item da agenda pessoal (Camada 4),
+ * contemplando tanto compromissos pessoais quanto atividades sincronizadas do
+ * Google Classroom com data de entrega (padrão PRG04).
  *
  * @author Equipe SincronIF
  */
@@ -34,7 +35,22 @@ public class EventoPessoalGetResponseDto {
     private Long ofertaDisciplinaId;
 
     @JsonProperty("categoria")
-    private CategoriaEventoPessoalEnum categoria;
+    private String categoria;
+
+    @JsonProperty("origem")
+    private String origem = "PESSOAL";
+
+    @JsonProperty("origem_rotulo")
+    private String origemRotulo = "Agenda Pessoal";
+
+    @JsonProperty("materia_nome")
+    private String materiaNome;
+
+    @JsonProperty("status_entrega")
+    private String statusEntrega;
+
+    @JsonProperty("link_classroom")
+    private String linkClassroom;
 
     @JsonProperty("codigo_marco_tcc")
     private String codigoMarcoTcc;
