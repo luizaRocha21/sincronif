@@ -87,11 +87,11 @@ export const LANDING_AGENDA_PAGES = [
         selo: "Acesso aberto",
         titulo: "Agenda Pública do Mês",
         descricao:
-          "Consulte o calendário oficial, feriados, eventos do campus e atividades estudantis.",
+          "Consulte o calendário oficial, provas, feriados, eventos do campus e atividades estudantis sem precisar de conta.",
         pontos: [
-          "Filtro rápido por curso superior",
-          "Navegação mensal leve e responsiva",
-          "Calendário mensal sempre atualizado",
+          "Filtre facilmente pela agenda do seu curso",
+          "Consulte as datas do mês direto pelo celular ou computador",
+          "Acompanhe feriados, apresentações e eventos sempre atualizados",
         ],
       },
       {
@@ -99,11 +99,11 @@ export const LANDING_AGENDA_PAGES = [
         selo: "Conta SincronIF",
         titulo: "Login ou Cadastro Institucional",
         descricao:
-          "Crie sua conta em segundos ou acesse com Google para acompanhar sua agenda diária, alertas de transporte e painel do seu perfil.",
+          "Entre com a sua conta Google ou e-mail para acompanhar sua rotina diária, avisos de aula e prazos em um só lugar.",
         pontos: [
-          "Entrada por e-mail ou conta Google",
-          "Painel ajustado ao seu papel no campus",
-          "Suporte completo aos temas Claro, Escuro e Alto Contraste",
+          "Entre com a sua conta Google e sincronize suas matérias e atividades do Classroom",
+          "Veja confirmações de aula e avisos importantes antes de sair de casa",
+          "Acesse as ferramentas pensadas para a sua rotina como estudante, docente ou coordenação",
         ],
       },
     ],

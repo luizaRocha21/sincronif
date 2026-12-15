@@ -44,6 +44,23 @@
   --color-danger: #B85042;
   --color-danger-soft: #F6E4E1;
 
+  /* Categorias visuais da Agenda Pública */
+  --agenda-cat-alerta: #D97706;
+  --agenda-cat-alerta-soft: #FFEDD5;
+  --agenda-cat-alerta-text: #B45309;
+  --agenda-cat-evento: #7C3AED;
+  --agenda-cat-evento-soft: #F3E8FF;
+  --agenda-cat-evento-text: #6D28D9;
+  --agenda-cat-cancelado: #DC2626;
+  --agenda-cat-cancelado-soft: #FEE2E2;
+  --agenda-cat-cancelado-text: #B91C1C;
+
+  /* Bordas de identificação por curso (ADS azul / MIND amarelo claro) */
+  --curso-ads-borda-forte: #2563EB;
+  --curso-ads-borda-suave: #93C5FD;
+  --curso-mind-borda-forte: #FACC15;
+  --curso-mind-borda-suave: #FEF08A;
+
   /* Verdes complementares IFBA e acentos sutis do Sertão */
   --green-ifba: #2F7D32;
   --green-mandacaru: #2D4F3C;
@@ -111,6 +128,23 @@
   --color-danger: #E07A6B;
   --color-danger-soft: #38201D;
 
+  /* Categorias visuais da Agenda Pública */
+  --agenda-cat-alerta: #F59E0B;
+  --agenda-cat-alerta-soft: #3A2510;
+  --agenda-cat-alerta-text: #FBBF24;
+  --agenda-cat-evento: #A78BFA;
+  --agenda-cat-evento-soft: #2B1F42;
+  --agenda-cat-evento-text: #C4B5FD;
+  --agenda-cat-cancelado: #F87171;
+  --agenda-cat-cancelado-soft: #3D1A1A;
+  --agenda-cat-cancelado-text: #FCA5A5;
+
+  /* Bordas de identificação por curso (ADS azul / MIND amarelo claro) */
+  --curso-ads-borda-forte: #60A5FA;
+  --curso-ads-borda-suave: rgba(96, 165, 250, 0.45);
+  --curso-mind-borda-forte: #FEF08A;
+  --curso-mind-borda-suave: rgba(254, 240, 138, 0.45);
+
   /* Verdes complementares IFBA e acentos sutis do Sertão */
   --green-ifba: #4CAF50;
   --green-mandacaru: #243D30;
@@ -177,6 +211,23 @@
   --color-warning-soft: #0A0A0A;
   --color-danger: #FF4D4D;
   --color-danger-soft: #0A0A0A;
+
+  /* Categorias visuais da Agenda Pública — WCAG AAA */
+  --agenda-cat-alerta: #FF9F1C;
+  --agenda-cat-alerta-soft: #0A0A0A;
+  --agenda-cat-alerta-text: #FFB703;
+  --agenda-cat-evento: #D8B4FE;
+  --agenda-cat-evento-soft: #0A0A0A;
+  --agenda-cat-evento-text: #E9D5FF;
+  --agenda-cat-cancelado: #FF4D4D;
+  --agenda-cat-cancelado-soft: #0A0A0A;
+  --agenda-cat-cancelado-text: #FF6B6B;
+
+  /* Bordas de identificação por curso — WCAG AAA */
+  --curso-ads-borda-forte: #38BDF8;
+  --curso-ads-borda-suave: #38BDF8;
+  --curso-mind-borda-forte: #FEF08A;
+  --curso-mind-borda-suave: #FEF08A;
 
   /* Verdes de destaque e acentos do Sertão — WCAG AAA */
   --green-ifba: #A3FF12;

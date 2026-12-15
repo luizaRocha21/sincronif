@@ -43,6 +43,11 @@ const ROTULOS_STATUS = {
   ANTECIPACAO: "Antecipação",
   LIBERADA_ACORDO: "Liberada em acordo",
   ASSINCRONA: "Assíncrona",
+  CANCELADO: "Cancelado",
+  CANCELADA: "Cancelada",
+  CANCELADA_DOCENTE: "Cancelada pelo docente",
+  CANCELADA_INSTITUCIONAL: "Cancelada institucionalmente",
+  NEGADA: "Negada",
 };
 
 const TIPOS_ALERTA_PROVA = new Set([
@@ -55,7 +60,23 @@ const TIPOS_ALERTA_PROVA = new Set([
 
 const STATUS_ALERTA = new Set(["PENDENTE", "EM_ALINHAMENTO", "REMARCADO"]);
 
-const TIPOS_ESTUDANTIS = new Set(["EVENTO_ESTUDANTIL", "EVENTO_CURSO"]);
+const STATUS_CANCELAMENTO = new Set([
+  "CANCELADO",
+  "CANCELADA",
+  "CANCELADA_DOCENTE",
+  "CANCELADA_INSTITUCIONAL",
+  "NEGADA",
+]);
+
+const TIPOS_EVENTOS_DA = new Set([
+  "EVENTO_ESTUDANTIL",
+  "EVENTO_CURSO",
+  "REUNIAO_COLEGIADO",
+  "EVENTO_DA",
+  "PALESTRA",
+  "RODA_CONVERSA",
+  "CONFRATERNIZACAO",
+]);
 
 function formatarIsoLocal(ano, mes, dia) {
   return `${String(ano).padStart(4, "0")}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
@@ -70,16 +91,79 @@ function obterHojeIso() {
   );
 }
 
+function ehSessaoAulaIndividual(evento) {
+  const camada = String(evento?.camada || "").toUpperCase();
+  const tipo = String(evento?.tipoEvento || "").toUpperCase();
+  const idTexto = String(evento?.id || "").toLowerCase();
+  return camada === "CAMADA_2A" || tipo === "AULA" || idTexto.startsWith("sessao-");
+}
+
+function classificarBordaCurso(evento) {
+  const codigo = String(evento?.cursoCodigo || "")
+    .trim()
+    .toUpperCase();
+  const nome = String(evento?.cursoNome || "")
+    .trim()
+    .toUpperCase();
+
+  if (
+    codigo === "ADS" ||
+    codigo.includes("ADS") ||
+    nome.includes("ANÁLISE E DESENVOLVIMENTO") ||
+    nome.includes("ANALISE E DESENVOLVIMENTO")
+  ) {
+    return {
+      chave: "ADS",
+      classeCard:
+        "border border-[var(--curso-ads-borda-suave)] border-l-4 border-l-[var(--curso-ads-borda-forte)] bg-[var(--bg-surface)]",
+      classeBloquinho:
+        "border border-[var(--curso-ads-borda-suave)] border-l-[3px] border-l-[var(--curso-ads-borda-forte)]",
+    };
+  }
+
+  if (
+    codigo === "MIND" ||
+    codigo.includes("MIND") ||
+    nome.includes("MANUTENÇÃO INDUSTRIAL") ||
+    nome.includes("MANUTENCAO INDUSTRIAL")
+  ) {
+    return {
+      chave: "MIND",
+      classeCard:
+        "border border-[var(--curso-mind-borda-suave)] border-l-4 border-l-[var(--curso-mind-borda-forte)] bg-[var(--bg-surface)]",
+      classeBloquinho:
+        "border border-[var(--curso-mind-borda-suave)] border-l-[3px] border-l-[var(--curso-mind-borda-forte)]",
+    };
+  }
+
+  return {
+    chave: "CAMPUS",
+    classeCard: "border border-[var(--border-subtle)] bg-[var(--bg-surface)]",
+    classeBloquinho: "border border-transparent",
+  };
+}
+
 function classificarCategoriaVisual(evento) {
   const tipo = String(evento?.tipoEvento || "").toUpperCase();
   const status = String(evento?.status || "").toUpperCase();
 
-  if (TIPOS_ESTUDANTIS.has(tipo)) {
+  if (STATUS_CANCELAMENTO.has(status) || status.startsWith("CANCELAD")) {
     return {
-      chave: "estudantil",
-      rotulo: "Evento Estudantil",
-      classeMarcador: "bg-[var(--color-danger)]",
-      classeFundo: "bg-[var(--color-danger-soft)]",
+      chave: "cancelamento",
+      rotulo: "Cancelamento",
+      classeMarcador: "bg-[var(--agenda-cat-cancelado)]",
+      classeFundo: "bg-[var(--agenda-cat-cancelado-soft)]",
+      classeTexto: "text-[var(--agenda-cat-cancelado-text)]",
+    };
+  }
+
+  if (TIPOS_EVENTOS_DA.has(tipo)) {
+    return {
+      chave: "evento_da",
+      rotulo: "Evento / DA",
+      classeMarcador: "bg-[var(--agenda-cat-evento)]",
+      classeFundo: "bg-[var(--agenda-cat-evento-soft)]",
+      classeTexto: "text-[var(--agenda-cat-evento-text)]",
     };
   }
 
@@ -87,8 +171,9 @@ function classificarCategoriaVisual(evento) {
     return {
       chave: "alerta",
       rotulo: "Alerta / Prova",
-      classeMarcador: "bg-[var(--color-warning)]",
-      classeFundo: "bg-[var(--color-warning-soft)]",
+      classeMarcador: "bg-[var(--agenda-cat-alerta)]",
+      classeFundo: "bg-[var(--agenda-cat-alerta-soft)]",
+      classeTexto: "text-[var(--agenda-cat-alerta-text)]",
     };
   }
 
@@ -97,6 +182,7 @@ function classificarCategoriaVisual(evento) {
     rotulo: "Confirmação / Institucional",
     classeMarcador: "bg-[var(--color-success)]",
     classeFundo: "bg-[var(--color-success-soft)]",
+    classeTexto: "text-[var(--color-success)]",
   };
 }
 
@@ -308,32 +394,62 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
             </p>
           </div>
 
-          {/* Legenda de cores com rótulo textual explícito */}
-          <div
-            aria-label="Legenda de categorias de eventos"
-            className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[var(--text-secondary)] sm:text-sm"
-          >
-            <span className="inline-flex items-center gap-2 whitespace-nowrap">
-              <span
-                aria-hidden="true"
-                className="h-3 w-3 rounded-sm bg-[var(--color-success)]"
-              />
-              <span>Confirmações / Institucional</span>
-            </span>
-            <span className="inline-flex items-center gap-2 whitespace-nowrap">
-              <span
-                aria-hidden="true"
-                className="h-3 w-3 rounded-sm bg-[var(--color-warning)]"
-              />
-              <span>Alertas / Provas</span>
-            </span>
-            <span className="inline-flex items-center gap-2 whitespace-nowrap">
-              <span
-                aria-hidden="true"
-                className="h-3 w-3 rounded-sm bg-[var(--color-danger)]"
-              />
-              <span>Eventos Estudantis</span>
-            </span>
+          {/* Legenda de cores por categoria e micro-legenda de bordas por curso */}
+          <div className="flex flex-col items-start gap-2 lg:items-end">
+            <div
+              aria-label="Legenda de categorias de eventos"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-[var(--text-secondary)] sm:text-sm"
+            >
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span
+                  aria-hidden="true"
+                  className="h-3 w-3 rounded-sm bg-[var(--color-success)]"
+                />
+                <span>Confirmações / Institucional</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span
+                  aria-hidden="true"
+                  className="h-3 w-3 rounded-sm bg-[var(--agenda-cat-alerta)]"
+                />
+                <span>Alertas / Provas</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span
+                  aria-hidden="true"
+                  className="h-3 w-3 rounded-sm bg-[var(--agenda-cat-evento)]"
+                />
+                <span>Eventos / DA</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span
+                  aria-hidden="true"
+                  className="h-3 w-3 rounded-sm bg-[var(--agenda-cat-cancelado)]"
+                />
+                <span>Cancelamentos</span>
+              </span>
+            </div>
+
+            <div
+              aria-label="Legenda de identificação de cursos por borda"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-[var(--text-muted)]"
+            >
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-3.5 w-4 rounded-xs border border-[var(--curso-ads-borda-suave)] border-l-[3px] border-l-[var(--curso-ads-borda-forte)] bg-[var(--bg-surface)]"
+                />
+                <span>Borda azul = ADS</span>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-3.5 w-4 rounded-xs border border-[var(--curso-mind-borda-suave)] border-l-[3px] border-l-[var(--curso-mind-borda-forte)] bg-[var(--bg-surface)]"
+                />
+                <span>Borda amarela clara = MIND</span>
+              </span>
+            </div>
           </div>
         </section>
 
@@ -469,6 +585,9 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                   }
 
                   const listaDia = eventosPorDia.get(celula.iso) || [];
+                  const listaDiaGrade = listaDia.filter(
+                    (evento) => !ehSessaoAulaIndividual(evento)
+                  );
                   const selecionado = celula.iso === diaSelecionado;
                   const ehHoje = celula.iso === hojeIso;
 
@@ -479,7 +598,7 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                       onClick={() => tratarSelecionarDia(celula.iso)}
                       aria-pressed={selecionado}
                       aria-label={`${celula.dia} de ${MESES_PT_BR[mes - 1]} de ${ano}, ${listaDia.length} ${
-                        listaDia.length === 1 ? "evento" : "eventos"
+                        listaDia.length === 1 ? "item" : "itens"
                       }`}
                       className={`flex h-20 flex-col items-stretch justify-between rounded-xl border p-1.5 text-left transition-colors duration-150 sm:h-24 sm:p-2 ${
                         selecionado
@@ -504,11 +623,11 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                         )}
                       </div>
 
-                      {/* Marcadores coloridos por tipo de evento */}
+                      {/* Marcadores coloridos apenas para eventos maiores/gerais (sem sessões de aula individuais) */}
                       <div className="flex flex-col gap-1 overflow-hidden">
                         {/* Mobile: marcadores compactos */}
                         <div className="flex flex-wrap items-center gap-1 sm:hidden">
-                          {listaDia.slice(0, 4).map((evento) => {
+                          {listaDiaGrade.slice(0, 4).map((evento) => {
                             const categoria = classificarCategoriaVisual(evento);
                             return (
                               <span
@@ -520,14 +639,15 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                           })}
                         </div>
 
-                        {/* Desktop: faixas legíveis com marcador de cor */}
+                        {/* Desktop: faixas legíveis com marcador de cor e borda sutil por curso */}
                         <div className="hidden sm:flex sm:flex-col sm:gap-1">
-                          {listaDia.slice(0, 2).map((evento) => {
+                          {listaDiaGrade.slice(0, 2).map((evento) => {
                             const categoria = classificarCategoriaVisual(evento);
+                            const bordaCurso = classificarBordaCurso(evento);
                             return (
                               <span
                                 key={evento.id}
-                                className={`flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] font-medium text-[var(--text-primary)] ${categoria.classeFundo}`}
+                                className={`flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] font-medium text-[var(--text-primary)] ${categoria.classeFundo} ${bordaCurso.classeBloquinho}`}
                               >
                                 <span
                                   aria-hidden="true"
@@ -537,9 +657,9 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                               </span>
                             );
                           })}
-                          {listaDia.length > 2 && (
+                          {listaDiaGrade.length > 2 && (
                             <span className="px-1 text-[10px] font-medium text-[var(--text-muted)]">
-                              +{listaDia.length - 2} mais
+                              +{listaDiaGrade.length - 2} mais
                             </span>
                           )}
                         </div>
@@ -614,18 +734,24 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                 )}
               </div>
             ) : (
-              <ul className="mt-4 divide-y divide-[var(--border-subtle)]">
+              <ul className="mt-4 space-y-3">
                 {eventosDoDia.map((evento) => {
                   const categoria = classificarCategoriaVisual(evento);
+                  const bordaCurso = classificarBordaCurso(evento);
                   const rotuloOrigem =
                     ROTULOS_ORIGEM[evento.camada] || "Calendário do Campus";
                   const rotuloStatus =
                     ROTULOS_STATUS[evento.status] || "Confirmado";
 
                   return (
-                    <li key={evento.id} className="py-4 first:pt-0 last:pb-0">
+                    <li
+                      key={evento.id}
+                      className={`rounded-xl p-3.5 transition-colors duration-150 ${bordaCurso.classeCard}`}
+                    >
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                        <span
+                          className={`inline-flex items-center gap-1.5 font-semibold ${categoria.classeTexto}`}
+                        >
                           <span
                             aria-hidden="true"
                             className={`h-2.5 w-2.5 rounded-xs ${categoria.classeMarcador}`}

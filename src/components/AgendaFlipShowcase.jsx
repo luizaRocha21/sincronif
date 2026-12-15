@@ -246,10 +246,6 @@ export default function AgendaFlipShowcase({ onEntrar, onVerAgendaPublica }) {
                     className="inline-block h-2 w-2 rounded-full bg-[var(--sertao-sol)]"
                   />
                   <span>{mesAtualLabel}</span>
-                  <span aria-hidden="true" className="opacity-50">
-                    ·
-                  </span>
-                  <span>IFBA Campus Irecê</span>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -497,7 +493,7 @@ function FolhaInicio({ folha, onEntrar, onVerAgendaPublica }) {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col items-center text-center">
       <div className="mb-5 flex justify-center">
-        <SincronIFLogo size="lg" showSubtitle className="items-center" />
+        <SincronIFLogo size="lg" className="items-center" />
       </div>
 
       <CabecalhoFolha
