@@ -292,10 +292,16 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                     .filter(p -> p.getId() != null && Boolean.TRUE.equals(p.getAtivo()))
                     .toList();
             final int totalEstudantesCampus = estudantesAtivosCampus.size();
+            final Set<Long> estudantesAtivosIds = new java.util.HashSet<>();
             final Map<Long, Set<Long>> estudantesPorCurso = new HashMap<>();
+            final Map<Long, Set<Long>> estudantesPorTurma = new HashMap<>();
             for (final PerfilEstudante est : estudantesAtivosCampus) {
+                estudantesAtivosIds.add(est.getId());
                 if (est.getCursoId() != null) {
                     estudantesPorCurso.computeIfAbsent(est.getCursoId(), k -> new java.util.HashSet<>()).add(est.getId());
+                }
+                if (est.getTurmaBaseId() != null) {
+                    estudantesPorTurma.computeIfAbsent(est.getTurmaBaseId(), k -> new java.util.HashSet<>()).add(est.getId());
                 }
             }
 
@@ -372,6 +378,15 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                         if (sessao.getId() != null) {
                             sessoesDocenteUnicas.put(sessao.getId(), sessao);
                         }
+                    }
+                }
+
+                final Map<LocalDate, List<SessaoAula>> sessoesDocentePorData = new HashMap<>();
+                for (final SessaoAula sessao : sessoesDocenteUnicas.values()) {
+                    if (sessao.getExcluidoEm() == null && sessao.getDataAula() != null) {
+                        sessoesDocentePorData
+                                .computeIfAbsent(sessao.getDataAula(), k -> new ArrayList<>())
+                                .add(sessao);
                     }
                 }
 
@@ -461,10 +476,6 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                         }
                     }
                 }
-                final Set<Long> estudantesMinhasOfertas = new java.util.HashSet<>();
-                for (final Long minhaOfertaId : ofertasDocenteIds) {
-                    estudantesMinhasOfertas.addAll(estudantesPorOferta.getOrDefault(minhaOfertaId, Set.of()));
-                }
                 final Map<Long, List<HorarioOferta>> horariosRegularesPorOferta =
                         (ofertaIdsNecessarias.isEmpty() || horarioOfertaRepository == null)
                                 ? Map.of()
@@ -488,10 +499,14 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                             turmasPorId,
                             perfisDocentesPorId,
                             usuariosPorId,
-                            totalEstudantesCampus,
-                            estudantesPorCurso,
+                            perfilDocenteId,
+                            ofertasDocenteIds,
+                            sessoesDocentePorData,
+                            horariosRegularesPorOferta,
                             estudantesPorOferta,
-                            estudantesMinhasOfertas
+                            estudantesPorTurma,
+                            estudantesPorCurso,
+                            estudantesAtivosIds
                     ));
                 }
 
@@ -1140,10 +1155,14 @@ public class MinhaAgendaService implements MinhaAgendaIService {
             final Map<Long, TurmaBase> turmasPorId,
             final Map<Long, PerfilDocente> perfisDocentesPorId,
             final Map<Long, Usuario> usuariosPorId,
-            final int totalEstudantesCampus,
-            final Map<Long, Set<Long>> estudantesPorCurso,
+            final Long perfilDocenteId,
+            final Set<Long> ofertasDocenteIds,
+            final Map<LocalDate, List<SessaoAula>> sessoesDocentePorData,
+            final Map<Long, List<HorarioOferta>> horariosRegularesPorOferta,
             final Map<Long, Set<Long>> estudantesPorOferta,
-            final Set<Long> estudantesMinhasOfertas) {
+            final Map<Long, Set<Long>> estudantesPorTurma,
+            final Map<Long, Set<Long>> estudantesPorCurso,
+            final Set<Long> estudantesAtivosIds) {
         final Curso curso = (evento.getCursoId() != null) ? cursosPorId.get(evento.getCursoId()) : null;
         final String cursoSigla = extrairCodigoPublicoCurso(curso);
         final String camadaAgenda;
@@ -1180,14 +1199,20 @@ public class MinhaAgendaService implements MinhaAgendaIService {
         final String turmaNome = DocenteImpactoEnriquecimentoService.formatarNomeTurma(turma);
         final String abrangencia = DocenteImpactoEnriquecimentoService.classificarAbrangencia(evento);
         final boolean todosCampus = DocenteImpactoEnriquecimentoService.ABRANGENCIA_CAMPUS.equals(abrangencia);
-        final int qtdImpactados = DocenteImpactoEnriquecimentoService.calcularQtdAlunosImpactadosEvento(
+        final int qtdImpactados = DocenteImpactoEnriquecimentoService.calcularQtdAlunosImpactadosParaDocente(
                 evento,
-                abrangencia,
-                true,
-                totalEstudantesCampus,
-                estudantesPorCurso,
+                perfilDocenteId,
+                ofertasDocenteIds,
+                evento.getDataEvento() != null
+                        ? sessoesDocentePorData.getOrDefault(evento.getDataEvento(), List.of())
+                        : List.of(),
+                horariosRegularesPorOferta,
+                faixasPorId,
                 estudantesPorOferta,
-                estudantesMinhasOfertas
+                estudantesPorTurma,
+                estudantesPorCurso,
+                estudantesAtivosIds,
+                DocenteImpactoEnriquecimentoService.resolverDiaSemanaEfetivoData(evento.getDataEvento(), Map.of())
         );
 
         return new MinhaAgendaEventoDto(

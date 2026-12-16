@@ -449,6 +449,194 @@ class MotorConflitoRf14DocenteTest {
         assertTrue(ex.getMessage().contains("Acesso negado"));
     }
 
+    @Test
+    @DisplayName("Evento da PRÓPRIA oferta do docente retorna todos os matriculados ativos com mesmoHorario=true e faixa N34")
+    void deveRetornarTodosEstudantesQuandoEventoPertenceAOfertaDoProprioDocente() {
+        Usuario jonatas = new Usuario();
+        jonatas.setId(10L);
+        jonatas.setNomeCompleto("Jonatas Ferreira Bastos");
+        jonatas.setPapelPrincipal(PapelUsuarioEnum.DOCENTE);
+        jonatas.setAtivo(Boolean.TRUE);
+
+        PerfilDocente perfilJonatas = new PerfilDocente();
+        perfilJonatas.setId(100L);
+        perfilJonatas.setUsuarioId(10L);
+        perfilJonatas.setSiape("1234567");
+        perfilJonatas.setAtivo(Boolean.TRUE);
+
+        FaixaHorarioCampus faixaN34 = criarFaixa(2L, "N34", 2, LocalTime.of(18, 50), LocalTime.of(20, 20));
+
+        EventoAcademico apresentacaoPrg04 = new EventoAcademico();
+        apresentacaoPrg04.setId(510L);
+        apresentacaoPrg04.setTitulo("Apresentação de Projetos Finais — Programação Web");
+        apresentacaoPrg04.setDataEvento(LocalDate.of(2026, 12, 17));
+        apresentacaoPrg04.setFaixaHorarioId(2L);
+        apresentacaoPrg04.setCursoId(1L);
+        apresentacaoPrg04.setOfertaDisciplinaId(1L);
+        apresentacaoPrg04.setCamada(CamadaEventoEnum.DISCIPLINA);
+        apresentacaoPrg04.setTipoEvento(TipoEventoAcademicoEnum.SEMINARIO);
+        apresentacaoPrg04.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
+
+        OfertaDisciplina ofertaPrg04 = new OfertaDisciplina();
+        ofertaPrg04.setId(1L);
+        ofertaPrg04.setCursoId(1L);
+        ofertaPrg04.setDisciplinaId(11L);
+        ofertaPrg04.setTurmaBaseId(30L);
+        ofertaPrg04.setDocenteResponsavelId(100L);
+        ofertaPrg04.setAtiva(Boolean.TRUE);
+
+        Disciplina prg04 = new Disciplina();
+        prg04.setId(11L);
+        prg04.setCodigo("PRG04");
+        prg04.setNome("Programação Web");
+
+        TurmaBase turma5 = new TurmaBase();
+        turma5.setId(30L);
+        turma5.setNome("ADS 5º Semestre");
+
+        Curso ads = new Curso();
+        ads.setId(1L);
+        ads.setSigla("ADS");
+
+        Usuario u1 = new Usuario();
+        u1.setId(101L);
+        u1.setNomeCompleto("Ana Clara");
+        u1.setAtivo(Boolean.TRUE);
+
+        Usuario u2 = new Usuario();
+        u2.setId(102L);
+        u2.setNomeCompleto("Bruno Silva");
+        u2.setAtivo(Boolean.TRUE);
+
+        PerfilEstudante est1 = new PerfilEstudante();
+        est1.setId(1001L);
+        est1.setUsuarioId(101L);
+        est1.setCursoId(1L);
+        est1.setTurmaBaseId(30L);
+        est1.setMatriculaSuap("20241ADS001");
+        est1.setAtivo(Boolean.TRUE);
+
+        PerfilEstudante est2 = new PerfilEstudante();
+        est2.setId(1002L);
+        est2.setUsuarioId(102L);
+        est2.setCursoId(1L);
+        est2.setTurmaBaseId(30L);
+        est2.setMatriculaSuap("20241ADS002");
+        est2.setAtivo(Boolean.TRUE);
+
+        Matricula m1 = new Matricula();
+        m1.setOfertaDisciplinaId(1L);
+        m1.setPerfilEstudanteId(1001L);
+        m1.setStatus(StatusMatriculaEnum.CURSANDO);
+
+        Matricula m2 = new Matricula();
+        m2.setOfertaDisciplinaId(1L);
+        m2.setPerfilEstudanteId(1002L);
+        m2.setStatus(StatusMatriculaEnum.CURSANDO);
+
+        when(eventoAcademicoRepository.findByIdAndExcluidoEmIsNull(510L))
+                .thenReturn(Optional.of(apresentacaoPrg04));
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(jonatas));
+        when(perfilDocenteRepository.findByUsuarioId(10L)).thenReturn(Optional.of(perfilJonatas));
+        when(perfilDocenteRepository.findById(100L)).thenReturn(Optional.of(perfilJonatas));
+        when(ofertaDisciplinaRepository.findByDocenteResponsavelIdOrDocenteApoioId(100L, 100L))
+                .thenReturn(List.of(ofertaPrg04));
+        when(faixaHorarioCampusRepository.findAll()).thenReturn(List.of(faixaN34));
+        when(sessaoAulaRepository.findByDocenteEfetivoIdAndDataAulaAndExcluidoEmIsNull(eq(100L), any()))
+                .thenReturn(List.of());
+        when(sessaoAulaRepository.findByOfertaDisciplinaIdInAndDataAulaBetweenAndExcluidoEmIsNull(
+                anyCollection(), any(), any())).thenReturn(List.of());
+        when(matriculaRepository.findByOfertaDisciplinaIdInAndStatus(Set.of(1L), StatusMatriculaEnum.CURSANDO))
+                .thenReturn(List.of(m1, m2));
+        when(perfilEstudanteRepository.findAllById(anyCollection())).thenReturn(List.of(est1, est2));
+        when(usuarioRepository.findAllById(anyCollection())).thenReturn(List.of(u1, u2));
+        when(ofertaDisciplinaRepository.findAllById(anyCollection())).thenReturn(List.of(ofertaPrg04));
+        when(disciplinaRepository.findAllById(anyCollection())).thenReturn(List.of(prg04));
+        when(turmaBaseRepository.findAllById(anyCollection())).thenReturn(List.of(turma5));
+        when(cursoRepository.findAllById(anyCollection())).thenReturn(List.of(ads));
+
+        AlunosImpactadosPorDocenteResponseDto resposta = service.listarAlunosImpactadosPorDocente(510L, 100L, 10L);
+
+        assertEquals(2, resposta.getTotalAlunosImpactados());
+        assertEquals(2, resposta.getQtdAlunosImpactados());
+        assertEquals(2, resposta.getAlunosImpactados().size());
+        assertTrue(resposta.getAlunosImpactados().stream().allMatch(a -> Boolean.TRUE.equals(a.getMesmoHorarioEvento())));
+        assertTrue(resposta.getAlunosImpactados().stream().allMatch(a -> "N34".equals(a.getFaixaHorarioCodigo())));
+    }
+
+    @Test
+    @DisplayName("Evento de OUTRO docente em faixa sem sobreposição (N56 enquanto docente dá aula em N34) retorna lista vazia")
+    void deveRetornarListaVaziaQuandoEventoDeOutroDocenteNaoSobrepoeAula() {
+        Usuario jonatas = new Usuario();
+        jonatas.setId(10L);
+        jonatas.setNomeCompleto("Jonatas Ferreira Bastos");
+        jonatas.setPapelPrincipal(PapelUsuarioEnum.DOCENTE);
+        jonatas.setAtivo(Boolean.TRUE);
+
+        PerfilDocente perfilJonatas = new PerfilDocente();
+        perfilJonatas.setId(100L);
+        perfilJonatas.setUsuarioId(10L);
+        perfilJonatas.setSiape("1234567");
+        perfilJonatas.setAtivo(Boolean.TRUE);
+
+        FaixaHorarioCampus faixaN34 = criarFaixa(2L, "N34", 2, LocalTime.of(18, 50), LocalTime.of(20, 20));
+        FaixaHorarioCampus faixaN56 = criarFaixa(3L, "N56", 3, LocalTime.of(20, 30), LocalTime.of(22, 0));
+
+        EventoAcademico provaSgt05 = new EventoAcademico();
+        provaSgt05.setId(511L);
+        provaSgt05.setTitulo("Prova SGT05");
+        provaSgt05.setDataEvento(LocalDate.of(2026, 12, 17));
+        provaSgt05.setFaixaHorarioId(3L);
+        provaSgt05.setCursoId(1L);
+        provaSgt05.setOfertaDisciplinaId(99L);
+        provaSgt05.setCamada(CamadaEventoEnum.DISCIPLINA);
+        provaSgt05.setTipoEvento(TipoEventoAcademicoEnum.PROVA_PRESENCIAL);
+        provaSgt05.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
+        provaSgt05.setImpactaOutrosHorarios(Boolean.FALSE);
+        provaSgt05.setMinutosExtensaoProva(0);
+
+        OfertaDisciplina ofertaPrg04 = new OfertaDisciplina();
+        ofertaPrg04.setId(1L);
+        ofertaPrg04.setCursoId(1L);
+        ofertaPrg04.setDocenteResponsavelId(100L);
+        ofertaPrg04.setAtiva(Boolean.TRUE);
+
+        SessaoAula sessaoPrg04N34 = new SessaoAula();
+        sessaoPrg04N34.setId(705L);
+        sessaoPrg04N34.setCursoId(1L);
+        sessaoPrg04N34.setOfertaDisciplinaId(1L);
+        sessaoPrg04N34.setDocenteEfetivoId(100L);
+        sessaoPrg04N34.setFaixaHorarioId(2L);
+        sessaoPrg04N34.setDataAula(LocalDate.of(2026, 12, 17));
+        sessaoPrg04N34.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        Matricula mSgt = new Matricula();
+        mSgt.setOfertaDisciplinaId(99L);
+        mSgt.setPerfilEstudanteId(1001L);
+        mSgt.setStatus(StatusMatriculaEnum.CURSANDO);
+
+        when(eventoAcademicoRepository.findByIdAndExcluidoEmIsNull(511L))
+                .thenReturn(Optional.of(provaSgt05));
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(jonatas));
+        when(perfilDocenteRepository.findByUsuarioId(10L)).thenReturn(Optional.of(perfilJonatas));
+        when(perfilDocenteRepository.findById(100L)).thenReturn(Optional.of(perfilJonatas));
+        when(ofertaDisciplinaRepository.findByDocenteResponsavelIdOrDocenteApoioId(100L, 100L))
+                .thenReturn(List.of(ofertaPrg04));
+        when(matriculaRepository.findByOfertaDisciplinaIdAndStatus(99L, StatusMatriculaEnum.CURSANDO))
+                .thenReturn(List.of(mSgt));
+        when(faixaHorarioCampusRepository.findAll()).thenReturn(List.of(faixaN34, faixaN56));
+        when(sessaoAulaRepository.findByDocenteEfetivoIdAndDataAulaAndExcluidoEmIsNull(eq(100L), any()))
+                .thenReturn(List.of(sessaoPrg04N34));
+        when(sessaoAulaRepository.findByOfertaDisciplinaIdInAndDataAulaBetweenAndExcluidoEmIsNull(
+                anyCollection(), any(), any())).thenReturn(List.of());
+
+        AlunosImpactadosPorDocenteResponseDto resposta = service.listarAlunosImpactadosPorDocente(511L, 100L, 10L);
+
+        assertEquals(0, resposta.getTotalAlunosImpactados());
+        assertEquals(0, resposta.getQtdAlunosImpactados());
+        assertTrue(resposta.getAlunosImpactados().isEmpty());
+    }
+
     private FaixaHorarioCampus criarFaixa(Long id, String codigo, int ordem, LocalTime inicio, LocalTime fim) {
         FaixaHorarioCampus faixa = new FaixaHorarioCampus();
         faixa.setId(id);

@@ -254,8 +254,10 @@ public class AlertaDeslocamentoService implements AlertaDeslocamentoIService {
             int qtdTotal = 0;
             int qtdDeslocamento = 0;
             int qtdAulaUnica = 0;
-            LocalTime menorSaidaGeral = null;
-            LocalTime menorSaidaUnica = null;
+            LocalTime menorSaidaIntermunicipal = null;
+            LocalTime menorSaidaTodos = null;
+            LocalTime menorSaidaUnicaIntermunicipal = null;
+            LocalTime menorSaidaUnicaTodos = null;
 
             boolean sessaoInativa = STATUS_INATIVOS_PRESENCIAL.contains(sessao.getStatus());
 
@@ -267,13 +269,16 @@ public class AlertaDeslocamentoService implements AlertaDeslocamentoIService {
 
                 qtdTotal++;
                 LocalTime horarioSaida = perfil.getHorarioSaidaCasa();
+                boolean intermunicipal = Boolean.TRUE.equals(perfil.getUtilizaTransporteIntermunicipal());
+
                 if (horarioSaida != null) {
-                    menorSaidaGeral = minimoHorario(menorSaidaGeral, horarioSaida);
+                    menorSaidaTodos = minimoHorario(menorSaidaTodos, horarioSaida);
+                    if (intermunicipal) {
+                        menorSaidaIntermunicipal = minimoHorario(menorSaidaIntermunicipal, horarioSaida);
+                    }
                 }
 
-                boolean emDeslocamento = Boolean.TRUE.equals(perfil.getUtilizaTransporteIntermunicipal())
-                        || horarioSaida != null;
-                if (emDeslocamento) {
+                if (intermunicipal) {
                     qtdDeslocamento++;
                 }
 
@@ -283,10 +288,23 @@ public class AlertaDeslocamentoService implements AlertaDeslocamentoIService {
                     if (sessoesAtivasDoEstudante.size() == 1
                             && sessoesAtivasDoEstudante.contains(sessao.getId())) {
                         qtdAulaUnica++;
-                        menorSaidaUnica = minimoHorario(menorSaidaUnica, horarioSaida);
+                        if (horarioSaida != null) {
+                            menorSaidaUnicaTodos = minimoHorario(menorSaidaUnicaTodos, horarioSaida);
+                            if (intermunicipal) {
+                                menorSaidaUnicaIntermunicipal = minimoHorario(
+                                        menorSaidaUnicaIntermunicipal, horarioSaida);
+                            }
+                        }
                     }
                 }
             }
+
+            LocalTime menorSaidaGeral = menorSaidaIntermunicipal != null
+                    ? menorSaidaIntermunicipal
+                    : menorSaidaTodos;
+            LocalTime menorSaidaUnica = menorSaidaUnicaIntermunicipal != null
+                    ? menorSaidaUnicaIntermunicipal
+                    : menorSaidaUnicaTodos;
 
             alerta.setQtdAlunosTotal(qtdTotal);
             alerta.setQtdAlunosDeslocamento(qtdDeslocamento);

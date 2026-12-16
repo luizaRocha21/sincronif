@@ -8,6 +8,7 @@ import br.com.ifba.disciplina.entity.Disciplina;
 import br.com.ifba.disciplina.repository.DisciplinaRepository;
 import br.com.ifba.docente.dto.CalendarioTurmasDocenteResponseDto;
 import br.com.ifba.docente.dto.DocenteMaterialPostRequestDto;
+import br.com.ifba.docente.dto.OfertaAlunosResponseDto;
 import br.com.ifba.docente.dto.SessaoAlunosHorariosResponseDto;
 import br.com.ifba.docente.entity.DocenteCurso;
 import br.com.ifba.docente.entity.PerfilDocente;
@@ -767,12 +768,12 @@ class DocenteIsolamentoEDeslocamentoTest {
 
         CalendarioTurmasDocenteResponseDto cal = service.consultarCalendarioTurmas(10L, 2026, 12, null);
 
-        // Evento de campus tem abrangenciaImpacto = CAMPUS, todosAlunosImpactados = true e qtd = 2
+        // Evento de campus tem abrangenciaImpacto = CAMPUS, todosAlunosImpactados = true e qtd = 1 (apenas est1 da aula PRG04 em N12, unificado com o modal)
         MinhaAgendaEventoDto dtoCampus = cal.getEventos().stream()
                 .filter(e -> "evento-601".equals(e.id())).findFirst().orElseThrow();
         assertEquals("CAMPUS", dtoCampus.abrangenciaImpacto());
         assertTrue(dtoCampus.todosAlunosImpactados());
-        assertEquals(2, dtoCampus.qtdAlunosImpactados());
+        assertEquals(1, dtoCampus.qtdAlunosImpactados());
 
         // Prova do Rafael traz nomes reais e deduplicou sessao-702 do mesmo slot
         MinhaAgendaEventoDto dtoProvaRafael = cal.getEventos().stream()
@@ -1146,6 +1147,269 @@ class DocenteIsolamentoEDeslocamentoTest {
         assertNull(resN34.motivoImpacto());
         assertFalse(resN56.aulaImpactada(), "Aula em N56 (20:30-22:00) NÃO deve ser impactada por evento em N12 (17:20-18:50)");
         assertNull(resN56.motivoImpacto());
+    }
+
+    @Test
+    @DisplayName("Regra unificada de qtdAlunosImpactados: oferta própria retorna todos matriculados e evento de outro docente sem sobreposição retorna 0")
+    void deveUnificarQtdAlunosImpactadosParaOfertaPropriaEOutroDocenteSemSobreposicao() {
+        FaixaHorarioCampus n12 = new FaixaHorarioCampus();
+        n12.setId(1L);
+        n12.setCodigo("N12");
+        n12.setTurno(TurnoEnum.NOTURNO);
+        n12.setOrdem(1);
+        n12.setHoraInicio(LocalTime.of(17, 20));
+        n12.setHoraFim(LocalTime.of(18, 50));
+
+        FaixaHorarioCampus n34 = new FaixaHorarioCampus();
+        n34.setId(2L);
+        n34.setCodigo("N34");
+        n34.setTurno(TurnoEnum.NOTURNO);
+        n34.setOrdem(2);
+        n34.setHoraInicio(LocalTime.of(18, 50));
+        n34.setHoraFim(LocalTime.of(20, 20));
+
+        FaixaHorarioCampus n56 = new FaixaHorarioCampus();
+        n56.setId(3L);
+        n56.setCodigo("N56");
+        n56.setTurno(TurnoEnum.NOTURNO);
+        n56.setOrdem(3);
+        n56.setHoraInicio(LocalTime.of(20, 30));
+        n56.setHoraFim(LocalTime.of(22, 0));
+
+        java.util.Map<Long, FaixaHorarioCampus> faixas = java.util.Map.of(1L, n12, 2L, n34, 3L, n56);
+        LocalDate data = LocalDate.of(2026, 12, 17);
+
+        // Oferta 1 (PRG04 - Prof. Jonatas) com 3 alunos ativos; Oferta 2 (Lab - Outro prof) e Oferta 3 (SGT05 - Outro prof)
+        Set<Long> alunosPrg04 = Set.of(1001L, 1002L, 1003L);
+        java.util.Map<Long, Set<Long>> estudantesPorOferta = java.util.Map.of(
+                1L, alunosPrg04,
+                2L, Set.of(1001L, 1002L),
+                3L, Set.of(1001L, 1003L)
+        );
+
+        SessaoAula aulaJonatasN34 = new SessaoAula();
+        aulaJonatasN34.setId(701L);
+        aulaJonatasN34.setCursoId(1L);
+        aulaJonatasN34.setOfertaDisciplinaId(1L);
+        aulaJonatasN34.setDocenteEfetivoId(100L);
+        aulaJonatasN34.setFaixaHorarioId(2L);
+        aulaJonatasN34.setDataAula(data);
+        aulaJonatasN34.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        // (a) Evento na PRÓPRIA oferta do Jonatas (PRG04 em N34) -> retorna todos os 3 alunos
+        EventoAcademico apresentacaoPrg04 = new EventoAcademico();
+        apresentacaoPrg04.setId(801L);
+        apresentacaoPrg04.setCursoId(1L);
+        apresentacaoPrg04.setOfertaDisciplinaId(1L);
+        apresentacaoPrg04.setCamada(CamadaEventoEnum.DISCIPLINA);
+        apresentacaoPrg04.setTipoEvento(TipoEventoAcademicoEnum.SEMINARIO);
+        apresentacaoPrg04.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
+        apresentacaoPrg04.setTitulo("Apresentação de Projetos Finais — Programação Web");
+        apresentacaoPrg04.setDataEvento(data);
+        apresentacaoPrg04.setFaixaHorarioId(2L);
+
+        // (b1) Evento de outro docente em N12 (17:20-18:50) sem extensão -> 0 impactados
+        EventoAcademico labSistemasN12 = new EventoAcademico();
+        labSistemasN12.setId(802L);
+        labSistemasN12.setCursoId(1L);
+        labSistemasN12.setOfertaDisciplinaId(2L);
+        labSistemasN12.setCamada(CamadaEventoEnum.DISCIPLINA);
+        labSistemasN12.setTipoEvento(TipoEventoAcademicoEnum.ENTREGA_TRABALHO);
+        labSistemasN12.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
+        labSistemasN12.setTitulo("Laboratório de Sistemas");
+        labSistemasN12.setDataEvento(data);
+        labSistemasN12.setFaixaHorarioId(1L);
+        labSistemasN12.setImpactaOutrosHorarios(Boolean.FALSE);
+        labSistemasN12.setMinutosExtensaoProva(0);
+
+        // (b2) Evento de outro docente em N56 (20:30-22:00) -> 0 impactados
+        EventoAcademico sgt05N56 = new EventoAcademico();
+        sgt05N56.setId(803L);
+        sgt05N56.setCursoId(1L);
+        sgt05N56.setOfertaDisciplinaId(3L);
+        sgt05N56.setCamada(CamadaEventoEnum.DISCIPLINA);
+        sgt05N56.setTipoEvento(TipoEventoAcademicoEnum.PROVA_PRESENCIAL);
+        sgt05N56.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
+        sgt05N56.setTitulo("Prova SGT05");
+        sgt05N56.setDataEvento(data);
+        sgt05N56.setFaixaHorarioId(3L);
+        sgt05N56.setImpactaOutrosHorarios(Boolean.FALSE);
+        sgt05N56.setMinutosExtensaoProva(0);
+
+        int qtdPropriaOferta = br.com.ifba.docente.service.DocenteImpactoEnriquecimentoService
+                .calcularQtdAlunosImpactadosParaDocente(
+                        apresentacaoPrg04, 100L, Set.of(1L), List.of(aulaJonatasN34),
+                        java.util.Map.of(), faixas, estudantesPorOferta, java.util.Map.of(),
+                        java.util.Map.of(), alunosPrg04, DiaSemanaEnum.QUINTA
+                );
+        int qtdLabN12 = br.com.ifba.docente.service.DocenteImpactoEnriquecimentoService
+                .calcularQtdAlunosImpactadosParaDocente(
+                        labSistemasN12, 100L, Set.of(1L), List.of(aulaJonatasN34),
+                        java.util.Map.of(), faixas, estudantesPorOferta, java.util.Map.of(),
+                        java.util.Map.of(), alunosPrg04, DiaSemanaEnum.QUINTA
+                );
+        int qtdSgt05N56 = br.com.ifba.docente.service.DocenteImpactoEnriquecimentoService
+                .calcularQtdAlunosImpactadosParaDocente(
+                        sgt05N56, 100L, Set.of(1L), List.of(aulaJonatasN34),
+                        java.util.Map.of(), faixas, estudantesPorOferta, java.util.Map.of(),
+                        java.util.Map.of(), alunosPrg04, DiaSemanaEnum.QUINTA
+                );
+
+        assertEquals(3, qtdPropriaOferta, "Evento da própria oferta deve contar todos os matriculados ativos");
+        assertEquals(0, qtdLabN12, "Evento de outro docente em N12 sem extensão não deve impactar aula em N34");
+        assertEquals(0, qtdSgt05N56, "Evento de outro docente em N56 não deve impactar aula em N34");
+    }
+
+    @Test
+    @DisplayName("Transporte intermunicipal conta exclusivamente utilizaTransporteIntermunicipal=true e menorHorarioSaida prioriza intermunicipais com fallback para locais")
+    void deveContarSomenteIntermunicipaisEPriorizarMenorHorarioSaidaIntermunicipal() {
+        LocalDate hoje = LocalDate.of(2026, 12, 16);
+
+        // Oferta 1: 1 aluno local de Irecê (sai 16:00, intermunicipal=false) + 1 aluno intermunicipal (sai 16:30, intermunicipal=true)
+        // Oferta 2: apenas 2 alunos locais de Irecê (saem 18:00 e 18:20, intermunicipal=false) -> fallback 18:00
+        SessaoAula sessaoMista = new SessaoAula();
+        sessaoMista.setId(501L);
+        sessaoMista.setCursoId(1L);
+        sessaoMista.setOfertaDisciplinaId(1L);
+        sessaoMista.setDocenteEfetivoId(100L);
+        sessaoMista.setDataAula(hoje);
+        sessaoMista.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        SessaoAula sessaoSoLocais = new SessaoAula();
+        sessaoSoLocais.setId(502L);
+        sessaoSoLocais.setCursoId(1L);
+        sessaoSoLocais.setOfertaDisciplinaId(2L);
+        sessaoSoLocais.setDocenteEfetivoId(100L);
+        sessaoSoLocais.setDataAula(hoje);
+        sessaoSoLocais.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        PerfilEstudante localCedo = new PerfilEstudante();
+        localCedo.setId(1001L);
+        localCedo.setUsuarioId(2001L);
+        localCedo.setCidadeResidencia("Irecê");
+        localCedo.setHorarioSaidaCasa(LocalTime.of(16, 0));
+        localCedo.setUtilizaTransporteIntermunicipal(Boolean.FALSE);
+        localCedo.setAtivo(Boolean.TRUE);
+
+        PerfilEstudante intermunicipal = new PerfilEstudante();
+        intermunicipal.setId(1002L);
+        intermunicipal.setUsuarioId(2002L);
+        intermunicipal.setCidadeResidencia("João Dourado");
+        intermunicipal.setHorarioSaidaCasa(LocalTime.of(16, 30));
+        intermunicipal.setUtilizaTransporteIntermunicipal(Boolean.TRUE);
+        intermunicipal.setAtivo(Boolean.TRUE);
+
+        PerfilEstudante localFallback1 = new PerfilEstudante();
+        localFallback1.setId(1003L);
+        localFallback1.setUsuarioId(2003L);
+        localFallback1.setCidadeResidencia("Irecê");
+        localFallback1.setHorarioSaidaCasa(LocalTime.of(18, 0));
+        localFallback1.setUtilizaTransporteIntermunicipal(Boolean.FALSE);
+        localFallback1.setAtivo(Boolean.TRUE);
+
+        PerfilEstudante localFallback2 = new PerfilEstudante();
+        localFallback2.setId(1004L);
+        localFallback2.setUsuarioId(2004L);
+        localFallback2.setCidadeResidencia("Irecê");
+        localFallback2.setHorarioSaidaCasa(LocalTime.of(18, 20));
+        localFallback2.setUtilizaTransporteIntermunicipal(Boolean.FALSE);
+        localFallback2.setAtivo(Boolean.TRUE);
+
+        Matricula m1 = new Matricula();
+        m1.setOfertaDisciplinaId(1L);
+        m1.setPerfilEstudanteId(1001L);
+        m1.setStatus(StatusMatriculaEnum.CURSANDO);
+
+        Matricula m2 = new Matricula();
+        m2.setOfertaDisciplinaId(1L);
+        m2.setPerfilEstudanteId(1002L);
+        m2.setStatus(StatusMatriculaEnum.CURSANDO);
+
+        Matricula m3 = new Matricula();
+        m3.setOfertaDisciplinaId(2L);
+        m3.setPerfilEstudanteId(1003L);
+        m3.setStatus(StatusMatriculaEnum.CURSANDO);
+
+        Matricula m4 = new Matricula();
+        m4.setOfertaDisciplinaId(2L);
+        m4.setPerfilEstudanteId(1004L);
+        m4.setStatus(StatusMatriculaEnum.CURSANDO);
+
+        when(sessaoAulaRepository.findByDataAulaAndExcluidoEmIsNull(hoje))
+                .thenReturn(List.of(sessaoMista, sessaoSoLocais));
+        when(matriculaRepository.findByOfertaDisciplinaIdInAndStatus(Set.of(1L, 2L), StatusMatriculaEnum.CURSANDO))
+                .thenReturn(List.of(m1, m2, m3, m4));
+        when(perfilEstudanteRepository.findAllById(Set.of(1001L, 1002L, 1003L, 1004L)))
+                .thenReturn(List.of(localCedo, intermunicipal, localFallback1, localFallback2));
+        when(alertaDeslocamentoRepository.findByDataReferencia(hoje)).thenReturn(List.of());
+        when(alertaDeslocamentoRepository.findBySessaoAulaId(any())).thenReturn(Optional.empty());
+
+        AlertaDeslocamentoService alertaService = new AlertaDeslocamentoService(
+                alertaDeslocamentoRepository, sessaoAulaRepository, matriculaRepository,
+                perfilEstudanteRepository, usuarioRepository, perfilDocenteRepository,
+                ofertaDisciplinaRepository);
+
+        List<AlertaDeslocamento> alertas = alertaService.calcularAlertasTempoRealDoDia(hoje);
+        AlertaDeslocamento alertaMista = alertas.stream()
+                .filter(a -> Long.valueOf(501L).equals(a.getSessaoAulaId())).findFirst().orElseThrow();
+        AlertaDeslocamento alertaSoLocais = alertas.stream()
+                .filter(a -> Long.valueOf(502L).equals(a.getSessaoAulaId())).findFirst().orElseThrow();
+
+        // Turma mista: 2 alunos totais, APENAS 1 intermunicipal, menorHorarioSaida prioriza 16:30 (ignora local 16:00)
+        assertEquals(2, alertaMista.getQtdAlunosTotal());
+        assertEquals(1, alertaMista.getQtdAlunosDeslocamento());
+        assertEquals(LocalTime.of(16, 30), alertaMista.getMenorHorarioSaida());
+
+        // Turma só de alunos locais: 0 intermunicipais, menorHorarioSaida faz fallback para 18:00
+        assertEquals(2, alertaSoLocais.getQtdAlunosTotal());
+        assertEquals(0, alertaSoLocais.getQtdAlunosDeslocamento());
+        assertEquals(LocalTime.of(18, 0), alertaSoLocais.getMenorHorarioSaida());
+
+        // Valida a mesma regra em DocenteOperacionalService.listarAlunosDaOferta (aba Turmas & Classroom)
+        Usuario jonatas = criarUsuario(10L, "Jonatas Bastos", PapelUsuarioEnum.DOCENTE);
+        PerfilDocente perfilJonatas = new PerfilDocente();
+        perfilJonatas.setId(100L);
+        perfilJonatas.setUsuarioId(10L);
+        perfilJonatas.setAtivo(Boolean.TRUE);
+
+        OfertaDisciplina ofertaMista = new OfertaDisciplina();
+        ofertaMista.setId(1L);
+        ofertaMista.setCursoId(1L);
+        ofertaMista.setDisciplinaId(11L);
+        ofertaMista.setDocenteResponsavelId(100L);
+        ofertaMista.setAtiva(Boolean.TRUE);
+
+        Disciplina prg04 = new Disciplina();
+        prg04.setId(11L);
+        prg04.setCodigo("PRG04");
+        prg04.setNome("Programação Web");
+
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(jonatas));
+        when(perfilDocenteRepository.findByUsuarioId(10L)).thenReturn(Optional.of(perfilJonatas));
+        when(ofertaDisciplinaRepository.findById(1L)).thenReturn(Optional.of(ofertaMista));
+        when(disciplinaRepository.findById(11L)).thenReturn(Optional.of(prg04));
+        when(matriculaRepository.findByOfertaDisciplinaIdAndStatus(1L, StatusMatriculaEnum.CURSANDO))
+                .thenReturn(List.of(m1, m2));
+        when(perfilEstudanteRepository.findAllById(Set.of(1001L, 1002L)))
+                .thenReturn(List.of(localCedo, intermunicipal));
+        when(usuarioRepository.findAllById(Set.of(2001L, 2002L)))
+                .thenReturn(List.of(
+                        criarUsuario(2001L, "Aluno Local", PapelUsuarioEnum.ESTUDANTE),
+                        criarUsuario(2002L, "Aluno Intermunicipal", PapelUsuarioEnum.ESTUDANTE)
+                ));
+
+        DocenteOperacionalService opService = new DocenteOperacionalService(
+                usuarioRepository, perfilDocenteRepository, docenteCursoRepository,
+                cursoRepository, disciplinaRepository, ofertaDisciplinaRepository,
+                horarioOfertaRepository, sessaoAulaRepository, matriculaRepository,
+                perfilEstudanteRepository, materialClassroomRepository, eventoAcademicoRepository,
+                diaCalendarioBaseRepository, sabadoReferenciaRepository,
+                faixaHorarioCampusRepository, turmaBaseRepository, scopedRbacService);
+
+        OfertaAlunosResponseDto alunosOferta = opService.listarAlunosDaOferta(1L, hoje, 10L);
+        assertEquals(2, alunosOferta.getQtdAlunosTotal());
+        assertEquals(1, alunosOferta.getQtdAlunosDeslocamento());
+        assertEquals(LocalTime.of(16, 30), alunosOferta.getMenorHorarioSaida());
     }
 
     private Usuario criarUsuario(Long id, String nome, PapelUsuarioEnum papel) {

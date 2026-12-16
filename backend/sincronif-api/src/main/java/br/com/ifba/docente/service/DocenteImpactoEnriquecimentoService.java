@@ -17,6 +17,7 @@ import br.com.ifba.infrastructure.enums.CamadaEventoEnum;
 import br.com.ifba.infrastructure.enums.DiaSemanaEnum;
 import br.com.ifba.infrastructure.enums.StatusEventoAcademicoEnum;
 import br.com.ifba.infrastructure.enums.StatusMatriculaEnum;
+import br.com.ifba.infrastructure.enums.StatusSessaoAulaEnum;
 import br.com.ifba.infrastructure.enums.TipoDiaCalendarioEnum;
 import br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum;
 import br.com.ifba.matricula.entity.Matricula;
@@ -26,9 +27,12 @@ import br.com.ifba.oferta.entity.OfertaDisciplina;
 import br.com.ifba.oferta.repository.HorarioOfertaRepository;
 import br.com.ifba.oferta.repository.OfertaDisciplinaRepository;
 import br.com.ifba.periodoletivo.entity.DiaCalendarioBase;
+import br.com.ifba.periodoletivo.entity.SabadoReferencia;
 import br.com.ifba.periodoletivo.repository.DiaCalendarioBaseRepository;
+import br.com.ifba.periodoletivo.repository.SabadoReferenciaRepository;
 import br.com.ifba.sessaoaula.dto.SessaoAulaGetResponseDto;
 import br.com.ifba.sessaoaula.entity.SessaoAula;
+import br.com.ifba.sessaoaula.repository.SessaoAulaRepository;
 import br.com.ifba.turmabase.entity.TurmaBase;
 import br.com.ifba.turmabase.repository.TurmaBaseRepository;
 import br.com.ifba.usuario.entity.Usuario;
@@ -95,6 +99,14 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
             TipoEventoAcademicoEnum.DEFESA_TCC
     );
 
+    private static final EnumSet<StatusSessaoAulaEnum> STATUS_SESSAO_INATIVOS_IMPACTO = EnumSet.of(
+            StatusSessaoAulaEnum.NEGADA,
+            StatusSessaoAulaEnum.ASSINCRONA,
+            StatusSessaoAulaEnum.CANCELADA_DOCENTE,
+            StatusSessaoAulaEnum.CANCELADA_INSTITUCIONAL,
+            StatusSessaoAulaEnum.LIBERADA_ACORDO
+    );
+
     private final OfertaDisciplinaRepository ofertaDisciplinaRepository;
     private final HorarioOfertaRepository horarioOfertaRepository;
     private final DisciplinaRepository disciplinaRepository;
@@ -105,6 +117,8 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
     private final MatriculaRepository matriculaRepository;
     private final EventoAcademicoRepository eventoAcademicoRepository;
     private final DiaCalendarioBaseRepository diaCalendarioBaseRepository;
+    private final SabadoReferenciaRepository sabadoReferenciaRepository;
+    private final SessaoAulaRepository sessaoAulaRepository;
     private final FaixaHorarioCampusRepository faixaHorarioCampusRepository;
     private final CursoRepository cursoRepository;
 
@@ -341,10 +355,16 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                 .filter(p -> p.getId() != null && Boolean.TRUE.equals(p.getAtivo()))
                 .toList();
         int totalEstudantesCampus = estudantesAtivos.size();
+        Set<Long> estudantesAtivosIds = new HashSet<>();
         Map<Long, Set<Long>> estudantesPorCurso = new HashMap<>();
+        Map<Long, Set<Long>> estudantesPorTurma = new HashMap<>();
         for (PerfilEstudante est : estudantesAtivos) {
+            estudantesAtivosIds.add(est.getId());
             if (est.getCursoId() != null) {
                 estudantesPorCurso.computeIfAbsent(est.getCursoId(), k -> new HashSet<>()).add(est.getId());
+            }
+            if (est.getTurmaBaseId() != null) {
+                estudantesPorTurma.computeIfAbsent(est.getTurmaBaseId(), k -> new HashSet<>()).add(est.getId());
             }
         }
         Map<Long, Set<Long>> estudantesPorOferta = mapearEstudantesPorOferta(ofertaIds);
@@ -352,6 +372,95 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
         if (ofertasDocenteIds != null) {
             for (Long minhaOfertaId : ofertasDocenteIds) {
                 estudantesMinhasOfertas.addAll(estudantesPorOferta.getOrDefault(minhaOfertaId, Set.of()));
+            }
+        }
+
+        PerfilDocente perfilDocenteLogado = usuarioAutenticadoId != null
+                ? perfilDocenteRepository.findByUsuarioId(usuarioAutenticadoId)
+                        .filter(p -> Boolean.TRUE.equals(p.getAtivo()))
+                        .orElse(null)
+                : null;
+        Long perfilDocenteLogadoId = perfilDocenteLogado != null ? perfilDocenteLogado.getId() : null;
+        Set<Long> minhasOfertasEfetivas = (ofertasDocenteIds != null && !ofertasDocenteIds.isEmpty())
+                ? ofertasDocenteIds
+                : (perfilDocenteLogadoId != null
+                        ? ofertaDisciplinaRepository.findAtivasPorDocente(perfilDocenteLogadoId).stream()
+                                .map(OfertaDisciplina::getId)
+                                .filter(Objects::nonNull)
+                                .collect(Collectors.toSet())
+                        : Set.of());
+        boolean contextoDocente = perfilDocenteLogadoId != null || !minhasOfertasEfetivas.isEmpty();
+
+        Map<Long, FaixaHorarioCampus> faixasPorId = Map.of();
+        Map<LocalDate, List<SessaoAula>> sessoesDocentePorData = Map.of();
+        Map<Long, List<HorarioOferta>> horariosRegularesPorOferta = Map.of();
+        Map<LocalDate, DiaSemanaEnum> sabadosDiaRefPorData = Map.of();
+
+        if (contextoDocente) {
+            if (!minhasOfertasEfetivas.isEmpty()) {
+                Set<Long> faltantes = minhasOfertasEfetivas.stream()
+                        .filter(id -> !estudantesPorOferta.containsKey(id))
+                        .collect(Collectors.toSet());
+                if (!faltantes.isEmpty()) {
+                    estudantesPorOferta = new HashMap<>(estudantesPorOferta);
+                    estudantesPorOferta.putAll(mapearEstudantesPorOferta(faltantes));
+                }
+            }
+            faixasPorId = faixaHorarioCampusRepository.findAll().stream()
+                    .filter(f -> f.getId() != null)
+                    .collect(Collectors.toMap(FaixaHorarioCampus::getId, Function.identity(), (a, b) -> a));
+
+            LocalDate dataMin = eventos.stream()
+                    .map(EventoAcademico::getDataEvento)
+                    .filter(Objects::nonNull)
+                    .min(LocalDate::compareTo)
+                    .orElse(null);
+            LocalDate dataMax = eventos.stream()
+                    .map(EventoAcademico::getDataEvento)
+                    .filter(Objects::nonNull)
+                    .max(LocalDate::compareTo)
+                    .orElse(null);
+
+            if (dataMin != null && dataMax != null && sessaoAulaRepository != null) {
+                Map<Long, SessaoAula> sessoesUnicas = new HashMap<>();
+                if (perfilDocenteLogadoId != null) {
+                    List<SessaoAula> porDocente = sessaoAulaRepository
+                            .findByDocenteEfetivoIdAndDataAulaBetweenAndExcluidoEmIsNull(
+                                    perfilDocenteLogadoId, dataMin, dataMax);
+                    if (porDocente != null) {
+                        for (SessaoAula s : porDocente) {
+                            if (s != null && s.getId() != null) {
+                                sessoesUnicas.put(s.getId(), s);
+                            }
+                        }
+                    }
+                }
+                if (!minhasOfertasEfetivas.isEmpty()) {
+                    List<SessaoAula> porOfertas = sessaoAulaRepository
+                            .findByOfertaDisciplinaIdInAndDataAulaBetweenAndExcluidoEmIsNull(
+                                    minhasOfertasEfetivas, dataMin, dataMax);
+                    if (porOfertas != null) {
+                        for (SessaoAula s : porOfertas) {
+                            if (s != null && s.getId() != null) {
+                                sessoesUnicas.put(s.getId(), s);
+                            }
+                        }
+                    }
+                }
+                Map<LocalDate, List<SessaoAula>> agrupadas = new HashMap<>();
+                for (SessaoAula s : sessoesUnicas.values()) {
+                    if (s.getDataAula() != null) {
+                        agrupadas.computeIfAbsent(s.getDataAula(), k -> new ArrayList<>()).add(s);
+                    }
+                }
+                sessoesDocentePorData = agrupadas;
+            }
+
+            if (!minhasOfertasEfetivas.isEmpty()) {
+                horariosRegularesPorOferta = mapearHorariosRegularesPorOferta(minhasOfertasEfetivas);
+            }
+            if (sabadoReferenciaRepository != null) {
+                sabadosDiaRefPorData = mapearSabadosPorData(sabadoReferenciaRepository.findAll());
             }
         }
 
@@ -373,15 +482,31 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
             String docenteNome = resolverNomeDocenteEvento(evento, oferta, perfisDocentesPorId, usuariosPorId);
             String abrangencia = classificarAbrangencia(evento);
             boolean todosCampus = ABRANGENCIA_CAMPUS.equals(abrangencia);
-            int qtdImpactados = calcularQtdAlunosImpactadosEvento(
-                    evento,
-                    abrangencia,
-                    Boolean.TRUE.equals(dto.getEhMinhaDisciplina()),
-                    totalEstudantesCampus,
-                    estudantesPorCurso,
-                    estudantesPorOferta,
-                    estudantesMinhasOfertas
-            );
+            int qtdImpactados = contextoDocente
+                    ? calcularQtdAlunosImpactadosParaDocente(
+                            evento,
+                            perfilDocenteLogadoId,
+                            minhasOfertasEfetivas,
+                            evento.getDataEvento() != null
+                                    ? sessoesDocentePorData.getOrDefault(evento.getDataEvento(), List.of())
+                                    : List.of(),
+                            horariosRegularesPorOferta,
+                            faixasPorId,
+                            estudantesPorOferta,
+                            estudantesPorTurma,
+                            estudantesPorCurso,
+                            estudantesAtivosIds,
+                            resolverDiaSemanaEfetivoData(evento.getDataEvento(), sabadosDiaRefPorData)
+                    )
+                    : calcularQtdAlunosImpactadosEvento(
+                            evento,
+                            abrangencia,
+                            Boolean.TRUE.equals(dto.getEhMinhaDisciplina()),
+                            totalEstudantesCampus,
+                            estudantesPorCurso,
+                            estudantesPorOferta,
+                            estudantesMinhasOfertas
+                    );
 
             dto.setDocenteNome(docenteNome);
             dto.setDisciplinaCodigo(extrairCodigoDisciplina(disciplina, oferta));
@@ -480,6 +605,319 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
             return emComum > 0 ? emComum : estudantesEvento.size();
         }
         return estudantesEvento.size();
+    }
+
+    /**
+     * Regra única canônica (compartilhada entre o card do calendário e o modal "Estudantes Impactados")
+     * para determinar quais ofertas/sessões do docente autenticado são atingidas por um evento:
+     * <ul>
+     *     <li>(a) Se {@code evento.ofertaDisciplinaId} pertence às ofertas ativas do próprio docente,
+     *         mantém a própria oferta (sem descartá-la) com {@code mesmoHorarioEvento = true}.</li>
+     *     <li>(b) Caso contrário (evento de outro docente, de curso ou do campus), exige sobreposição
+     *         real de horário {@code [horaInicio, horaFim]} com sessão/horário do docente na data ou
+     *         extensão explícita de prova ({@code impactaOutrosHorarios == true} ou
+     *         {@code minutosExtensaoProva > 0}) na faixa imediatamente anterior.</li>
+     * </ul>
+     */
+    public static List<VinculoImpactoDocente> resolverVinculosDocenteImpactadosPorEvento(
+            EventoAcademico evento,
+            Long perfilDocenteId,
+            Set<Long> ofertasAtivasDocenteIds,
+            List<SessaoAula> todasSessoesDocenteNoDia,
+            Map<Long, List<HorarioOferta>> horariosRegularesPorOferta,
+            Map<Long, FaixaHorarioCampus> faixasPorId,
+            DiaSemanaEnum diaSemanaEfetivoEvento) {
+        if (evento == null) {
+            return List.of();
+        }
+        Set<Long> minhasOfertas = ofertasAtivasDocenteIds != null ? ofertasAtivasDocenteIds : Set.of();
+        FaixaHorarioCampus faixaEvento = (evento.getFaixaHorarioId() != null && faixasPorId != null)
+                ? faixasPorId.get(evento.getFaixaHorarioId())
+                : null;
+
+        // Regra (a): Evento pertence a uma oferta ativa do PRÓPRIO docente logado
+        if (evento.getOfertaDisciplinaId() != null && minhasOfertas.contains(evento.getOfertaDisciplinaId())) {
+            Long ofertaEventoId = evento.getOfertaDisciplinaId();
+            SessaoAula sessaoCorrespondente = null;
+            if (todasSessoesDocenteNoDia != null && evento.getDataEvento() != null) {
+                for (SessaoAula sessao : todasSessoesDocenteNoDia) {
+                    if (sessao == null || sessao.getExcluidoEm() != null) {
+                        continue;
+                    }
+                    if (!evento.getDataEvento().equals(sessao.getDataAula())) {
+                        continue;
+                    }
+                    if (!ofertaEventoId.equals(sessao.getOfertaDisciplinaId())) {
+                        continue;
+                    }
+                    if (sessao.getStatus() != null && STATUS_SESSAO_INATIVOS_IMPACTO.contains(sessao.getStatus())) {
+                        continue;
+                    }
+                    if (evento.getFaixaHorarioId() != null
+                            && evento.getFaixaHorarioId().equals(sessao.getFaixaHorarioId())) {
+                        sessaoCorrespondente = sessao;
+                        break;
+                    }
+                    if (sessaoCorrespondente == null) {
+                        sessaoCorrespondente = sessao;
+                    }
+                }
+            }
+            String faixaCodigo = faixaEvento != null
+                    ? faixaEvento.getCodigo()
+                    : (sessaoCorrespondente != null
+                            && sessaoCorrespondente.getFaixaHorarioId() != null
+                            && faixasPorId != null
+                            && faixasPorId.get(sessaoCorrespondente.getFaixaHorarioId()) != null
+                            ? faixasPorId.get(sessaoCorrespondente.getFaixaHorarioId()).getCodigo()
+                            : null);
+            return List.of(new VinculoImpactoDocente(
+                    ofertaEventoId,
+                    sessaoCorrespondente != null ? sessaoCorrespondente.getId() : null,
+                    faixaCodigo,
+                    true
+            ));
+        }
+
+        // Regra (b): Evento de outro docente ou evento de curso/campus -> exige sobreposição real de horário
+        if (evento.getDataEvento() == null || evento.getFaixaHorarioId() == null) {
+            return List.of();
+        }
+
+        Set<Long> ofertasComSessaoMaterializadaNoDia = new HashSet<>();
+        List<SessaoAula> sessoesAtivasDocenteNoDia = new ArrayList<>();
+        Set<Long> sessoesIdsVistas = new HashSet<>();
+
+        if (todasSessoesDocenteNoDia != null) {
+            for (SessaoAula sessao : todasSessoesDocenteNoDia) {
+                if (sessao == null || sessao.getExcluidoEm() != null) {
+                    continue;
+                }
+                if (!evento.getDataEvento().equals(sessao.getDataAula())) {
+                    continue;
+                }
+                boolean pertenceAoDocente = (perfilDocenteId != null
+                        && perfilDocenteId.equals(sessao.getDocenteEfetivoId()))
+                        || (sessao.getOfertaDisciplinaId() != null
+                        && minhasOfertas.contains(sessao.getOfertaDisciplinaId()));
+                if (!pertenceAoDocente) {
+                    continue;
+                }
+                if (sessao.getId() != null && !sessoesIdsVistas.add(sessao.getId())) {
+                    continue;
+                }
+                if (sessao.getOfertaDisciplinaId() != null) {
+                    ofertasComSessaoMaterializadaNoDia.add(sessao.getOfertaDisciplinaId());
+                }
+                if (sessao.getStatus() == null || !STATUS_SESSAO_INATIVOS_IMPACTO.contains(sessao.getStatus())) {
+                    sessoesAtivasDocenteNoDia.add(sessao);
+                }
+            }
+        }
+
+        List<VinculoImpactoDocente> vinculos = new ArrayList<>();
+        for (SessaoAula sessao : sessoesAtivasDocenteNoDia) {
+            FaixaHorarioCampus faixaSessao = (sessao.getFaixaHorarioId() != null && faixasPorId != null)
+                    ? faixasPorId.get(sessao.getFaixaHorarioId())
+                    : null;
+            boolean sobrepoeHorario = horariosSobrepoem(
+                    evento.getFaixaHorarioId(), faixaEvento,
+                    sessao.getFaixaHorarioId(), faixaSessao
+            );
+            boolean impactadoPorExtensaoAnterior = !sobrepoeHorario
+                    && eventoEstendeSobreFaixaPosterior(evento, faixaEvento, faixaSessao);
+
+            if (sobrepoeHorario || impactadoPorExtensaoAnterior) {
+                vinculos.add(new VinculoImpactoDocente(
+                        sessao.getOfertaDisciplinaId(),
+                        sessao.getId(),
+                        faixaSessao != null ? faixaSessao.getCodigo() : null,
+                        true
+                ));
+            }
+        }
+
+        // Para ofertas ativas do docente sem sessão materializada nessa data, avalia horários regulares sobrepostos
+        if (diaSemanaEfetivoEvento != null && horariosRegularesPorOferta != null && !minhasOfertas.isEmpty()) {
+            for (Long ofertaId : minhasOfertas) {
+                if (ofertaId == null || ofertasComSessaoMaterializadaNoDia.contains(ofertaId)) {
+                    continue;
+                }
+                List<HorarioOferta> horariosOferta = horariosRegularesPorOferta.getOrDefault(ofertaId, List.of());
+                for (HorarioOferta horario : horariosOferta) {
+                    if (horario == null || Boolean.FALSE.equals(horario.getAtivo())
+                            || horario.getDiaSemana() != diaSemanaEfetivoEvento) {
+                        continue;
+                    }
+                    FaixaHorarioCampus faixaHorario = (horario.getFaixaHorarioId() != null && faixasPorId != null)
+                            ? faixasPorId.get(horario.getFaixaHorarioId())
+                            : null;
+                    boolean sobrepoeHorario = horariosSobrepoem(
+                            evento.getFaixaHorarioId(), faixaEvento,
+                            horario.getFaixaHorarioId(), faixaHorario
+                    );
+                    boolean impactadoPorExtensaoAnterior = !sobrepoeHorario
+                            && eventoEstendeSobreFaixaPosterior(evento, faixaEvento, faixaHorario);
+
+                    if (sobrepoeHorario || impactadoPorExtensaoAnterior) {
+                        vinculos.add(new VinculoImpactoDocente(
+                                ofertaId,
+                                null,
+                                faixaHorario != null ? faixaHorario.getCodigo() : null,
+                                true
+                        ));
+                    }
+                }
+            }
+        }
+
+        return vinculos;
+    }
+
+    /**
+     * Resolve a lista determinística e deduplicada de vínculos (estudante, oferta, sessão) impactados
+     * por um evento para o docente autenticado, reutilizando exatamente a mesma regra tanto no card
+     * do calendário quanto no modal RF14.
+     */
+    public static List<EstudanteVinculoImpactoDocente> calcularEstudantesImpactadosPorEventoParaDocente(
+            EventoAcademico evento,
+            List<VinculoImpactoDocente> vinculosDocente,
+            Set<Long> ofertasAtivasDocenteIds,
+            Set<Long> estudantesDoEvento,
+            Map<Long, Set<Long>> estudantesPorOfertaDocente,
+            Set<Long> estudantesAtivosIds) {
+        if (evento == null || vinculosDocente == null || vinculosDocente.isEmpty()
+                || estudantesPorOfertaDocente == null) {
+            return List.of();
+        }
+
+        boolean eventoDaPropriaOferta = evento.getOfertaDisciplinaId() != null
+                && ofertasAtivasDocenteIds != null
+                && ofertasAtivasDocenteIds.contains(evento.getOfertaDisciplinaId());
+        boolean todosAlunosCampus = ABRANGENCIA_CAMPUS.equals(classificarAbrangencia(evento));
+        boolean exigirIntersecaoEvento = !eventoDaPropriaOferta && !todosAlunosCampus;
+
+        if (exigirIntersecaoEvento && (estudantesDoEvento == null || estudantesDoEvento.isEmpty())) {
+            return List.of();
+        }
+
+        boolean filtrarAtivos = estudantesAtivosIds != null && !estudantesAtivosIds.isEmpty();
+        List<EstudanteVinculoImpactoDocente> resultado = new ArrayList<>();
+        Set<String> chavesUnicas = new HashSet<>();
+
+        for (VinculoImpactoDocente vinculo : vinculosDocente) {
+            if (vinculo == null || vinculo.ofertaDisciplinaId() == null) {
+                continue;
+            }
+            Set<Long> inscritos = estudantesPorOfertaDocente.getOrDefault(vinculo.ofertaDisciplinaId(), Set.of());
+            for (Long estudanteId : inscritos) {
+                if (estudanteId == null) {
+                    continue;
+                }
+                if (exigirIntersecaoEvento && !estudantesDoEvento.contains(estudanteId)) {
+                    continue;
+                }
+                if (filtrarAtivos && !estudantesAtivosIds.contains(estudanteId)) {
+                    continue;
+                }
+                String chave = estudanteId + "-" + vinculo.ofertaDisciplinaId() + "-" + vinculo.sessaoAulaId();
+                if (!chavesUnicas.add(chave)) {
+                    continue;
+                }
+                resultado.add(new EstudanteVinculoImpactoDocente(
+                        estudanteId,
+                        vinculo.ofertaDisciplinaId(),
+                        vinculo.sessaoAulaId(),
+                        vinculo.faixaHorarioCodigo(),
+                        vinculo.mesmoHorarioEvento()
+                ));
+            }
+        }
+
+        return resultado;
+    }
+
+    /**
+     * Calcula a quantidade exata de estudantes impactados de um evento na perspectiva do docente,
+     * utilizando a mesma regra unificada do endpoint do modal "Estudantes Impactados".
+     */
+    public static int calcularQtdAlunosImpactadosParaDocente(
+            EventoAcademico evento,
+            Long perfilDocenteId,
+            Set<Long> ofertasAtivasDocenteIds,
+            List<SessaoAula> todasSessoesDocenteNoDia,
+            Map<Long, List<HorarioOferta>> horariosRegularesPorOferta,
+            Map<Long, FaixaHorarioCampus> faixasPorId,
+            Map<Long, Set<Long>> estudantesPorOferta,
+            Map<Long, Set<Long>> estudantesPorTurma,
+            Map<Long, Set<Long>> estudantesPorCurso,
+            Set<Long> estudantesAtivosIds,
+            DiaSemanaEnum diaSemanaEfetivoEvento) {
+        List<VinculoImpactoDocente> vinculos = resolverVinculosDocenteImpactadosPorEvento(
+                evento,
+                perfilDocenteId,
+                ofertasAtivasDocenteIds,
+                todasSessoesDocenteNoDia,
+                horariosRegularesPorOferta,
+                faixasPorId,
+                diaSemanaEfetivoEvento
+        );
+        if (vinculos.isEmpty()) {
+            return 0;
+        }
+        Set<Long> estudantesEvento = resolverEstudantesDoEvento(
+                evento, estudantesPorOferta, estudantesPorTurma, estudantesPorCurso);
+        return calcularEstudantesImpactadosPorEventoParaDocente(
+                evento,
+                vinculos,
+                ofertasAtivasDocenteIds,
+                estudantesEvento,
+                estudantesPorOferta,
+                estudantesAtivosIds
+        ).size();
+    }
+
+    public static boolean eventoEstendeSobreFaixaPosterior(
+            EventoAcademico evento,
+            FaixaHorarioCampus faixaEvento,
+            FaixaHorarioCampus faixaPosterior) {
+        if (evento == null || faixaEvento == null || faixaPosterior == null) {
+            return false;
+        }
+        boolean temExtensaoExplicita = Boolean.TRUE.equals(evento.getImpactaOutrosHorarios())
+                || (evento.getMinutosExtensaoProva() != null && evento.getMinutosExtensaoProva() > 0);
+        if (!temExtensaoExplicita) {
+            return false;
+        }
+        if (!ehTipoProvaOuAvaliacao(evento)) {
+            return false;
+        }
+        return ehFaixaImediatamenteAnterior(faixaEvento, faixaPosterior);
+    }
+
+    public static Map<LocalDate, DiaSemanaEnum> mapearSabadosPorData(Collection<SabadoReferencia> sabados) {
+        if (sabados == null || sabados.isEmpty()) {
+            return Map.of();
+        }
+        Map<LocalDate, DiaSemanaEnum> mapa = new HashMap<>();
+        for (SabadoReferencia s : sabados) {
+            if (s != null && s.getDataSabado() != null && s.getDiaSemanaReferencia() != null) {
+                mapa.putIfAbsent(s.getDataSabado(), s.getDiaSemanaReferencia());
+            }
+        }
+        return mapa;
+    }
+
+    public static DiaSemanaEnum resolverDiaSemanaEfetivoData(
+            LocalDate data, Map<LocalDate, DiaSemanaEnum> sabadosDiaRefPorData) {
+        if (data == null) {
+            return null;
+        }
+        DiaSemanaEnum diaSemana = converterDiaSemana(data.getDayOfWeek());
+        if (diaSemana == DiaSemanaEnum.SABADO && sabadosDiaRefPorData != null) {
+            return sabadosDiaRefPorData.getOrDefault(data, DiaSemanaEnum.SABADO);
+        }
+        return diaSemana;
     }
 
     public static ImpactoSessaoResultado avaliarImpactoSessao(
@@ -848,11 +1286,29 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
             EventoAcademico evento,
             Map<Long, Set<Long>> estudantesPorOferta,
             Map<Long, Set<Long>> estudantesPorCurso) {
+        return resolverEstudantesDoEvento(evento, estudantesPorOferta, Map.of(), estudantesPorCurso);
+    }
+
+    private static Set<Long> resolverEstudantesDoEvento(
+            EventoAcademico evento,
+            Map<Long, Set<Long>> estudantesPorOferta,
+            Map<Long, Set<Long>> estudantesPorTurma,
+            Map<Long, Set<Long>> estudantesPorCurso) {
+        if (evento == null) {
+            return Set.of();
+        }
         if (evento.getOfertaDisciplinaId() != null) {
-            return estudantesPorOferta.getOrDefault(evento.getOfertaDisciplinaId(), Set.of());
+            return estudantesPorOferta != null
+                    ? estudantesPorOferta.getOrDefault(evento.getOfertaDisciplinaId(), Set.of())
+                    : Set.of();
+        }
+        if (evento.getTurmaBaseId() != null && estudantesPorTurma != null && !estudantesPorTurma.isEmpty()) {
+            return estudantesPorTurma.getOrDefault(evento.getTurmaBaseId(), Set.of());
         }
         if (evento.getCursoId() != null) {
-            return estudantesPorCurso.getOrDefault(evento.getCursoId(), Set.of());
+            return estudantesPorCurso != null
+                    ? estudantesPorCurso.getOrDefault(evento.getCursoId(), Set.of())
+                    : Set.of();
         }
         return Set.of();
     }
@@ -1082,5 +1538,22 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
 
     public record ImpactoSessaoResultado(boolean aulaImpactada, String motivoImpacto) {
         public static final ImpactoSessaoResultado SEM_IMPACTO = new ImpactoSessaoResultado(false, null);
+    }
+
+    public record VinculoImpactoDocente(
+            Long ofertaDisciplinaId,
+            Long sessaoAulaId,
+            String faixaHorarioCodigo,
+            boolean mesmoHorarioEvento
+    ) {
+    }
+
+    public record EstudanteVinculoImpactoDocente(
+            Long perfilEstudanteId,
+            Long ofertaDisciplinaId,
+            Long sessaoAulaId,
+            String faixaHorarioCodigo,
+            boolean mesmoHorarioEvento
+    ) {
     }
 }

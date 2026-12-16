@@ -483,12 +483,28 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
         String abrangenciaImpacto = classificarAbrangenciaImpacto(evento);
         boolean todosAlunosImpactados = "CAMPUS".equals(abrangenciaImpacto);
 
-        Set<Long> estudantesDoEvento = obterEstudantesDoEvento(evento);
+        // Ofertas ativas pertencentes exclusivamente ao docente autorizado
+        List<OfertaDisciplina> ofertasAtivasDocente = ofertaDisciplinaRepository
+                .findByDocenteResponsavelIdOrDocenteApoioId(docenteId, docenteId)
+                .stream()
+                .filter(o -> o.getId() != null && Boolean.TRUE.equals(o.getAtiva()))
+                .toList();
+        Set<Long> ofertasAtivasDocenteIds = ofertasAtivasDocente.stream()
+                .map(OfertaDisciplina::getId)
+                .collect(Collectors.toSet());
 
-        // Regra estrita de sobreposição de horário: sem faixa/horário ou data definida no evento não há impacto em sessões
-        if (evento.getDataEvento() == null
+        boolean eventoDaPropriaOferta = evento.getOfertaDisciplinaId() != null
+                && ofertasAtivasDocenteIds.contains(evento.getOfertaDisciplinaId());
+
+        Set<Long> estudantesDoEvento = eventoDaPropriaOferta
+                ? Set.of()
+                : obterEstudantesDoEvento(evento);
+
+        // Regra estrita de sobreposição de horário para eventos de outro docente / curso / campus
+        if (!eventoDaPropriaOferta
+                && (evento.getDataEvento() == null
                 || evento.getFaixaHorarioId() == null
-                || (!todosAlunosImpactados && estudantesDoEvento.isEmpty())) {
+                || (!todosAlunosImpactados && estudantesDoEvento.isEmpty()))) {
             return new AlunosImpactadosPorDocenteResponseDto(
                     evento.getId(),
                     evento.getTitulo(),
@@ -504,38 +520,29 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
         }
 
         Map<Long, FaixaHorarioCampus> faixasPorId = carregarFaixasPorId();
-        FaixaHorarioCampus faixaEvento = faixasPorId.get(evento.getFaixaHorarioId());
-
-        // Ofertas ativas pertencentes exclusivamente ao docente autorizado
-        List<OfertaDisciplina> ofertasAtivasDocente = ofertaDisciplinaRepository
-                .findByDocenteResponsavelIdOrDocenteApoioId(docenteId, docenteId)
-                .stream()
-                .filter(o -> o.getId() != null && Boolean.TRUE.equals(o.getAtiva()))
-                .toList();
-        Set<Long> ofertasAtivasDocenteIds = ofertasAtivasDocente.stream()
-                .map(OfertaDisciplina::getId)
-                .collect(Collectors.toSet());
 
         // Sessões do próprio docente na data do evento (docente efetivo ou ofertas em que atua)
         List<SessaoAula> todasSessoesDocenteNoDia = new ArrayList<>();
         Set<Long> sessoesIdsVistas = new HashSet<>();
-        List<SessaoAula> sessoesPorDocenteEfetivo = sessaoAulaRepository
-                .findByDocenteEfetivoIdAndDataAulaAndExcluidoEmIsNull(docenteId, evento.getDataEvento());
-        if (sessoesPorDocenteEfetivo != null) {
-            for (SessaoAula s : sessoesPorDocenteEfetivo) {
-                if (s != null && (s.getId() == null || sessoesIdsVistas.add(s.getId()))) {
-                    todasSessoesDocenteNoDia.add(s);
-                }
-            }
-        }
-        if (!ofertasAtivasDocenteIds.isEmpty()) {
-            List<SessaoAula> sessoesPorOferta = sessaoAulaRepository
-                    .findByOfertaDisciplinaIdInAndDataAulaBetweenAndExcluidoEmIsNull(
-                            ofertasAtivasDocenteIds, evento.getDataEvento(), evento.getDataEvento());
-            if (sessoesPorOferta != null) {
-                for (SessaoAula s : sessoesPorOferta) {
+        if (evento.getDataEvento() != null) {
+            List<SessaoAula> sessoesPorDocenteEfetivo = sessaoAulaRepository
+                    .findByDocenteEfetivoIdAndDataAulaAndExcluidoEmIsNull(docenteId, evento.getDataEvento());
+            if (sessoesPorDocenteEfetivo != null) {
+                for (SessaoAula s : sessoesPorDocenteEfetivo) {
                     if (s != null && (s.getId() == null || sessoesIdsVistas.add(s.getId()))) {
                         todasSessoesDocenteNoDia.add(s);
+                    }
+                }
+            }
+            if (!ofertasAtivasDocenteIds.isEmpty()) {
+                List<SessaoAula> sessoesPorOferta = sessaoAulaRepository
+                        .findByOfertaDisciplinaIdInAndDataAulaBetweenAndExcluidoEmIsNull(
+                                ofertasAtivasDocenteIds, evento.getDataEvento(), evento.getDataEvento());
+                if (sessoesPorOferta != null) {
+                    for (SessaoAula s : sessoesPorOferta) {
+                        if (s != null && (s.getId() == null || sessoesIdsVistas.add(s.getId()))) {
+                            todasSessoesDocenteNoDia.add(s);
+                        }
                     }
                 }
             }
@@ -548,73 +555,31 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
             }
         }
 
-        List<SessaoAula> sessoesDocenteNoDia = todasSessoesDocenteNoDia.stream()
-                .filter(s -> !STATUS_SESSAO_INATIVOS.contains(s.getStatus()))
-                .filter(s -> evento.getOfertaDisciplinaId() == null
-                        || !evento.getOfertaDisciplinaId().equals(s.getOfertaDisciplinaId()))
-                .toList();
-
-        List<VinculoDocenteAvaliacao> vinculosDocente = new ArrayList<>();
-        for (SessaoAula sessao : sessoesDocenteNoDia) {
-            FaixaHorarioCampus faixaSessao = sessao.getFaixaHorarioId() != null
-                    ? faixasPorId.get(sessao.getFaixaHorarioId())
-                    : null;
-            boolean sobrepoeHorario = horariosSobrepoem(
-                    evento.getFaixaHorarioId(), faixaEvento,
-                    sessao.getFaixaHorarioId(), faixaSessao
-            );
-            boolean impactadoPorExtensaoAnterior = !sobrepoeHorario
-                    && eventoEstendeSobreFaixaPosterior(evento, faixaEvento, faixaSessao);
-
-            if (sobrepoeHorario || impactadoPorExtensaoAnterior) {
-                vinculosDocente.add(new VinculoDocenteAvaliacao(
-                        sessao.getOfertaDisciplinaId(),
-                        sessao.getId(),
-                        faixaSessao != null ? faixaSessao.getCodigo() : null,
-                        true
-                ));
-            }
-        }
-
-        // Para ofertas ativas do docente sem sessão materializada nessa data, avalia apenas horários regulares que efetivamente sobreponham o evento
-        Set<Long> ofertasSemSessaoNoDiaIds = ofertasAtivasDocente.stream()
-                .map(OfertaDisciplina::getId)
-                .filter(id -> !ofertasComSessaoMaterializadaNoDia.contains(id))
-                .filter(id -> evento.getOfertaDisciplinaId() == null || !evento.getOfertaDisciplinaId().equals(id))
-                .collect(Collectors.toSet());
-
-        if (!ofertasSemSessaoNoDiaIds.isEmpty()) {
-            DiaSemanaEnum diaSemanaEfetivo = resolverDiaSemanaEfetivoData(evento.getDataEvento());
-            if (diaSemanaEfetivo != null) {
-                List<HorarioOferta> horariosOfertasDocente = horarioOfertaRepository
-                        .findByOfertaDisciplinaIdInAndAtivoTrue(ofertasSemSessaoNoDiaIds);
-                if (horariosOfertasDocente != null) {
-                    for (HorarioOferta horario : horariosOfertasDocente) {
-                        if (horario == null || horario.getDiaSemana() != diaSemanaEfetivo) {
-                            continue;
-                        }
-                        FaixaHorarioCampus faixaHorario = horario.getFaixaHorarioId() != null
-                                ? faixasPorId.get(horario.getFaixaHorarioId())
-                                : null;
-                        boolean sobrepoeHorario = horariosSobrepoem(
-                                evento.getFaixaHorarioId(), faixaEvento,
-                                horario.getFaixaHorarioId(), faixaHorario
-                        );
-                        boolean impactadoPorExtensaoAnterior = !sobrepoeHorario
-                                && eventoEstendeSobreFaixaPosterior(evento, faixaEvento, faixaHorario);
-
-                        if (sobrepoeHorario || impactadoPorExtensaoAnterior) {
-                            vinculosDocente.add(new VinculoDocenteAvaliacao(
-                                    horario.getOfertaDisciplinaId(),
-                                    null,
-                                    faixaHorario != null ? faixaHorario.getCodigo() : null,
-                                    true
-                            ));
-                        }
-                    }
+        Map<Long, List<HorarioOferta>> horariosRegularesPorOferta = Map.of();
+        DiaSemanaEnum diaSemanaEfetivo = null;
+        if (!eventoDaPropriaOferta) {
+            Set<Long> ofertasSemSessaoNoDiaIds = ofertasAtivasDocenteIds.stream()
+                    .filter(id -> !ofertasComSessaoMaterializadaNoDia.contains(id))
+                    .collect(Collectors.toSet());
+            if (!ofertasSemSessaoNoDiaIds.isEmpty()) {
+                diaSemanaEfetivo = resolverDiaSemanaEfetivoData(evento.getDataEvento());
+                if (diaSemanaEfetivo != null) {
+                    horariosRegularesPorOferta = DocenteImpactoEnriquecimentoService.agruparHorariosPorOferta(
+                            horarioOfertaRepository.findByOfertaDisciplinaIdInAndAtivoTrue(ofertasSemSessaoNoDiaIds));
                 }
             }
         }
+
+        List<DocenteImpactoEnriquecimentoService.VinculoImpactoDocente> vinculosDocente =
+                DocenteImpactoEnriquecimentoService.resolverVinculosDocenteImpactadosPorEvento(
+                        evento,
+                        docenteId,
+                        ofertasAtivasDocenteIds,
+                        todasSessoesDocenteNoDia,
+                        horariosRegularesPorOferta,
+                        faixasPorId,
+                        diaSemanaEfetivo
+                );
 
         if (vinculosDocente.isEmpty()) {
             return new AlunosImpactadosPorDocenteResponseDto(
@@ -632,19 +597,24 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
         }
 
         Set<Long> ofertasDocenteIds = vinculosDocente.stream()
-                .map(VinculoDocenteAvaliacao::ofertaDisciplinaId)
+                .map(DocenteImpactoEnriquecimentoService.VinculoImpactoDocente::ofertaDisciplinaId)
                 .filter(id -> id != null)
                 .collect(Collectors.toSet());
         Map<Long, Set<Long>> estudantesPorOfertaDocente = mapearEstudantesCursandoPorOferta(ofertasDocenteIds);
 
-        Set<Long> estudantesImpactadosIds = new LinkedHashSet<>();
-        for (VinculoDocenteAvaliacao vinculo : vinculosDocente) {
-            for (Long estudanteId : estudantesPorOfertaDocente.getOrDefault(vinculo.ofertaDisciplinaId(), Set.of())) {
-                if (todosAlunosImpactados || estudantesDoEvento.contains(estudanteId)) {
-                    estudantesImpactadosIds.add(estudanteId);
-                }
-            }
-        }
+        List<DocenteImpactoEnriquecimentoService.EstudanteVinculoImpactoDocente> vinculosEstudantes =
+                DocenteImpactoEnriquecimentoService.calcularEstudantesImpactadosPorEventoParaDocente(
+                        evento,
+                        vinculosDocente,
+                        ofertasAtivasDocenteIds,
+                        estudantesDoEvento,
+                        estudantesPorOfertaDocente,
+                        null
+                );
+
+        Set<Long> estudantesImpactadosIds = vinculosEstudantes.stream()
+                .map(DocenteImpactoEnriquecimentoService.EstudanteVinculoImpactoDocente::perfilEstudanteId)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
 
         if (estudantesImpactadosIds.isEmpty()) {
             return new AlunosImpactadosPorDocenteResponseDto(
@@ -719,10 +689,12 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                         .collect(Collectors.toMap(Curso::getId, Function.identity(), (a, b) -> a));
 
         List<AlunoImpactadoDocenteDto> resultado = new ArrayList<>();
-        Set<String> chavesUnicas = new HashSet<>();
 
-        for (VinculoDocenteAvaliacao vinculo : vinculosDocente) {
-            Set<Long> inscritos = estudantesPorOfertaDocente.getOrDefault(vinculo.ofertaDisciplinaId(), Set.of());
+        for (DocenteImpactoEnriquecimentoService.EstudanteVinculoImpactoDocente vinculo : vinculosEstudantes) {
+            PerfilEstudante perfil = perfisPorId.get(vinculo.perfilEstudanteId());
+            if (perfil == null) {
+                continue;
+            }
             OfertaDisciplina oferta = ofertasPorId.get(vinculo.ofertaDisciplinaId());
             Disciplina disciplina = (oferta != null && oferta.getDisciplinaId() != null)
                     ? disciplinasPorId.get(oferta.getDisciplinaId())
@@ -730,50 +702,37 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
             String disciplinaCodigo = extrairCodigoDisciplina(disciplina, oferta);
             String disciplinaNome = disciplina != null ? disciplina.getNome() : null;
 
-            for (Long estudanteId : inscritos) {
-                if (!todosAlunosImpactados && !estudantesDoEvento.contains(estudanteId)) {
-                    continue;
-                }
-                PerfilEstudante perfil = perfisPorId.get(estudanteId);
-                if (perfil == null) {
-                    continue;
-                }
-                String chave = estudanteId + "-" + vinculo.ofertaDisciplinaId() + "-" + vinculo.sessaoAulaId();
-                if (!chavesUnicas.add(chave)) {
-                    continue;
-                }
-                Usuario usuario = usuariosPorId.get(perfil.getUsuarioId());
-                Long turmaEfetivaId = (oferta != null && oferta.getTurmaBaseId() != null)
-                        ? oferta.getTurmaBaseId()
-                        : perfil.getTurmaBaseId();
-                TurmaBase turma = turmaEfetivaId != null ? turmasPorId.get(turmaEfetivaId) : null;
-                String turmaNome = formatarNomeTurma(turma);
-                Long cursoEfetivoId = (oferta != null && oferta.getCursoId() != null)
-                        ? oferta.getCursoId()
-                        : perfil.getCursoId();
-                Curso curso = cursoEfetivoId != null ? cursosPorId.get(cursoEfetivoId) : null;
-                String cursoSigla = (curso != null && curso.getSigla() != null && !curso.getSigla().isBlank())
-                        ? curso.getSigla().trim().toUpperCase()
-                        : (curso != null ? curso.getCodigo() : null);
+            Usuario usuario = usuariosPorId.get(perfil.getUsuarioId());
+            Long turmaEfetivaId = (oferta != null && oferta.getTurmaBaseId() != null)
+                    ? oferta.getTurmaBaseId()
+                    : perfil.getTurmaBaseId();
+            TurmaBase turma = turmaEfetivaId != null ? turmasPorId.get(turmaEfetivaId) : null;
+            String turmaNome = formatarNomeTurma(turma);
+            Long cursoEfetivoId = (oferta != null && oferta.getCursoId() != null)
+                    ? oferta.getCursoId()
+                    : perfil.getCursoId();
+            Curso curso = cursoEfetivoId != null ? cursosPorId.get(cursoEfetivoId) : null;
+            String cursoSigla = (curso != null && curso.getSigla() != null && !curso.getSigla().isBlank())
+                    ? curso.getSigla().trim().toUpperCase()
+                    : (curso != null ? curso.getCodigo() : null);
 
-                resultado.add(new AlunoImpactadoDocenteDto(
-                        perfil.getId(),
-                        perfil.getUsuarioId(),
-                        usuario != null ? usuario.getNomeCompleto() : null,
-                        usuario != null ? usuario.getNomeExibicao() : null,
-                        perfil.getMatriculaSuap(),
-                        perfil.getCursoId(),
-                        perfil.getTurmaBaseId(),
-                        vinculo.ofertaDisciplinaId(),
-                        vinculo.sessaoAulaId(),
-                        vinculo.faixaHorarioCodigo(),
-                        vinculo.mesmoHorarioEvento(),
-                        disciplinaCodigo,
-                        disciplinaNome,
-                        turmaNome,
-                        cursoSigla
-                ));
-            }
+            resultado.add(new AlunoImpactadoDocenteDto(
+                    perfil.getId(),
+                    perfil.getUsuarioId(),
+                    usuario != null ? usuario.getNomeCompleto() : null,
+                    usuario != null ? usuario.getNomeExibicao() : null,
+                    perfil.getMatriculaSuap(),
+                    perfil.getCursoId(),
+                    perfil.getTurmaBaseId(),
+                    vinculo.ofertaDisciplinaId(),
+                    vinculo.sessaoAulaId(),
+                    vinculo.faixaHorarioCodigo(),
+                    vinculo.mesmoHorarioEvento(),
+                    disciplinaCodigo,
+                    disciplinaNome,
+                    turmaNome,
+                    cursoSigla
+            ));
         }
 
         resultado.sort(Comparator.comparing(
@@ -1705,13 +1664,5 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
     }
 
     private record CargaHorariaDiaResumo(int horasAulaMaximo, int qtdEstudantesExcedendoLimite) {
-    }
-
-    private record VinculoDocenteAvaliacao(
-            Long ofertaDisciplinaId,
-            Long sessaoAulaId,
-            String faixaHorarioCodigo,
-            boolean mesmoHorarioEvento
-    ) {
     }
 }

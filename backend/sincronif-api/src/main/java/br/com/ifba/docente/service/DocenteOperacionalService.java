@@ -414,20 +414,29 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                 .filter(p -> p.getId() != null && Boolean.TRUE.equals(p.getAtivo()))
                 .toList();
         int totalEstudantesCampus = estudantesAtivosCampus.size();
+        Set<Long> estudantesAtivosIds = new HashSet<>();
         Map<Long, Set<Long>> estudantesPorCurso = new HashMap<>();
+        Map<Long, Set<Long>> estudantesPorTurma = new HashMap<>();
         for (PerfilEstudante est : estudantesAtivosCampus) {
+            estudantesAtivosIds.add(est.getId());
             if (est.getCursoId() != null) {
                 estudantesPorCurso.computeIfAbsent(est.getCursoId(), k -> new HashSet<>()).add(est.getId());
+            }
+            if (est.getTurmaBaseId() != null) {
+                estudantesPorTurma.computeIfAbsent(est.getTurmaBaseId(), k -> new HashSet<>()).add(est.getId());
             }
         }
 
         final LocalDate hojeReferencia = LocalDate.now();
         List<DiaCalendarioBase> diasBasePeriodo = new ArrayList<>();
+        Map<LocalDate, DiaSemanaEnum> sabadosDiaRefPorData = Map.of();
 
         // 1. Dias institucionais e Sábados Letivos SEM DUPLICIDADE por data (ocultando sábados letivos passados para o docente)
         if (!modalidadesConsultaIds.isEmpty()) {
+            List<SabadoReferencia> todosSabadosReferencia = sabadoReferenciaRepository.findAll();
+            sabadosDiaRefPorData = DocenteImpactoEnriquecimentoService.mapearSabadosPorData(todosSabadosReferencia);
             Map<LocalDate, SabadoReferencia> sabadosPorData = new LinkedHashMap<>();
-            sabadoReferenciaRepository.findAll().stream()
+            todosSabadosReferencia.stream()
                     .filter(s -> s.getDataSabado() != null
                             && !s.getDataSabado().isBefore(dataInicio)
                             && !s.getDataSabado().isAfter(dataFim)
@@ -566,10 +575,27 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
 
         List<EventoAcademico> eventosCursos = deduplicarEventosAcademicos(eventosCursosBrutos);
 
-        // 3. Sessões de aula dos cursos do docente
-        List<SessaoAula> sessoesCursos = sessaoAulaRepository
+        // 3. Sessões de aula dos cursos do docente (preservando todas as sessões do docente por data para cálculo unificado de impacto)
+        Long perfilDocenteLogadoId = perfilDocente != null ? perfilDocente.getId() : null;
+        List<SessaoAula> sessoesPeriodoBrutas = sessaoAulaRepository
                 .findByDataAulaBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
                 .filter(s -> s.getExcluidoEm() == null)
+                .toList();
+
+        Map<LocalDate, List<SessaoAula>> sessoesDocentePorData = new HashMap<>();
+        for (SessaoAula s : sessoesPeriodoBrutas) {
+            if (s.getDataAula() == null) {
+                continue;
+            }
+            boolean pertenceDocente = (perfilDocenteLogadoId != null
+                    && perfilDocenteLogadoId.equals(s.getDocenteEfetivoId()))
+                    || (s.getOfertaDisciplinaId() != null && minhasOfertasIds.contains(s.getOfertaDisciplinaId()));
+            if (pertenceDocente) {
+                sessoesDocentePorData.computeIfAbsent(s.getDataAula(), k -> new ArrayList<>()).add(s);
+            }
+        }
+
+        List<SessaoAula> sessoesCursos = sessoesPeriodoBrutas.stream()
                 .filter(s -> s.getStatus() != null && !STATUS_SESSAO_CANCELADOS.contains(s.getStatus()))
                 .filter(s -> s.getCursoId() != null && cursosConsultaIds.contains(s.getCursoId()))
                 .toList();
@@ -687,15 +713,32 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
             String turmaNome = DocenteImpactoEnriquecimentoService.formatarNomeTurma(turma);
             String abrangencia = DocenteImpactoEnriquecimentoService.classificarAbrangencia(evento);
             boolean todosCampus = DocenteImpactoEnriquecimentoService.ABRANGENCIA_CAMPUS.equals(abrangencia);
-            int qtdImpactados = DocenteImpactoEnriquecimentoService.calcularQtdAlunosImpactadosEvento(
-                    evento,
-                    abrangencia,
-                    ehMinha,
-                    totalEstudantesCampus,
-                    estudantesPorCurso,
-                    estudantesPorOferta,
-                    estudantesMinhasOfertas
-            );
+            int qtdImpactados = (perfilDocenteLogadoId != null || !minhasOfertasIds.isEmpty())
+                    ? DocenteImpactoEnriquecimentoService.calcularQtdAlunosImpactadosParaDocente(
+                            evento,
+                            perfilDocenteLogadoId,
+                            minhasOfertasIds,
+                            evento.getDataEvento() != null
+                                    ? sessoesDocentePorData.getOrDefault(evento.getDataEvento(), List.of())
+                                    : List.of(),
+                            horariosRegularesPorOferta,
+                            faixasPorId,
+                            estudantesPorOferta,
+                            estudantesPorTurma,
+                            estudantesPorCurso,
+                            estudantesAtivosIds,
+                            DocenteImpactoEnriquecimentoService.resolverDiaSemanaEfetivoData(
+                                    evento.getDataEvento(), sabadosDiaRefPorData)
+                    )
+                    : DocenteImpactoEnriquecimentoService.calcularQtdAlunosImpactadosEvento(
+                            evento,
+                            abrangencia,
+                            ehMinha,
+                            totalEstudantesCampus,
+                            estudantesPorCurso,
+                            estudantesPorOferta,
+                            estudantesMinhasOfertas
+                    );
 
             itens.add(new MinhaAgendaEventoDto(
                     "evento-" + evento.getId(),
@@ -941,20 +984,24 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
         int qtdTotal = 0;
         int qtdDeslocamento = 0;
         int qtdAulaUnica = 0;
-        LocalTime menorSaidaGeral = null;
-        LocalTime menorSaidaUnica = null;
+        LocalTime menorSaidaIntermunicipal = null;
+        LocalTime menorSaidaTodos = null;
+        LocalTime menorSaidaUnicaIntermunicipal = null;
+        LocalTime menorSaidaUnicaTodos = null;
         List<AlunoHorarioDeslocamentoDto> alunos = new ArrayList<>();
 
         for (PerfilEstudante perfil : perfisAtivosPorId.values()) {
             qtdTotal++;
             LocalTime horarioSaida = perfil.getHorarioSaidaCasa();
             boolean intermunicipal = Boolean.TRUE.equals(perfil.getUtilizaTransporteIntermunicipal());
-            boolean emDeslocamento = intermunicipal || horarioSaida != null;
 
             if (horarioSaida != null) {
-                menorSaidaGeral = minimoHorario(menorSaidaGeral, horarioSaida);
+                menorSaidaTodos = minimoHorario(menorSaidaTodos, horarioSaida);
+                if (intermunicipal) {
+                    menorSaidaIntermunicipal = minimoHorario(menorSaidaIntermunicipal, horarioSaida);
+                }
             }
-            if (emDeslocamento) {
+            if (intermunicipal) {
                 qtdDeslocamento++;
             }
 
@@ -964,7 +1011,13 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                 if (sessoesDoAluno.size() == 1 && sessoesDoAluno.contains(sessaoAlvoId)) {
                     aulaUnicaHoje = true;
                     qtdAulaUnica++;
-                    menorSaidaUnica = minimoHorario(menorSaidaUnica, horarioSaida);
+                    if (horarioSaida != null) {
+                        menorSaidaUnicaTodos = minimoHorario(menorSaidaUnicaTodos, horarioSaida);
+                        if (intermunicipal) {
+                            menorSaidaUnicaIntermunicipal = minimoHorario(
+                                    menorSaidaUnicaIntermunicipal, horarioSaida);
+                        }
+                    }
                 }
             }
 
@@ -986,6 +1039,13 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                     aulaUnicaHoje
             ));
         }
+
+        LocalTime menorSaidaGeral = menorSaidaIntermunicipal != null
+                ? menorSaidaIntermunicipal
+                : menorSaidaTodos;
+        LocalTime menorSaidaUnica = menorSaidaUnicaIntermunicipal != null
+                ? menorSaidaUnicaIntermunicipal
+                : menorSaidaUnicaTodos;
 
         alunos.sort(Comparator
                 .comparing(AlunoHorarioDeslocamentoDto::getHorarioSaidaCasa,
