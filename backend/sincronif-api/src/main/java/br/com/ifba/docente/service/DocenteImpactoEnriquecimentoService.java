@@ -398,8 +398,9 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
 
         if (contextoDocente) {
             if (!minhasOfertasEfetivas.isEmpty()) {
+                final Map<Long, Set<Long>> estudantesPorOfertaAtual = estudantesPorOferta;
                 Set<Long> faltantes = minhasOfertasEfetivas.stream()
-                        .filter(id -> !estudantesPorOferta.containsKey(id))
+                        .filter(id -> !estudantesPorOfertaAtual.containsKey(id))
                         .collect(Collectors.toSet());
                 if (!faltantes.isEmpty()) {
                     estudantesPorOferta = new HashMap<>(estudantesPorOferta);
