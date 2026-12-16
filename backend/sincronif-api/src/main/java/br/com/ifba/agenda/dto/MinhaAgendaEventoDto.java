@@ -85,6 +85,100 @@ public record MinhaAgendaEventoDto(
         String escopoDa,
 
         @JsonProperty("ehMinhaDisciplina")
-        Boolean ehMinhaDisciplina
+        Boolean ehMinhaDisciplina,
+
+        @JsonProperty("docenteNome")
+        String docenteNome,
+
+        @JsonProperty("disciplinaCodigo")
+        String disciplinaCodigo,
+
+        @JsonProperty("disciplinaNome")
+        String disciplinaNome,
+
+        @JsonProperty("turmaNome")
+        String turmaNome,
+
+        @JsonProperty("abrangenciaImpacto")
+        String abrangenciaImpacto,
+
+        @JsonProperty("qtdAlunosImpactados")
+        Integer qtdAlunosImpactados,
+
+        @JsonProperty("todosAlunosImpactados")
+        Boolean todosAlunosImpactados,
+
+        @JsonProperty("aulaImpactada")
+        Boolean aulaImpactada,
+
+        @JsonProperty("motivoImpacto")
+        String motivoImpacto
 ) {
+    /**
+     * Construtor retrocompatível de 25 argumentos utilizado em fluxos que não requerem
+     * metadados de impacto docente (preserva intacto o comportamento do perfil ESTUDANTE).
+     */
+    public MinhaAgendaEventoDto(
+            String id,
+            String titulo,
+            LocalDate dataEvento,
+            String tipoEvento,
+            String camada,
+            String status,
+            String cursoCodigo,
+            String cursoSigla,
+            String cursoNome,
+            String faixaHorarioCodigo,
+            String origem,
+            String categoria,
+            Long ofertaDisciplinaId,
+            String materiaNome,
+            String descricao,
+            LocalTime horaInicio,
+            LocalTime horaFim,
+            String linkClassroom,
+            Boolean concluido,
+            Boolean ehClassroom,
+            Boolean editavel,
+            Boolean origemEstudantilDa,
+            Boolean eventoDaConjunto,
+            String escopoDa,
+            Boolean ehMinhaDisciplina) {
+        this(
+                id,
+                titulo,
+                dataEvento,
+                tipoEvento,
+                camada,
+                status,
+                cursoCodigo,
+                cursoSigla,
+                cursoNome,
+                faixaHorarioCodigo,
+                origem,
+                categoria,
+                ofertaDisciplinaId,
+                materiaNome,
+                descricao,
+                horaInicio,
+                horaFim,
+                linkClassroom,
+                concluido,
+                ehClassroom,
+                editavel,
+                origemEstudantilDa,
+                eventoDaConjunto,
+                escopoDa,
+                ehMinhaDisciplina,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
 }

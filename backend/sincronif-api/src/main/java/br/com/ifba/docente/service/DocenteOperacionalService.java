@@ -45,6 +45,8 @@ import br.com.ifba.periodoletivo.repository.DiaCalendarioBaseRepository;
 import br.com.ifba.periodoletivo.repository.SabadoReferenciaRepository;
 import br.com.ifba.sessaoaula.entity.SessaoAula;
 import br.com.ifba.sessaoaula.repository.SessaoAulaRepository;
+import br.com.ifba.turmabase.entity.TurmaBase;
+import br.com.ifba.turmabase.repository.TurmaBaseRepository;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
@@ -120,6 +122,7 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
     private final DiaCalendarioBaseRepository diaCalendarioBaseRepository;
     private final SabadoReferenciaRepository sabadoReferenciaRepository;
     private final FaixaHorarioCampusRepository faixaHorarioCampusRepository;
+    private final TurmaBaseRepository turmaBaseRepository;
     private final ScopedRbacService scopedRbacService;
 
     @Override
@@ -404,6 +407,19 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
 
         List<MinhaAgendaEventoDto> itens = new ArrayList<>();
 
+        List<PerfilEstudante> estudantesAtivosCampus = perfilEstudanteRepository.findAll().stream()
+                .filter(p -> p.getId() != null && Boolean.TRUE.equals(p.getAtivo()))
+                .toList();
+        int totalEstudantesCampus = estudantesAtivosCampus.size();
+        Map<Long, Set<Long>> estudantesPorCurso = new HashMap<>();
+        for (PerfilEstudante est : estudantesAtivosCampus) {
+            if (est.getCursoId() != null) {
+                estudantesPorCurso.computeIfAbsent(est.getCursoId(), k -> new HashSet<>()).add(est.getId());
+            }
+        }
+
+        List<DiaCalendarioBase> diasBasePeriodo = new ArrayList<>();
+
         // 1. Dias institucionais e Sábados Letivos SEM DUPLICIDADE por data
         if (!modalidadesConsultaIds.isEmpty()) {
             Map<LocalDate, SabadoReferencia> sabadosPorData = new LinkedHashMap<>();
@@ -443,7 +459,16 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                         Boolean.FALSE,
                         Boolean.FALSE,
                         null,
-                        Boolean.FALSE
+                        Boolean.FALSE,
+                        null,
+                        null,
+                        null,
+                        null,
+                        DocenteImpactoEnriquecimentoService.ABRANGENCIA_CAMPUS,
+                        totalEstudantesCampus,
+                        Boolean.TRUE,
+                        Boolean.FALSE,
+                        null
                 ));
             }
 
@@ -467,6 +492,8 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                                         + (d.getTitulo() != null ? d.getTitulo().trim().toUpperCase(Locale.ROOT) : "");
                         diasUnicos.putIfAbsent(chave, d);
                     });
+
+            diasBasePeriodo.addAll(diasUnicos.values());
 
             for (DiaCalendarioBase dia : diasUnicos.values()) {
                 String tipoDia = dia.getTipoDia() != null
@@ -500,16 +527,28 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                         Boolean.FALSE,
                         Boolean.FALSE,
                         null,
-                        Boolean.FALSE
+                        Boolean.FALSE,
+                        null,
+                        null,
+                        null,
+                        null,
+                        DocenteImpactoEnriquecimentoService.ABRANGENCIA_CAMPUS,
+                        totalEstudantesCampus,
+                        Boolean.TRUE,
+                        Boolean.FALSE,
+                        null
                 ));
             }
         }
 
-        // 2. Eventos acadêmicos dos cursos do docente (inclui provas/atividades de outros docentes para evitar conflitos)
-        List<EventoAcademico> eventosCursos = eventoAcademicoRepository
+        // 2. Eventos acadêmicos dos cursos do docente (inclui provas/atividades de outros docentes para evitar conflitos), deduplicados
+        List<EventoAcademico> todosEventosAtivosPeriodo = eventoAcademicoRepository
                 .findByDataEventoBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
                 .filter(e -> e.getExcluidoEm() == null)
                 .filter(e -> e.getStatus() != StatusEventoAcademicoEnum.CANCELADO)
+                .toList();
+
+        List<EventoAcademico> eventosCursosBrutos = todosEventosAtivosPeriodo.stream()
                 .filter(e -> {
                     if (e.getCursoId() != null) {
                         return cursosConsultaIds.contains(e.getCursoId());
@@ -519,12 +558,109 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                 })
                 .toList();
 
+        List<EventoAcademico> eventosCursos = deduplicarEventosAcademicos(eventosCursosBrutos);
+
+        // 3. Sessões de aula dos cursos do docente
+        List<SessaoAula> sessoesCursos = sessaoAulaRepository
+                .findByDataAulaBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
+                .filter(s -> s.getExcluidoEm() == null)
+                .filter(s -> s.getStatus() != null && !STATUS_SESSAO_CANCELADOS.contains(s.getStatus()))
+                .filter(s -> s.getCursoId() != null && cursosConsultaIds.contains(s.getCursoId()))
+                .toList();
+
+        // Carrega metadados reais em lote (ofertas, disciplinas, turmas, docentes, usuários e matrículas)
+        Set<Long> todasOfertasIds = new HashSet<>(minhasOfertasIds);
+        eventosCursos.stream().map(EventoAcademico::getOfertaDisciplinaId).filter(Objects::nonNull).forEach(todasOfertasIds::add);
+        todosEventosAtivosPeriodo.stream().map(EventoAcademico::getOfertaDisciplinaId).filter(Objects::nonNull).forEach(todasOfertasIds::add);
+        sessoesCursos.stream().map(SessaoAula::getOfertaDisciplinaId).filter(Objects::nonNull).forEach(todasOfertasIds::add);
+
+        Map<Long, OfertaDisciplina> ofertasPorId = todasOfertasIds.isEmpty()
+                ? Map.of()
+                : ofertaDisciplinaRepository.findAllById(todasOfertasIds).stream()
+                        .filter(o -> o.getId() != null)
+                        .collect(Collectors.toMap(OfertaDisciplina::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> disciplinaIds = ofertasPorId.values().stream()
+                .map(OfertaDisciplina::getDisciplinaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, Disciplina> disciplinasPorId = disciplinaIds.isEmpty()
+                ? Map.of()
+                : disciplinaRepository.findAllById(disciplinaIds).stream()
+                        .filter(d -> d.getId() != null)
+                        .collect(Collectors.toMap(Disciplina::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> turmaIds = new HashSet<>();
+        eventosCursos.stream().map(EventoAcademico::getTurmaBaseId).filter(Objects::nonNull).forEach(turmaIds::add);
+        ofertasPorId.values().stream().map(OfertaDisciplina::getTurmaBaseId).filter(Objects::nonNull).forEach(turmaIds::add);
+        Map<Long, TurmaBase> turmasPorId = (turmaIds.isEmpty() || turmaBaseRepository == null)
+                ? Map.of()
+                : turmaBaseRepository.findAllById(turmaIds).stream()
+                        .filter(t -> t.getId() != null)
+                        .collect(Collectors.toMap(TurmaBase::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> perfilDocenteIds = new HashSet<>();
+        sessoesCursos.stream().map(SessaoAula::getDocenteEfetivoId).filter(Objects::nonNull).forEach(perfilDocenteIds::add);
+        ofertasPorId.values().stream().map(OfertaDisciplina::getDocenteResponsavelId).filter(Objects::nonNull).forEach(perfilDocenteIds::add);
+        ofertasPorId.values().stream().map(OfertaDisciplina::getDocenteApoioId).filter(Objects::nonNull).forEach(perfilDocenteIds::add);
+        Map<Long, PerfilDocente> perfisDocentesPorId = perfilDocenteIds.isEmpty()
+                ? Map.of()
+                : perfilDocenteRepository.findAllById(perfilDocenteIds).stream()
+                        .filter(p -> p.getId() != null)
+                        .collect(Collectors.toMap(PerfilDocente::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> usuarioIds = new HashSet<>();
+        perfisDocentesPorId.values().stream().map(PerfilDocente::getUsuarioId).filter(Objects::nonNull).forEach(usuarioIds::add);
+        eventosCursos.stream().map(EventoAcademico::getCriadoPorUsuarioId).filter(Objects::nonNull).forEach(usuarioIds::add);
+        todosEventosAtivosPeriodo.stream().map(EventoAcademico::getCriadoPorUsuarioId).filter(Objects::nonNull).forEach(usuarioIds::add);
+        Map<Long, Usuario> usuariosPorId = usuarioIds.isEmpty()
+                ? Map.of()
+                : usuarioRepository.findAllById(usuarioIds).stream()
+                        .filter(u -> u.getId() != null)
+                        .collect(Collectors.toMap(Usuario::getId, Function.identity(), (a, b) -> a));
+
+        Map<Long, Set<Long>> estudantesPorOferta = new HashMap<>();
+        if (!todasOfertasIds.isEmpty()) {
+            for (Matricula m : matriculaRepository.findByOfertaDisciplinaIdInAndStatus(
+                    todasOfertasIds, StatusMatriculaEnum.CURSANDO)) {
+                if (m.getOfertaDisciplinaId() != null && m.getPerfilEstudanteId() != null) {
+                    estudantesPorOferta.computeIfAbsent(m.getOfertaDisciplinaId(), k -> new HashSet<>())
+                            .add(m.getPerfilEstudanteId());
+                }
+            }
+        }
+        Set<Long> estudantesMinhasOfertas = new HashSet<>();
+        for (Long minhaOfertaId : minhasOfertasIds) {
+            estudantesMinhasOfertas.addAll(estudantesPorOferta.getOrDefault(minhaOfertaId, Set.of()));
+        }
+
+        // Chaves (ofertaId|data|faixaId) já ocupadas por EventoAcademico específico para evitar duplicidade com SessaoAula
+        Set<String> slotsOcupadosPorEventoOferta = new HashSet<>();
+
         for (EventoAcademico evento : eventosCursos) {
+            if (evento.getOfertaDisciplinaId() != null
+                    && evento.getDataEvento() != null
+                    && evento.getFaixaHorarioId() != null) {
+                slotsOcupadosPorEventoOferta.add(
+                        evento.getOfertaDisciplinaId() + "|" + evento.getDataEvento() + "|" + evento.getFaixaHorarioId());
+            }
+
             Curso curso = evento.getCursoId() != null ? cursosPorId.get(evento.getCursoId()) : null;
             String cursoSigla = extrairCodigoPublicoCurso(curso);
             FaixaHorarioCampus faixa = evento.getFaixaHorarioId() != null
                     ? faixasPorId.get(evento.getFaixaHorarioId())
                     : null;
+            OfertaDisciplina oferta = evento.getOfertaDisciplinaId() != null
+                    ? ofertasPorId.get(evento.getOfertaDisciplinaId())
+                    : null;
+            Disciplina disciplina = (oferta != null && oferta.getDisciplinaId() != null)
+                    ? disciplinasPorId.get(oferta.getDisciplinaId())
+                    : null;
+            Long turmaEfetivaId = evento.getTurmaBaseId() != null
+                    ? evento.getTurmaBaseId()
+                    : (oferta != null ? oferta.getTurmaBaseId() : null);
+            TurmaBase turma = turmaEfetivaId != null ? turmasPorId.get(turmaEfetivaId) : null;
+
             boolean ehMinha = (evento.getOfertaDisciplinaId() != null
                     && minhasOfertasIds.contains(evento.getOfertaDisciplinaId()))
                     || usuarioAutenticadoId.equals(evento.getCriadoPorUsuarioId());
@@ -533,6 +669,23 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
             String camadaAgenda = evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS
                     ? "CAMADA_1"
                     : (evento.getCamada() == CamadaEventoEnum.DISCIPLINA ? "CAMADA_3" : "CAMADA_2B");
+
+            String docenteNome = DocenteImpactoEnriquecimentoService.resolverNomeDocenteEvento(
+                    evento, oferta, perfisDocentesPorId, usuariosPorId);
+            String disciplinaCodigo = DocenteImpactoEnriquecimentoService.extrairCodigoDisciplina(disciplina, oferta);
+            String disciplinaNome = disciplina != null ? disciplina.getNome() : null;
+            String turmaNome = DocenteImpactoEnriquecimentoService.formatarNomeTurma(turma);
+            String abrangencia = DocenteImpactoEnriquecimentoService.classificarAbrangencia(evento);
+            boolean todosCampus = DocenteImpactoEnriquecimentoService.ABRANGENCIA_CAMPUS.equals(abrangencia);
+            int qtdImpactados = DocenteImpactoEnriquecimentoService.calcularQtdAlunosImpactadosEvento(
+                    evento,
+                    abrangencia,
+                    ehMinha,
+                    totalEstudantesCampus,
+                    estudantesPorCurso,
+                    estudantesPorOferta,
+                    estudantesMinhasOfertas
+            );
 
             itens.add(new MinhaAgendaEventoDto(
                     "evento-" + evento.getId(),
@@ -548,7 +701,7 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                     "ACADEMICO",
                     evento.getTipoEvento() != null ? evento.getTipoEvento().name() : null,
                     evento.getOfertaDisciplinaId(),
-                    null,
+                    disciplinaNome,
                     evento.getDescricao(),
                     faixa != null ? faixa.getHoraInicio() : null,
                     faixa != null ? faixa.getHoraFim() : null,
@@ -559,41 +712,32 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                     ehEventoDa,
                     ehDaConjunto,
                     ehEventoDa ? (ehDaConjunto ? "CONJUNTO" : "CURSO") : null,
-                    ehMinha
+                    ehMinha,
+                    docenteNome,
+                    disciplinaCodigo,
+                    disciplinaNome,
+                    turmaNome,
+                    abrangencia,
+                    qtdImpactados,
+                    todosCampus,
+                    Boolean.FALSE,
+                    null
             ));
         }
 
-        // 3. Sessões de aula dos cursos do docente, marcando claramente ehMinhaDisciplina
-        List<SessaoAula> sessoesCursos = sessaoAulaRepository
-                .findByDataAulaBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
-                .filter(s -> s.getExcluidoEm() == null)
-                .filter(s -> s.getStatus() != null && !STATUS_SESSAO_CANCELADOS.contains(s.getStatus()))
-                .filter(s -> s.getCursoId() != null && cursosConsultaIds.contains(s.getCursoId()))
-                .toList();
-
         if (!sessoesCursos.isEmpty()) {
-            Set<Long> ofertaIds = sessoesCursos.stream()
-                    .map(SessaoAula::getOfertaDisciplinaId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-            Map<Long, OfertaDisciplina> ofertasPorId = ofertaIds.isEmpty()
-                    ? Map.of()
-                    : ofertaDisciplinaRepository.findAllById(ofertaIds).stream()
-                            .filter(o -> o.getId() != null)
-                            .collect(Collectors.toMap(OfertaDisciplina::getId, Function.identity(), (a, b) -> a));
-
-            Set<Long> disciplinaIds = ofertasPorId.values().stream()
-                    .map(OfertaDisciplina::getDisciplinaId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-            Map<Long, Disciplina> disciplinasPorId = disciplinaIds.isEmpty()
-                    ? Map.of()
-                    : disciplinaRepository.findAllById(disciplinaIds).stream()
-                            .filter(d -> d.getId() != null)
-                            .collect(Collectors.toMap(Disciplina::getId, Function.identity(), (a, b) -> a));
-
             Long perfilDocenteId = perfilDocente != null ? perfilDocente.getId() : null;
             for (SessaoAula sessao : sessoesCursos) {
+                if (sessao.getOfertaDisciplinaId() != null
+                        && sessao.getDataAula() != null
+                        && sessao.getFaixaHorarioId() != null) {
+                    String chaveSlot = sessao.getOfertaDisciplinaId()
+                            + "|" + sessao.getDataAula() + "|" + sessao.getFaixaHorarioId();
+                    if (slotsOcupadosPorEventoOferta.contains(chaveSlot)) {
+                        continue;
+                    }
+                }
+
                 Curso curso = cursosPorId.get(sessao.getCursoId());
                 String cursoSigla = extrairCodigoPublicoCurso(curso);
                 OfertaDisciplina oferta = sessao.getOfertaDisciplinaId() != null
@@ -602,6 +746,9 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                 Disciplina disciplina = (oferta != null && oferta.getDisciplinaId() != null)
                         ? disciplinasPorId.get(oferta.getDisciplinaId())
                         : null;
+                TurmaBase turma = (oferta != null && oferta.getTurmaBaseId() != null)
+                        ? turmasPorId.get(oferta.getTurmaBaseId())
+                        : null;
                 FaixaHorarioCampus faixa = sessao.getFaixaHorarioId() != null
                         ? faixasPorId.get(sessao.getFaixaHorarioId())
                         : null;
@@ -609,6 +756,36 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                 boolean ehMinha = (perfilDocenteId != null && perfilDocenteId.equals(sessao.getDocenteEfetivoId()))
                         || (sessao.getOfertaDisciplinaId() != null
                         && minhasOfertasIds.contains(sessao.getOfertaDisciplinaId()));
+
+                Long docenteSessaoId = sessao.getDocenteEfetivoId() != null
+                        ? sessao.getDocenteEfetivoId()
+                        : (oferta != null ? oferta.getDocenteResponsavelId() : null);
+                String docenteNome = DocenteImpactoEnriquecimentoService.resolverNomeDocente(
+                        docenteSessaoId, perfisDocentesPorId, usuariosPorId);
+                String disciplinaCodigo = DocenteImpactoEnriquecimentoService.extrairCodigoDisciplina(disciplina, oferta);
+                String disciplinaNome = disciplina != null ? disciplina.getNome() : null;
+                String turmaNome = DocenteImpactoEnriquecimentoService.formatarNomeTurma(turma);
+                int qtdMatriculados = sessao.getOfertaDisciplinaId() != null
+                        ? estudantesPorOferta.getOrDefault(sessao.getOfertaDisciplinaId(), Set.of()).size()
+                        : 0;
+
+                DocenteImpactoEnriquecimentoService.ImpactoSessaoResultado impacto = ehMinha
+                        ? DocenteImpactoEnriquecimentoService.avaliarImpactoSessao(
+                                sessao,
+                                curso,
+                                faixasPorId,
+                                todosEventosAtivosPeriodo,
+                                diasBasePeriodo,
+                                ofertasPorId,
+                                disciplinasPorId,
+                                perfisDocentesPorId,
+                                usuariosPorId,
+                                estudantesPorOferta,
+                                estudantesPorCurso,
+                                perfilDocenteId,
+                                usuarioAutenticadoId,
+                                minhasOfertasIds)
+                        : DocenteImpactoEnriquecimentoService.ImpactoSessaoResultado.SEM_IMPACTO;
 
                 itens.add(new MinhaAgendaEventoDto(
                         "sessao-" + sessao.getId(),
@@ -624,7 +801,7 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                         "AULA",
                         "AULA",
                         sessao.getOfertaDisciplinaId(),
-                        disciplina != null ? disciplina.getNome() : null,
+                        disciplinaNome,
                         sessao.getComentarioDocente(),
                         faixa != null ? faixa.getHoraInicio() : null,
                         faixa != null ? faixa.getHoraFim() : null,
@@ -635,7 +812,16 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                         Boolean.FALSE,
                         Boolean.FALSE,
                         null,
-                        ehMinha
+                        ehMinha,
+                        docenteNome,
+                        disciplinaCodigo,
+                        disciplinaNome,
+                        turmaNome,
+                        DocenteImpactoEnriquecimentoService.ABRANGENCIA_DISCIPLINA,
+                        qtdMatriculados,
+                        Boolean.FALSE,
+                        impacto.aulaImpactada(),
+                        impacto.motivoImpacto()
                 ));
             }
         }
@@ -937,6 +1123,30 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
             return sigla + " · " + nome;
         }
         return !nome.isEmpty() ? nome : (!sigla.isEmpty() ? sigla : "Sessão de Aula");
+    }
+
+    private List<EventoAcademico> deduplicarEventosAcademicos(List<EventoAcademico> eventos) {
+        if (eventos == null || eventos.isEmpty()) {
+            return List.of();
+        }
+        Map<String, EventoAcademico> unicos = new LinkedHashMap<>();
+        List<EventoAcademico> ordenados = eventos.stream()
+                .sorted(Comparator
+                        .comparing((EventoAcademico e) -> e.getStatus() == StatusEventoAcademicoEnum.CONFIRMADO ? 0 : 1)
+                        .thenComparing(EventoAcademico::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        for (EventoAcademico evento : ordenados) {
+            String tituloNorm = evento.getTitulo() != null
+                    ? evento.getTitulo().trim().toUpperCase(Locale.ROOT)
+                    : "";
+            String chave = evento.getDataEvento()
+                    + "|" + evento.getFaixaHorarioId()
+                    + "|" + evento.getOfertaDisciplinaId()
+                    + "|" + evento.getCursoId()
+                    + "|" + tituloNorm;
+            unicos.putIfAbsent(chave, evento);
+        }
+        return new ArrayList<>(unicos.values());
     }
 
     private String formatarTituloSabado(SabadoReferencia sabado) {

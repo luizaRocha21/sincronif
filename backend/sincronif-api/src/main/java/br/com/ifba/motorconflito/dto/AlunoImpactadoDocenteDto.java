@@ -48,4 +48,67 @@ public class AlunoImpactadoDocenteDto {
 
     @JsonProperty("mesmo_horario_evento")
     private Boolean mesmoHorarioEvento;
+
+    @JsonProperty("disciplina_codigo")
+    private String disciplinaCodigo;
+
+    @JsonProperty("disciplina_nome")
+    private String disciplinaNome;
+
+    @JsonProperty("turma_nome")
+    private String turmaNome;
+
+    @JsonProperty("curso_sigla")
+    private String cursoSigla;
+
+    public AlunoImpactadoDocenteDto(
+            Long perfilEstudanteId,
+            Long usuarioId,
+            String nomeCompleto,
+            String nomeExibicao,
+            String matriculaSuap,
+            Long cursoId,
+            Long turmaBaseId,
+            Long ofertaDisciplinaDocenteId,
+            Long sessaoAulaDocenteId,
+            String faixaHorarioCodigo,
+            Boolean mesmoHorarioEvento) {
+        this(
+                perfilEstudanteId,
+                usuarioId,
+                nomeCompleto,
+                nomeExibicao,
+                matriculaSuap,
+                cursoId,
+                turmaBaseId,
+                ofertaDisciplinaDocenteId,
+                sessaoAulaDocenteId,
+                faixaHorarioCodigo,
+                mesmoHorarioEvento,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
+    @JsonProperty("disciplinaCodigo")
+    public String getDisciplinaCodigoCamel() {
+        return this.disciplinaCodigo;
+    }
+
+    @JsonProperty("disciplinaNome")
+    public String getDisciplinaNomeCamel() {
+        return this.disciplinaNome;
+    }
+
+    @JsonProperty("turmaNome")
+    public String getTurmaNomeCamel() {
+        return this.turmaNome;
+    }
+
+    @JsonProperty("cursoSigla")
+    public String getCursoSiglaCamel() {
+        return this.cursoSigla;
+    }
 }

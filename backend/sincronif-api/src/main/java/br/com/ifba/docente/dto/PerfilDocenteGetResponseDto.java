@@ -27,6 +27,12 @@ public class PerfilDocenteGetResponseDto {
     @JsonProperty("nomeCompleto")
     private String nomeCompleto;
 
+    @JsonProperty("nomeExibicao")
+    private String nomeExibicao;
+
+    @JsonProperty("docenteNome")
+    private String docenteNome;
+
     @JsonProperty("siape")
     private String siape;
 
@@ -53,4 +59,9 @@ public class PerfilDocenteGetResponseDto {
 
     @JsonProperty("atualizadoEm")
     private OffsetDateTime atualizadoEm;
+
+    @JsonProperty("docente_nome")
+    public String getDocenteNomeSnake() {
+        return this.docenteNome;
+    }
 }

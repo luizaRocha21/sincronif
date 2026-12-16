@@ -38,6 +38,7 @@ import br.com.ifba.pessoal.entity.EventoPessoal;
 import br.com.ifba.pessoal.repository.EventoPessoalRepository;
 import br.com.ifba.sessaoaula.entity.SessaoAula;
 import br.com.ifba.sessaoaula.repository.SessaoAulaRepository;
+import br.com.ifba.turmabase.repository.TurmaBaseRepository;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -106,6 +107,8 @@ class MinhaAgendaServiceTest {
     private ClassroomAtividadeRepository classroomAtividadeRepository;
     @Mock
     private ClassroomTurmaRepository classroomTurmaRepository;
+    @Mock
+    private TurmaBaseRepository turmaBaseRepository;
 
     @InjectMocks
     private MinhaAgendaService minhaAgendaService;
@@ -523,6 +526,15 @@ class MinhaAgendaServiceTest {
         assertFalse(ids.contains("calendario-602"), "Não deve duplicar Sábado Letivo");
         assertFalse(ids.contains("calendario-603"), "Não deve conter dia institucional de outra modalidade");
         assertEquals(4, ids.size());
+
+        final MinhaAgendaEventoDto sessaoDto = resposta.eventos().stream()
+                .filter(e -> "sessao-401".equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals("PRG04", sessaoDto.disciplinaCodigo());
+        assertEquals("Programação Web", sessaoDto.disciplinaNome());
+        assertFalse(Boolean.TRUE.equals(sessaoDto.aulaImpactada()));
+        assertNull(sessaoDto.motivoImpacto());
 
         verify(classroomAtividadeRepository, never()).listarComDataEntregaPorUsuarioNoPeriodo(any(), any(), any());
     }

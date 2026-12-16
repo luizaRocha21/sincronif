@@ -1,5 +1,6 @@
 package br.com.ifba.evento.controller;
 
+import br.com.ifba.docente.service.DocenteImpactoEnriquecimentoIService;
 import br.com.ifba.evento.dto.DocenteNotificadoExtensaoDto;
 import br.com.ifba.evento.dto.EstenderProvaRequestDto;
 import br.com.ifba.evento.dto.EstenderProvaResponseDto;
@@ -17,6 +18,7 @@ import br.com.ifba.infrastructure.security.JwtService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -51,6 +53,7 @@ import java.util.List;
 public class EventoAcademicoController {
 
     private final EventoAcademicoIService eventoAcademicoService;
+    private final DocenteImpactoEnriquecimentoIService docenteImpactoEnriquecimentoService;
     private final ObjectMapperUtil objectMapperUtil;
     private final JwtService jwtService;
 
@@ -96,8 +99,7 @@ public class EventoAcademicoController {
 
         java.util.Set<Long> ofertasDocenteIds = eventoAcademicoService.resolverOfertasDoDocenteAutenticado();
         Long usuarioId = AuthContextHolder.getUsuarioId();
-        Page<EventoAcademicoGetResponseDto> page = eventosPage
-                .map(evento -> toGetResponseDto(evento, usuarioId, ofertasDocenteIds));
+        Page<EventoAcademicoGetResponseDto> page = mapAndEnrichPage(eventosPage, usuarioId, ofertasDocenteIds);
         return ResponseEntity.status(HttpStatus.OK).body(page);
     }
 
@@ -123,9 +125,9 @@ public class EventoAcademicoController {
             Pageable pageable) {
         java.util.Set<Long> ofertasDocenteIds = eventoAcademicoService.resolverOfertasDoDocenteAutenticado();
         Long usuarioId = AuthContextHolder.getUsuarioId();
-        Page<EventoAcademicoGetResponseDto> page = eventoAcademicoService
-                .findCamada2B(cursoId, dataInicio, dataFim, pageable)
-                .map(evento -> toGetResponseDto(evento, usuarioId, ofertasDocenteIds));
+        Page<EventoAcademico> eventosPage = eventoAcademicoService.findCamada2B(
+                cursoId, dataInicio, dataFim, pageable);
+        Page<EventoAcademicoGetResponseDto> page = mapAndEnrichPage(eventosPage, usuarioId, ofertasDocenteIds);
         return ResponseEntity.status(HttpStatus.OK).body(page);
     }
 
@@ -258,9 +260,26 @@ public class EventoAcademicoController {
         return jwtService.validarToken(token).usuarioId();
     }
 
+    private Page<EventoAcademicoGetResponseDto> mapAndEnrichPage(
+            Page<EventoAcademico> eventosPage,
+            Long usuarioAutenticadoId,
+            java.util.Set<Long> ofertasDocenteIds) {
+        List<EventoAcademico> content = eventosPage.getContent();
+        List<EventoAcademicoGetResponseDto> dtos = content.stream()
+                .map(evento -> toGetResponseDto(evento, usuarioAutenticadoId, ofertasDocenteIds))
+                .toList();
+        docenteImpactoEnriquecimentoService.enriquecerEventosDto(
+                content, dtos, usuarioAutenticadoId, ofertasDocenteIds);
+        return new PageImpl<>(dtos, eventosPage.getPageable(), eventosPage.getTotalElements());
+    }
+
     private EventoAcademicoGetResponseDto toGetResponseDto(EventoAcademico evento) {
         java.util.Set<Long> ofertasDocenteIds = eventoAcademicoService.resolverOfertasDoDocenteAutenticado();
-        return toGetResponseDto(evento, AuthContextHolder.getUsuarioId(), ofertasDocenteIds);
+        Long usuarioId = AuthContextHolder.getUsuarioId();
+        EventoAcademicoGetResponseDto dto = toGetResponseDto(evento, usuarioId, ofertasDocenteIds);
+        docenteImpactoEnriquecimentoService.enriquecerEventosDto(
+                List.of(evento), List.of(dto), usuarioId, ofertasDocenteIds);
+        return dto;
     }
 
     private EventoAcademicoGetResponseDto toGetResponseDto(

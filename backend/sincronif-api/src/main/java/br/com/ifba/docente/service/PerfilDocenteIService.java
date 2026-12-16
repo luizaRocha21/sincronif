@@ -22,6 +22,8 @@ public interface PerfilDocenteIService {
 
     Map<Long, String> buscarNomesUsuariosPorIds(Collection<Long> usuarioIds);
 
+    Map<Long, br.com.ifba.usuario.entity.Usuario> buscarUsuariosPorIds(Collection<Long> usuarioIds);
+
     PerfilDocente findById(Long id);
 
     PerfilDocente findByUsuarioId(Long usuarioId);

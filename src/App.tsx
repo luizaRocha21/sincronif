@@ -78,9 +78,6 @@ function SincronIfRouter() {
   const [subAbaMediacao, setSubAbaMediacao] = useState<
     "mediacao" | "provas"
   >("mediacao");
-  const [subAbaClassroom, setSubAbaClassroom] = useState<
-    "calendario" | "materiais"
-  >("calendario");
   const [subAbaCalendarioIa, setSubAbaCalendarioIa] = useState<
     "pdf" | "calendario"
   >("pdf");
@@ -488,42 +485,7 @@ function SincronIfRouter() {
       )}
 
       {/* DOCENTE: Turmas & Classroom */}
-      {viewAutorizada === "turmas-classroom" && (
-        <div className="space-y-6">
-          <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-1">
-            <button
-              type="button"
-              onClick={() => setSubAbaClassroom("calendario")}
-              aria-pressed={subAbaClassroom === "calendario"}
-              className={`min-h-[38px] whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 ${
-                subAbaClassroom === "calendario"
-                  ? "bg-[var(--color-primary)] font-semibold text-[var(--text-on-primary)]"
-                  : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
-              }`}
-            >
-              Calendário das Turmas
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubAbaClassroom("materiais")}
-              aria-pressed={subAbaClassroom === "materiais"}
-              className={`min-h-[38px] whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 ${
-                subAbaClassroom === "materiais"
-                  ? "bg-[var(--color-primary)] font-semibold text-[var(--text-on-primary)]"
-                  : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
-              }`}
-            >
-              Turmas &amp; Materiais
-            </button>
-          </div>
-
-          {subAbaClassroom === "calendario" ? (
-            renderizarBlocoCalendarioCompleto()
-          ) : (
-            <GestaoTurmasMateriaisDocente />
-          )}
-        </div>
-      )}
+      {viewAutorizada === "turmas-classroom" && <GestaoTurmasMateriaisDocente />}
 
       {/* ADMIN_CURSO / SUPER_ADMIN: Calendário & IA */}
       {viewAutorizada === "calendario-ia" && (

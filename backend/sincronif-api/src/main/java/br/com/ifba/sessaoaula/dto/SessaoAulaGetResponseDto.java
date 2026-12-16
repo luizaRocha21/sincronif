@@ -85,6 +85,33 @@ public class SessaoAulaGetResponseDto {
     @JsonProperty("eh_minha_disciplina")
     private Boolean ehMinhaDisciplina;
 
+    @JsonProperty("docente_nome")
+    private String docenteNome;
+
+    @JsonProperty("disciplina_codigo")
+    private String disciplinaCodigo;
+
+    @JsonProperty("disciplina_nome")
+    private String disciplinaNome;
+
+    @JsonProperty("turma_nome")
+    private String turmaNome;
+
+    @JsonProperty("abrangencia_impacto")
+    private String abrangenciaImpacto;
+
+    @JsonProperty("qtd_alunos_impactados")
+    private Integer qtdAlunosImpactados;
+
+    @JsonProperty("todos_alunos_impactados")
+    private Boolean todosAlunosImpactados;
+
+    @JsonProperty("aula_impactada")
+    private Boolean aulaImpactada;
+
+    @JsonProperty("motivo_impacto")
+    private String motivoImpacto;
+
     @JsonProperty("criado_em")
     private OffsetDateTime criadoEm;
 
@@ -119,5 +146,50 @@ public class SessaoAulaGetResponseDto {
     @JsonProperty("ehMinhaDisciplina")
     public Boolean getEhMinhaDisciplinaCamel() {
         return this.ehMinhaDisciplina;
+    }
+
+    @JsonProperty("docenteNome")
+    public String getDocenteNomeCamel() {
+        return this.docenteNome;
+    }
+
+    @JsonProperty("disciplinaCodigo")
+    public String getDisciplinaCodigoCamel() {
+        return this.disciplinaCodigo;
+    }
+
+    @JsonProperty("disciplinaNome")
+    public String getDisciplinaNomeCamel() {
+        return this.disciplinaNome;
+    }
+
+    @JsonProperty("turmaNome")
+    public String getTurmaNomeCamel() {
+        return this.turmaNome;
+    }
+
+    @JsonProperty("abrangenciaImpacto")
+    public String getAbrangenciaImpactoCamel() {
+        return this.abrangenciaImpacto;
+    }
+
+    @JsonProperty("qtdAlunosImpactados")
+    public Integer getQtdAlunosImpactadosCamel() {
+        return this.qtdAlunosImpactados;
+    }
+
+    @JsonProperty("todosAlunosImpactados")
+    public Boolean getTodosAlunosImpactadosCamel() {
+        return this.todosAlunosImpactados;
+    }
+
+    @JsonProperty("aulaImpactada")
+    public Boolean getAulaImpactadaCamel() {
+        return this.aulaImpactada;
+    }
+
+    @JsonProperty("motivoImpacto")
+    public String getMotivoImpactoCamel() {
+        return this.motivoImpacto;
     }
 }

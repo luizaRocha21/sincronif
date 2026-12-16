@@ -72,11 +72,16 @@ public class PerfilDocenteService implements PerfilDocenteIService {
             }
             String nome = (usuario.getNomeCompleto() != null && !usuario.getNomeCompleto().isBlank())
                     ? usuario.getNomeCompleto().trim()
-                    : usuario.getLogin();
+                    : (usuario.getNomeExibicao() != null && !usuario.getNomeExibicao().isBlank()
+                            ? usuario.getNomeExibicao().trim()
+                            : usuario.getLogin());
+            String docenteNome = formatarNomeDocenteReal(usuario);
             lista.add(new DocenteResumoResponseDto(
                     perfil.getId(),
                     perfil.getUsuarioId(),
                     nome,
+                    docenteNome,
+                    perfil.getSiape(),
                     perfil.getTitulacao(),
                     perfil.getAreaAtuacao()
             ));
@@ -94,6 +99,26 @@ public class PerfilDocenteService implements PerfilDocenteIService {
     @Override
     @Transactional(readOnly = true)
     public Map<Long, String> buscarNomesUsuariosPorIds(Collection<Long> usuarioIds) {
+        Map<Long, Usuario> usuarios = buscarUsuariosPorIds(usuarioIds);
+        if (usuarios.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, String> nomesPorId = new HashMap<>();
+        for (Map.Entry<Long, Usuario> entry : usuarios.entrySet()) {
+            Usuario usuario = entry.getValue();
+            String nome = (usuario.getNomeCompleto() != null && !usuario.getNomeCompleto().isBlank())
+                    ? usuario.getNomeCompleto().trim()
+                    : (usuario.getNomeExibicao() != null && !usuario.getNomeExibicao().isBlank()
+                            ? usuario.getNomeExibicao().trim()
+                            : usuario.getLogin());
+            nomesPorId.put(entry.getKey(), nome);
+        }
+        return nomesPorId;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, Usuario> buscarUsuariosPorIds(Collection<Long> usuarioIds) {
         if (usuarioIds == null || usuarioIds.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -103,11 +128,33 @@ public class PerfilDocenteService implements PerfilDocenteIService {
         if (idsLimpos.isEmpty()) {
             return Collections.emptyMap();
         }
-        Map<Long, String> nomesPorId = new HashMap<>();
+        Map<Long, Usuario> usuariosPorId = new HashMap<>();
         for (Usuario usuario : usuarioRepository.findAllById(idsLimpos)) {
-            nomesPorId.put(usuario.getId(), usuario.getNomeCompleto());
+            if (usuario.getId() != null) {
+                usuariosPorId.put(usuario.getId(), usuario);
+            }
         }
-        return nomesPorId;
+        return usuariosPorId;
+    }
+
+    public static String formatarNomeDocenteReal(Usuario usuario) {
+        if (usuario == null) {
+            return null;
+        }
+        String base = (usuario.getNomeCompleto() != null && !usuario.getNomeCompleto().isBlank())
+                ? usuario.getNomeCompleto().trim()
+                : (usuario.getNomeExibicao() != null && !usuario.getNomeExibicao().isBlank()
+                        ? usuario.getNomeExibicao().trim()
+                        : (usuario.getLogin() != null ? usuario.getLogin().trim() : null));
+        if (base == null || base.isBlank()) {
+            return null;
+        }
+        String lower = base.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("prof.") || lower.startsWith("prof ")
+                || lower.startsWith("profa.") || lower.startsWith("profa ")) {
+            return base;
+        }
+        return "Prof. " + base;
     }
 
     @Override

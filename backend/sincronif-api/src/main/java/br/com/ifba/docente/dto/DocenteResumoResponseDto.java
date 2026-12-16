@@ -25,9 +25,25 @@ public class DocenteResumoResponseDto {
     @JsonProperty("nomeCompleto")
     private String nomeCompleto;
 
+    @JsonProperty("docenteNome")
+    private String docenteNome;
+
+    @JsonProperty("siape")
+    private String siape;
+
     @JsonProperty("titulacao")
     private String titulacao;
 
     @JsonProperty("areaAtuacao")
     private String areaAtuacao;
+
+    public DocenteResumoResponseDto(
+            Long id, Long usuarioId, String nomeCompleto, String titulacao, String areaAtuacao) {
+        this(id, usuarioId, nomeCompleto, nomeCompleto, null, titulacao, areaAtuacao);
+    }
+
+    @JsonProperty("docente_nome")
+    public String getDocenteNomeSnake() {
+        return this.docenteNome;
+    }
 }

@@ -1,6 +1,8 @@
 package br.com.ifba.sessaoaula.controller;
 
+import br.com.ifba.docente.service.DocenteImpactoEnriquecimentoIService;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.infrastructure.security.AuthContextHolder;
 import br.com.ifba.sessaoaula.dto.AlertaDeslocamentoGetResponseDto;
 import br.com.ifba.sessaoaula.dto.SessaoAulaAlterarStatusRequestDto;
 import br.com.ifba.sessaoaula.dto.SessaoAulaAlterarStatusResponseDto;
@@ -15,6 +17,7 @@ import br.com.ifba.sessaoaula.service.SessaoAulaIService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -48,6 +51,7 @@ public class SessaoAulaController {
 
     private final SessaoAulaIService sessaoAulaService;
     private final AlertaDeslocamentoIService alertaDeslocamentoService;
+    private final DocenteImpactoEnriquecimentoIService docenteImpactoEnriquecimentoService;
     private final ObjectMapperUtil objectMapperUtil;
 
     /**
@@ -88,8 +92,15 @@ public class SessaoAulaController {
         Map<Long, AlertaDeslocamento> alertasPorSessaoId =
                 alertaDeslocamentoService.calcularAlertasTempoRealParaDatas(datasPresentes);
 
-        Page<SessaoAulaGetResponseDto> page = sessoesPage
-                .map(sessao -> toEnrichedDto(sessao, alertasPorSessaoId.get(sessao.getId())));
+        List<SessaoAula> sessoesContent = sessoesPage.getContent();
+        List<SessaoAulaGetResponseDto> dtos = sessoesContent.stream()
+                .map(sessao -> toEnrichedDto(sessao, alertasPorSessaoId.get(sessao.getId())))
+                .toList();
+        docenteImpactoEnriquecimentoService.enriquecerSessoesDto(
+                sessoesContent, dtos, AuthContextHolder.getUsuarioId());
+
+        Page<SessaoAulaGetResponseDto> page = new PageImpl<>(
+                dtos, sessoesPage.getPageable(), sessoesPage.getTotalElements());
         return ResponseEntity.status(HttpStatus.OK).body(page);
     }
 
@@ -107,8 +118,10 @@ public class SessaoAulaController {
         Map<Long, AlertaDeslocamento> alertas = sessao.getDataAula() != null
                 ? alertaDeslocamentoService.calcularAlertasTempoRealParaDatas(List.of(sessao.getDataAula()))
                 : Map.of();
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(toEnrichedDto(sessao, alertas.get(sessao.getId())));
+        SessaoAulaGetResponseDto dto = toEnrichedDto(sessao, alertas.get(sessao.getId()));
+        docenteImpactoEnriquecimentoService.enriquecerSessoesDto(
+                List.of(sessao), List.of(dto), AuthContextHolder.getUsuarioId());
+        return ResponseEntity.status(HttpStatus.OK).body(dto);
     }
 
     private SessaoAulaGetResponseDto toEnrichedDto(SessaoAula sessao, AlertaDeslocamento alerta) {

@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
+  CheckCircle2,
   ClipboardCheck,
   Clock,
   ExternalLink,
@@ -256,11 +257,13 @@ function gerarDiasSemanaDaData(dataIso) {
 
 function ehSessaoAulaAgenda(evento) {
   const camada = normalizarTextoAgenda(evento?.camada);
+  const origem = normalizarTextoAgenda(evento?.origem);
   const tipo = normalizarTextoAgenda(evento?.tipoEvento);
   const idTexto = String(evento?.id || "").toLowerCase();
   const tituloNorm = normalizarTextoAgenda(evento?.titulo);
 
   return (
+    origem === "AULA" ||
     camada === "CAMADA_2A" ||
     tipo === "AULA" ||
     idTexto.startsWith("sessao-") ||
@@ -518,7 +521,7 @@ function obterMetadadosVisuaisDaAgenda(evento) {
   };
 }
 
-function classificarEventoAgenda(evento) {
+function classificarEventoAgenda(evento, ehDocente = false) {
   const tipo = normalizarTextoAgenda(evento?.tipoEvento);
   const status = normalizarTextoAgenda(evento?.status);
   const titulo = String(evento?.titulo || "");
@@ -574,6 +577,16 @@ function classificarEventoAgenda(evento) {
       classeMarcador: "bg-[var(--agenda-cat-evento)]",
       classeFundo: "bg-[var(--agenda-cat-evento-soft)]",
       classeTexto: "text-[var(--agenda-cat-evento-text)]",
+    };
+  }
+
+  if (ehDocente && ehSessaoAulaAgenda(evento) && status === "PENDENTE") {
+    return {
+      chave: "aula_pendente",
+      rotulo: "Aguardando confirmação",
+      classeMarcador: "bg-[var(--color-warning)]",
+      classeFundo: "bg-[var(--color-warning-soft)]",
+      classeTexto: "text-[var(--text-primary)]",
     };
   }
 
@@ -702,7 +715,7 @@ function obterAtalhosPorPapel(chavePapel) {
         {
           id: "docente-turmas",
           titulo: "Turmas & Materiais",
-          descricao: "Publique materiais das suas disciplinas e consulte o calendário das turmas.",
+          descricao: "Gerencie suas turmas, publique materiais de aula e consulte os horários dos estudantes.",
           destinoView: "turmas-classroom",
           icone: BookOpen,
         },
@@ -1479,7 +1492,10 @@ export default function MinhaAgendaPage({ onNavegar }) {
                         <div className="flex flex-col gap-1 overflow-hidden">
                           <div className="flex flex-wrap items-center gap-1 sm:hidden">
                             {listaDia.slice(0, 4).map((evento) => {
-                              const cat = classificarEventoAgenda(evento);
+                              const cat = classificarEventoAgenda(
+                                evento,
+                                ehDocente
+                              );
                               return (
                                 <span
                                   key={evento.id}
@@ -1492,7 +1508,10 @@ export default function MinhaAgendaPage({ onNavegar }) {
 
                           <div className="hidden sm:flex sm:flex-col sm:gap-1">
                             {listaDia.slice(0, 2).map((evento) => {
-                              const cat = classificarEventoAgenda(evento);
+                              const cat = classificarEventoAgenda(
+                                evento,
+                                ehDocente
+                              );
                               const atrasada = ehItemAtrasadoPendente(
                                 evento,
                                 hojeIso
@@ -1612,7 +1631,10 @@ export default function MinhaAgendaPage({ onNavegar }) {
                         </span>
                       ) : (
                         listaDia.slice(0, 3).map((evento) => {
-                          const cat = classificarEventoAgenda(evento);
+                          const cat = classificarEventoAgenda(
+                            evento,
+                            ehDocente
+                          );
                           const atrasada = ehItemAtrasadoPendente(
                             evento,
                             hojeIso
@@ -1726,7 +1748,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
           ) : (
             <ul className="mt-4 space-y-3">
               {eventosDoDia.map((evento) => {
-                const cat = classificarEventoAgenda(evento);
+                const cat = classificarEventoAgenda(evento, ehDocente);
                 const atrasada = ehItemAtrasadoPendente(evento, hojeIso);
                 const rotuloOrigem =
                   ROTULOS_ORIGEM[evento.camada] || "Agenda";
@@ -1812,6 +1834,15 @@ export default function MinhaAgendaPage({ onNavegar }) {
 
                 const ehEventoDa = cat.chave === "evento_da";
                 const ehDaConjunto = ehEventoDa && cat.escopoDa === "CONJUNTO";
+                const ehAulaDocente = ehDocente && ehSessaoAulaAgenda(evento);
+                const aulaImpactadaRaw =
+                  evento.aulaImpactada ?? evento.aula_impactada;
+                const aulaImpactadaDocente =
+                  ehAulaDocente && typeof aulaImpactadaRaw === "boolean"
+                    ? aulaImpactadaRaw
+                    : null;
+                const motivoImpactoDocente =
+                  evento.motivoImpacto || evento.motivo_impacto || "";
 
                 return (
                   <li
@@ -1876,6 +1907,35 @@ export default function MinhaAgendaPage({ onNavegar }) {
                         </>
                       )}
                     </div>
+
+                    {aulaImpactadaDocente !== null && (
+                      <div className="mt-2 space-y-1">
+                        {aulaImpactadaDocente ? (
+                          <>
+                            <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">
+                              <AlertTriangle
+                                aria-hidden="true"
+                                className="h-3 w-3 shrink-0 text-[var(--color-danger)]"
+                              />
+                              <span>Aula impactada</span>
+                            </span>
+                            {motivoImpactoDocente && (
+                              <p className="text-xs text-[var(--text-secondary)]">
+                                {motivoImpactoDocente}
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-success)] bg-[var(--color-success-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)]">
+                            <CheckCircle2
+                              aria-hidden="true"
+                              className="h-3 w-3 shrink-0 text-[var(--color-success)]"
+                            />
+                            <span>Sem impacto previsto</span>
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </li>
                 );
               })}

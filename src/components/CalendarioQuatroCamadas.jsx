@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Calendar,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -76,6 +77,58 @@ function formatarDiaSemana(dia) {
     return "Letivo";
   }
   return ROTULOS_DIA_SEMANA[dia] || "Letivo";
+}
+
+function formatarTituloObjetivoOutroDocente({
+  ev,
+  ehSessaoAula,
+  statusNormalizado,
+  horario,
+  disciplinaRotulo,
+}) {
+  const disciplinaTexto =
+    disciplinaRotulo || ev?.materiaNome || ev?.titulo || "Disciplina";
+
+  if (ehSessaoAula) {
+    let prefixoAula = "Aula confirmada";
+    if (statusNormalizado === "PENDENTE") {
+      prefixoAula = "Aula prevista";
+    } else if (
+      statusNormalizado === "NEGADA" ||
+      statusNormalizado === "CANCELADA_DOCENTE" ||
+      statusNormalizado === "CANCELADA_INSTITUCIONAL"
+    ) {
+      prefixoAula = "Aula cancelada";
+    } else if (statusNormalizado === "REPOSICAO") {
+      prefixoAula = "Reposição marcada";
+    }
+    return [prefixoAula, horario, disciplinaTexto].filter(Boolean).join(" · ");
+  }
+
+  const tipoNorm = String(ev?.tipoEvento || "").toUpperCase();
+  const tituloOriginal = String(ev?.titulo || "");
+  const sufixoHorario = horario ? ` (${horario})` : "";
+
+  if (
+    tipoNorm === "PROVA_PRESENCIAL" ||
+    /\b(prova|provas|exame|avalia[çc][ãa]o escrita)\b/i.test(tituloOriginal)
+  ) {
+    return `Prova marcada · ${disciplinaTexto}${sufixoHorario}`;
+  }
+
+  if (
+    tipoNorm === "SEMINARIO" ||
+    tipoNorm === "DEFESA_TCC" ||
+    tipoNorm === "ENTREGA_TRABALHO" ||
+    /\b(apresenta[çc][ãa]o|semin[áa]rio|defesa|banca|entrega|projeto)\b/i.test(
+      tituloOriginal
+    )
+  ) {
+    return `Apresentação marcada · ${disciplinaTexto}${sufixoHorario}`;
+  }
+
+  const rotuloTipo = formatarTipoEvento(tipoNorm) || "Atividade marcada";
+  return `${rotuloTipo} · ${disciplinaTexto}${sufixoHorario}`;
 }
 
 const CONFIG_CAMADAS = [
@@ -549,9 +602,72 @@ export default function CalendarioQuatroCamadas({
             ? formatarHoraCurta(ev.horaInicio)
             : ev?.faixaHorarioCodigo || "";
 
+        const ehSessaoAula =
+          ev?.origem === "AULA" ||
+          ev?.tipoEvento === "AULA" ||
+          camadaId === "CAMADA_2A" ||
+          idStr.startsWith("sessao-");
         const ehInstitucional = camadaId === "CAMADA_1" && !ehEventoAcademico;
         const ehEventoDa = Boolean(ev?.origemEstudantilDa);
         const ehMinhaDisciplina = Boolean(ev?.ehMinhaDisciplina);
+
+        const docenteNome =
+          ev?.docenteNome ||
+          ev?.docente_nome ||
+          eventoCompleto?.docente_nome ||
+          eventoCompleto?.docenteNome ||
+          "";
+        const disciplinaCodigo =
+          ev?.disciplinaCodigo ||
+          ev?.disciplina_codigo ||
+          eventoCompleto?.disciplina_codigo ||
+          eventoCompleto?.disciplinaCodigo ||
+          "";
+        const disciplinaNome =
+          ev?.disciplinaNome ||
+          ev?.disciplina_nome ||
+          eventoCompleto?.disciplina_nome ||
+          eventoCompleto?.disciplinaNome ||
+          "";
+        const disciplinaRotulo =
+          disciplinaCodigo && disciplinaNome
+            ? `${disciplinaCodigo} — ${disciplinaNome}`
+            : disciplinaNome || disciplinaCodigo || ev?.materiaNome || "";
+
+        const abrangenciaImpacto =
+          ev?.abrangenciaImpacto ||
+          ev?.abrangencia_impacto ||
+          eventoCompleto?.abrangencia_impacto ||
+          eventoCompleto?.abrangenciaImpacto ||
+          "";
+        const todosAlunosImpactados = Boolean(
+          ev?.todosAlunosImpactados ??
+            ev?.todos_alunos_impactados ??
+            eventoCompleto?.todos_alunos_impactados ??
+            eventoCompleto?.todosAlunosImpactados ??
+            (abrangenciaImpacto === "CAMPUS" || Boolean(ev?.eventoDaConjunto))
+        );
+        const qtdAlunosImpactadosRaw =
+          ev?.qtdAlunosImpactados ??
+          ev?.qtd_alunos_impactados ??
+          eventoCompleto?.qtd_alunos_impactados ??
+          eventoCompleto?.qtdAlunosImpactados ??
+          null;
+        const qtdAlunosImpactados =
+          typeof qtdAlunosImpactadosRaw === "number"
+            ? qtdAlunosImpactadosRaw
+            : null;
+        const aulaImpactadaRaw = ev?.aulaImpactada ?? ev?.aula_impactada;
+        const aulaImpactada =
+          typeof aulaImpactadaRaw === "boolean" ? aulaImpactadaRaw : null;
+        const motivoImpacto = ev?.motivoImpacto || ev?.motivo_impacto || "";
+
+        const ehEventoDeOutroDocente =
+          !ehInstitucional &&
+          !ehEventoDa &&
+          camadaId !== "CAMADA_1" &&
+          !todosAlunosImpactados &&
+          !ehMinhaDisciplina;
 
         let etiquetaDocente = null;
         if (ehEventoDa) {
@@ -563,15 +679,18 @@ export default function CalendarioQuatroCamadas({
               : "Evento DA",
             ehMinha: false,
           };
-        } else if (!ehInstitucional && camadaId !== "CAMADA_1") {
-          etiquetaDocente = ehMinhaDisciplina
-            ? { texto: "Minha turma", ehMinha: true }
-            : {
-                texto: ev?.cursoSigla
-                  ? `Outro docente · ${ev.cursoSigla}`
-                  : "Outro docente",
-                ehMinha: false,
-              };
+        } else if (!ehInstitucional && camadaId !== "CAMADA_1" && !todosAlunosImpactados) {
+          if (ehMinhaDisciplina) {
+            etiquetaDocente = { texto: "Minha turma", ehMinha: true };
+          } else {
+            const rotuloProf = docenteNome || "Outro docente";
+            etiquetaDocente = {
+              texto: ev?.cursoSigla
+                ? `${rotuloProf} · ${ev.cursoSigla}`
+                : rotuloProf,
+              ehMinha: false,
+            };
+          }
         }
 
         const statusNormalizado =
@@ -579,13 +698,24 @@ export default function CalendarioQuatroCamadas({
             ? "SABADO_REFERENCIA"
             : ev?.status || "PREVISTO";
 
-        const subtitulo =
-          ev?.descricao ||
-          ev?.materiaNome ||
-          (ev?.tipoEvento ? formatarTipoEvento(ev.tipoEvento) : "") ||
-          (ev?.cursoNome || "");
+        const tituloExibicao = ehEventoDeOutroDocente
+          ? formatarTituloObjetivoOutroDocente({
+              ev,
+              ehSessaoAula,
+              statusNormalizado,
+              horario,
+              disciplinaRotulo,
+            })
+          : ev.titulo || "Evento acadêmico";
 
-        const origemCompat =
+        const subtitulo = ehEventoDeOutroDocente
+          ? ""
+          : ev?.descricao ||
+            disciplinaRotulo ||
+            (ev?.tipoEvento ? formatarTipoEvento(ev.tipoEvento) : "") ||
+            (ev?.cursoNome || "");
+
+        const origemBase =
           eventoCompleto ||
           (ehEventoAcademico && idNumericoEvento
             ? {
@@ -599,13 +729,24 @@ export default function CalendarioQuatroCamadas({
               }
             : ev);
 
+        const origemCompat =
+          origemBase && typeof origemBase === "object"
+            ? {
+                ...origemBase,
+                abrangencia_impacto:
+                  origemBase.abrangencia_impacto || abrangenciaImpacto || null,
+                todos_alunos_impactados:
+                  origemBase.todos_alunos_impactados ?? todosAlunosImpactados,
+              }
+            : origemBase;
+
         lista.push({
           chave,
           camadaId,
           camadaCodigo: cfgCamada.codigo,
           camadaNome: cfgCamada.nome,
           data: dataIso,
-          titulo: ev.titulo || "Evento acadêmico",
+          titulo: tituloExibicao,
           subtitulo,
           status: statusNormalizado,
           horario,
@@ -614,8 +755,15 @@ export default function CalendarioQuatroCamadas({
           minutosExtensao: eventoCompleto?.minutos_extensao_prova || 0,
           origem: origemCompat,
           ehEventoAcademico,
+          ehSessaoAula,
           ehMinhaDisciplina,
+          ehEventoDeOutroDocente,
           etiquetaDocente,
+          abrangenciaImpacto,
+          todosAlunosImpactados,
+          qtdAlunosImpactados,
+          aulaImpactada,
+          motivoImpacto,
         });
       });
 
@@ -966,11 +1114,11 @@ export default function CalendarioQuatroCamadas({
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[var(--border-subtle)]">
         <div>
           <h2 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-tight">
-            {modoDocente ? "Calendário das Turmas" : "Calendário Acadêmico"}
+            {modoDocente ? "Provas & Calendário do Curso" : "Calendário Acadêmico"}
           </h2>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             {modoDocente
-              ? "Visualize aulas, provas e eventos dos seus cursos para coordenar datas e evitar conflitos com outros docentes."
+              ? "Acompanhe conflitos de provas e eventos do curso com outros docentes, confira estudantes impactados e abra mediações."
               : "Ative ou oculte eventos institucionais, aulas, eventos do curso, avaliações e agenda pessoal."}
           </p>
         </div>
@@ -1421,8 +1569,48 @@ export default function CalendarioQuatroCamadas({
                       {renderizarBadgeStatus(item.status)}
                     </div>
 
-                    {(item.possuiConflito || item.minutosExtensao > 0) && (
+                    {modoDocente &&
+                      item.ehMinhaDisciplina &&
+                      item.ehSessaoAula &&
+                      item.aulaImpactada !== null && (
+                        <div className="space-y-1">
+                          {item.aulaImpactada ? (
+                            <>
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-[var(--color-danger)] bg-[var(--color-danger-soft)] text-[11px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                                <AlertTriangle
+                                  className="w-3 h-3 shrink-0 text-[var(--color-danger)]"
+                                  aria-hidden="true"
+                                />
+                                <span>Aula impactada</span>
+                              </span>
+                              {item.motivoImpacto && (
+                                <p className="text-xs text-[var(--text-secondary)]">
+                                  {item.motivoImpacto}
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-[var(--color-success)] bg-[var(--color-success-soft)] text-[11px] font-medium text-[var(--text-primary)] whitespace-nowrap">
+                              <CheckCircle2
+                                className="w-3 h-3 shrink-0 text-[var(--color-success)]"
+                                aria-hidden="true"
+                              />
+                              <span>Sem impacto previsto</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                    {(item.possuiConflito ||
+                      item.minutosExtensao > 0 ||
+                      (modoDocente && item.todosAlunosImpactados)) && (
                       <div className="flex flex-wrap items-center gap-2 text-xs">
+                        {modoDocente && item.todosAlunosImpactados && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--text-primary)] font-semibold">
+                            <Users className="w-3.5 h-3.5 text-[var(--color-warning)]" aria-hidden="true" />
+                            Impacto: Todos os alunos do campus
+                          </span>
+                        )}
                         {item.possuiConflito && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--text-primary)] font-medium">
                             <AlertTriangle className="w-3.5 h-3.5 text-[var(--color-warning)]" aria-hidden="true" />
@@ -1439,7 +1627,9 @@ export default function CalendarioQuatroCamadas({
 
                     {item.ehEventoAcademico &&
                       onAbrirVisibilidadeCruzada &&
-                      (item.camadaId === "CAMADA_2B" || item.camadaId === "CAMADA_3") && (
+                      (item.camadaId === "CAMADA_2B" ||
+                        item.camadaId === "CAMADA_3" ||
+                        (modoDocente && item.todosAlunosImpactados)) && (
                         <div className="pt-1">
                           <button
                             type="button"
@@ -1447,7 +1637,13 @@ export default function CalendarioQuatroCamadas({
                             className="text-xs font-semibold text-[var(--color-primary)] hover:underline inline-flex items-center gap-1.5 cursor-pointer"
                           >
                             <Users className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Ver alunos impactados</span>
+                            <span>
+                              Ver alunos impactados
+                              {typeof item.qtdAlunosImpactados === "number" &&
+                              !item.todosAlunosImpactados
+                                ? ` (${item.qtdAlunosImpactados})`
+                                : ""}
+                            </span>
                           </button>
                         </div>
                       )}
@@ -1507,10 +1703,40 @@ export default function CalendarioQuatroCamadas({
                             {item.etiquetaDocente.texto}
                           </span>
                         )}
+                        {modoDocente && item.todosAlunosImpactados && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[10.5px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                            <Users className="w-3 h-3 text-[var(--color-warning)]" aria-hidden="true" />
+                            Impacto: Todos os alunos do campus
+                          </span>
+                        )}
+                        {modoDocente &&
+                          item.ehMinhaDisciplina &&
+                          item.ehSessaoAula &&
+                          item.aulaImpactada !== null &&
+                          (item.aulaImpactada ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-danger)] bg-[var(--color-danger-soft)] text-[10.5px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                              <AlertTriangle className="w-3 h-3 text-[var(--color-danger)]" aria-hidden="true" />
+                              Aula impactada
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-success)] bg-[var(--color-success-soft)] text-[10.5px] font-medium text-[var(--text-primary)] whitespace-nowrap">
+                              <CheckCircle2 className="w-3 h-3 text-[var(--color-success)]" aria-hidden="true" />
+                              Sem impacto previsto
+                            </span>
+                          ))}
                       </div>
                       {item.subtitulo && (
                         <p className="text-xs text-[var(--text-muted)]">{item.subtitulo}</p>
                       )}
+                      {modoDocente &&
+                        item.ehMinhaDisciplina &&
+                        item.ehSessaoAula &&
+                        item.aulaImpactada &&
+                        item.motivoImpacto && (
+                          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                            {item.motivoImpacto}
+                          </p>
+                        )}
                     </td>
                     <td className="py-3 px-4 font-mono tabular-nums text-xs text-[var(--text-secondary)] whitespace-nowrap">
                       {item.horario || "—"}

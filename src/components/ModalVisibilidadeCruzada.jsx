@@ -7,6 +7,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { useAuth } from "./AuthContext.jsx";
 import {
   obterTokenAutenticacao,
   sanitizarMensagemErro,
@@ -27,6 +28,44 @@ function formatarDataBr(dataIso) {
   return `${partes[2]}/${partes[1]}/${partes[0]}`;
 }
 
+function formatarRotuloDocente(doc) {
+  const nome =
+    doc?.docenteNome ||
+    doc?.docente_nome ||
+    doc?.nomeCompleto ||
+    doc?.nome_completo ||
+    doc?.nomeExibicao ||
+    doc?.nome_exibicao ||
+    `Docente #${doc?.id ?? "—"}`;
+  return doc?.siape ? `${nome} · SIAPE ${doc.siape}` : nome;
+}
+
+function formatarDisciplinaAluno(aluno) {
+  const codigo = aluno?.disciplina_codigo || aluno?.disciplinaCodigo || "";
+  const nome = aluno?.disciplina_nome || aluno?.disciplinaNome || "";
+  if (codigo && nome) {
+    return `${codigo} — ${nome}`;
+  }
+  if (nome || codigo) {
+    return nome || codigo;
+  }
+  return aluno?.oferta_disciplina_docente_id != null
+    ? `Oferta #${aluno.oferta_disciplina_docente_id}`
+    : "—";
+}
+
+function formatarTurmaAluno(aluno) {
+  const turmaNome = aluno?.turma_nome || aluno?.turmaNome || "";
+  if (turmaNome) {
+    return turmaNome;
+  }
+  const cursoSigla = aluno?.curso_sigla || aluno?.cursoSigla || "";
+  if (cursoSigla) {
+    return cursoSigla;
+  }
+  return aluno?.turma_base_id ? `Turma #${aluno.turma_base_id}` : "";
+}
+
 /**
  * Modal de Visibilidade Cruzada (RF14): lista filtrada dos estudantes vinculados
  * às turmas/ofertas de um docente impactados por um evento da Camada 2/2B,
@@ -40,6 +79,7 @@ export default function ModalVisibilidadeCruzada({
   token = null,
   onFechar,
 }) {
+  const { usuario } = useAuth();
   const idEventoResolvido = evento?.id ?? eventoId ?? null;
 
   const [docenteSelecionadoId, setDocenteSelecionadoId] = useState(
@@ -101,7 +141,14 @@ export default function ModalVisibilidadeCruzada({
         if (ativo) {
           setDocentes(lista);
           if (!docenteSelecionadoId && lista.length > 0) {
-            setDocenteSelecionadoId(String(lista[0].id));
+            const proprioDocente = usuario?.id
+              ? lista.find(
+                  (d) =>
+                    String(d.usuario_id ?? d.usuarioId ?? "") ===
+                    String(usuario.id)
+                )
+              : null;
+            setDocenteSelecionadoId(String((proprioDocente || lista[0]).id));
           }
         }
       } catch {
@@ -113,7 +160,7 @@ export default function ModalVisibilidadeCruzada({
     return () => {
       ativo = false;
     };
-  }, [aberto, docenteId, docenteSelecionadoId, token]);
+  }, [aberto, docenteId, docenteSelecionadoId, token, usuario?.id]);
 
   const carregarAlunosImpactados = useCallback(async () => {
     if (!aberto || !idEventoResolvido || !docenteSelecionadoId) {
@@ -169,13 +216,24 @@ export default function ModalVisibilidadeCruzada({
   }, [dadosImpacto]);
 
   const ofertasPresentes = useMemo(() => {
-    const conjunto = new Set();
+    const mapa = new Map();
     listaBruta.forEach((aluno) => {
-      if (aluno.oferta_disciplina_docente_id !== null && aluno.oferta_disciplina_docente_id !== undefined) {
-        conjunto.add(String(aluno.oferta_disciplina_docente_id));
+      if (
+        aluno.oferta_disciplina_docente_id !== null &&
+        aluno.oferta_disciplina_docente_id !== undefined
+      ) {
+        const idStr = String(aluno.oferta_disciplina_docente_id);
+        if (!mapa.has(idStr)) {
+          const discRotulo = formatarDisciplinaAluno(aluno);
+          const turmaRotulo = formatarTurmaAluno(aluno);
+          mapa.set(idStr, {
+            id: idStr,
+            rotulo: turmaRotulo ? `${discRotulo} · ${turmaRotulo}` : discRotulo,
+          });
+        }
       }
     });
-    return Array.from(conjunto);
+    return Array.from(mapa.values());
   }, [listaBruta]);
 
   const alunosFiltrados = useMemo(() => {
@@ -207,6 +265,9 @@ export default function ModalVisibilidadeCruzada({
         aluno.nome_exibicao,
         aluno.matricula_suap,
         aluno.faixa_horario_codigo,
+        aluno.disciplina_codigo || aluno.disciplinaCodigo,
+        aluno.disciplina_nome || aluno.disciplinaNome,
+        aluno.turma_nome || aluno.turmaNome,
       ]
         .filter(Boolean)
         .join(" ")
@@ -241,6 +302,19 @@ export default function ModalVisibilidadeCruzada({
   const tituloEventoExibicao =
     dadosImpacto?.evento_titulo || evento?.titulo || `Evento #${idEventoResolvido ?? "—"}`;
   const dataEventoExibicao = dadosImpacto?.data_evento || evento?.data_evento || null;
+  const abrangenciaImpacto =
+    dadosImpacto?.abrangencia_impacto ||
+    dadosImpacto?.abrangenciaImpacto ||
+    evento?.abrangencia_impacto ||
+    evento?.abrangenciaImpacto ||
+    "";
+  const todosAlunosCampus = Boolean(
+    dadosImpacto?.todos_alunos_impactados ??
+      dadosImpacto?.todosAlunosImpactados ??
+      evento?.todos_alunos_impactados ??
+      evento?.todosAlunosImpactados ??
+      abrangenciaImpacto === "CAMPUS"
+  );
 
   return (
     <div
@@ -270,6 +344,12 @@ export default function ModalVisibilidadeCruzada({
               <span className="font-mono tabular-nums">
                 {dadosImpacto?.total_alunos_impactados ?? listaBruta.length} estudante(s)
               </span>
+              {todosAlunosCampus && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[11px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                  <Users className="w-3 h-3 text-[var(--color-warning)]" aria-hidden="true" />
+                  Impacto: Todos os alunos do campus
+                </span>
+              )}
             </div>
             <h2
               id="titulo-modal-visibilidade-cruzada"
@@ -302,7 +382,7 @@ export default function ModalVisibilidadeCruzada({
               >
                 {docentes.map((doc) => (
                   <option key={doc.id} value={doc.id}>
-                    Docente #{doc.id} {doc.siape ? `· SIAPE ${doc.siape}` : ""}
+                    {formatarRotuloDocente(doc)}
                   </option>
                 ))}
               </select>
@@ -317,22 +397,22 @@ export default function ModalVisibilidadeCruzada({
                 type="search"
                 value={termoBusca}
                 onChange={handleAlterarBusca}
-                placeholder="Filtrar por nome, matrícula SUAP ou faixa horária..."
+                placeholder="Filtrar por nome, disciplina, matrícula ou horário..."
                 className="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)]"
               />
             </div>
 
             {ofertasPresentes.length > 1 && (
               <select
-                aria-label="Filtrar por oferta"
+                aria-label="Filtrar por disciplina"
                 value={filtroOfertaId}
                 onChange={handleAlterarFiltroOferta}
                 className="min-h-[40px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)]"
               >
-                <option value="TODAS">Todas as ofertas</option>
-                {ofertasPresentes.map((ofertaId) => (
-                  <option key={ofertaId} value={ofertaId}>
-                    Oferta #{ofertaId}
+                <option value="TODAS">Todas as disciplinas</option>
+                {ofertasPresentes.map((oferta) => (
+                  <option key={oferta.id} value={oferta.id}>
+                    {oferta.rotulo}
                   </option>
                 ))}
               </select>
@@ -447,9 +527,15 @@ export default function ModalVisibilidadeCruzada({
                       <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-[var(--text-secondary)] whitespace-nowrap">
                         {aluno.matricula_suap || "—"}
                       </td>
-                      <td className="py-2.5 px-4 text-xs text-[var(--text-secondary)] font-mono tabular-nums whitespace-nowrap">
-                        Oferta #{aluno.oferta_disciplina_docente_id ?? "—"}
-                        {aluno.turma_base_id ? ` · Turma #${aluno.turma_base_id}` : ""}
+                      <td className="py-2.5 px-4">
+                        <p className="text-xs font-medium text-[var(--text-primary)]">
+                          {formatarDisciplinaAluno(aluno)}
+                        </p>
+                        {formatarTurmaAluno(aluno) && (
+                          <p className="text-[11px] text-[var(--text-muted)]">
+                            {formatarTurmaAluno(aluno)}
+                          </p>
+                        )}
                       </td>
                       <td className="py-2.5 px-4 text-xs font-mono tabular-nums text-[var(--text-secondary)] whitespace-nowrap">
                         <span className="inline-flex items-center gap-1">

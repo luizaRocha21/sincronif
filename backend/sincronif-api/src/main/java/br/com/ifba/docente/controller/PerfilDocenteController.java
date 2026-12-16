@@ -71,11 +71,12 @@ public class PerfilDocenteController {
                 .map(PerfilDocente::getUsuarioId)
                 .filter(id -> id != null)
                 .collect(Collectors.toSet());
-        Map<Long, String> nomesPorUsuarioId = perfilDocenteService.buscarNomesUsuariosPorIds(usuarioIds);
+        Map<Long, br.com.ifba.usuario.entity.Usuario> usuariosPorId =
+                perfilDocenteService.buscarUsuariosPorIds(usuarioIds);
 
         Page<PerfilDocenteGetResponseDto> page = docentesPage.map(docente -> {
             PerfilDocenteGetResponseDto dto = objectMapperUtil.map(docente, PerfilDocenteGetResponseDto.class);
-            dto.setNomeCompleto(nomesPorUsuarioId.get(docente.getUsuarioId()));
+            enriquecerNomeDocente(dto, usuariosPorId.get(docente.getUsuarioId()));
             return dto;
         });
         return ResponseEntity.status(HttpStatus.OK).body(page);
@@ -94,8 +95,9 @@ public class PerfilDocenteController {
         PerfilDocente docente = perfilDocenteService.findById(id);
         PerfilDocenteGetResponseDto dto = objectMapperUtil.map(docente, PerfilDocenteGetResponseDto.class);
         if (docente.getUsuarioId() != null) {
-            dto.setNomeCompleto(
-                    perfilDocenteService.buscarNomesUsuariosPorIds(List.of(docente.getUsuarioId()))
+            enriquecerNomeDocente(
+                    dto,
+                    perfilDocenteService.buscarUsuariosPorIds(List.of(docente.getUsuarioId()))
                             .get(docente.getUsuarioId()));
         }
         return ResponseEntity.status(HttpStatus.OK).body(dto);
@@ -120,11 +122,25 @@ public class PerfilDocenteController {
                 objectMapperUtil.map(dto, PerfilDocente.class));
         PerfilDocenteGetResponseDto response = objectMapperUtil.map(salvo, PerfilDocenteGetResponseDto.class);
         if (salvo.getUsuarioId() != null) {
-            response.setNomeCompleto(
-                    perfilDocenteService.buscarNomesUsuariosPorIds(List.of(salvo.getUsuarioId()))
+            enriquecerNomeDocente(
+                    response,
+                    perfilDocenteService.buscarUsuariosPorIds(List.of(salvo.getUsuarioId()))
                             .get(salvo.getUsuarioId()));
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    private void enriquecerNomeDocente(
+            PerfilDocenteGetResponseDto dto, br.com.ifba.usuario.entity.Usuario usuario) {
+        if (usuario == null) {
+            return;
+        }
+        String nomeCompleto = (usuario.getNomeCompleto() != null && !usuario.getNomeCompleto().isBlank())
+                ? usuario.getNomeCompleto().trim()
+                : usuario.getNomeExibicao();
+        dto.setNomeCompleto(nomeCompleto);
+        dto.setNomeExibicao(usuario.getNomeExibicao());
+        dto.setDocenteNome(br.com.ifba.docente.service.PerfilDocenteService.formatarNomeDocenteReal(usuario));
     }
 
     /**

@@ -438,6 +438,10 @@ export default function PainelDocenteDia() {
     const carregandoAlunos = Boolean(carregandoAlunosPorSessao[sessao.id]);
     const erroAlunos = erroAlunosPorSessao[sessao.id] || "";
     const listaAlunos = Array.isArray(detalheAlunos?.alunos) ? detalheAlunos.alunos : [];
+    const aulaImpactadaRaw = sessao.aulaImpactada ?? sessao.aula_impactada;
+    const aulaImpactada =
+      typeof aulaImpactadaRaw === "boolean" ? aulaImpactadaRaw : null;
+    const motivoImpacto = sessao.motivoImpacto || sessao.motivo_impacto || "";
 
     return (
       <article
@@ -445,7 +449,7 @@ export default function PainelDocenteDia() {
         className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-6 shadow-[var(--shadow-surface)]"
       >
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
               <span className="font-semibold text-[var(--color-primary)]">{siglaCurso}</span>
               <span aria-hidden="true">·</span>
@@ -464,6 +468,35 @@ export default function PainelDocenteDia() {
             <h3 className="mt-1.5 text-lg font-semibold text-[var(--text-primary)]">
               {tituloDisciplina}
             </h3>
+
+            {aulaImpactada !== null && (
+              <div className="mt-2.5 flex flex-col items-start gap-1">
+                {aulaImpactada ? (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--color-danger)] bg-[var(--color-danger-soft)] text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                      <AlertCircle
+                        className="w-3.5 h-3.5 shrink-0 text-[var(--color-danger)]"
+                        aria-hidden="true"
+                      />
+                      <span>Aula impactada</span>
+                    </span>
+                    {motivoImpacto && (
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        {motivoImpacto}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border border-[var(--color-success)] bg-[var(--color-success-soft)] text-xs font-medium text-[var(--text-primary)] whitespace-nowrap">
+                    <CheckCircle2
+                      className="w-3.5 h-3.5 shrink-0 text-[var(--color-success)]"
+                      aria-hidden="true"
+                    />
+                    <span>Sem impacto previsto</span>
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="inline-flex items-center gap-2 text-xs sm:text-right shrink-0">

@@ -18,6 +18,7 @@ import br.com.ifba.estudante.entity.PerfilEstudante;
 import br.com.ifba.estudante.repository.PerfilEstudanteRepository;
 import br.com.ifba.evento.entity.EventoAcademico;
 import br.com.ifba.evento.repository.EventoAcademicoRepository;
+import br.com.ifba.faixahorario.entity.FaixaHorarioCampus;
 import br.com.ifba.faixahorario.repository.FaixaHorarioCampusRepository;
 import br.com.ifba.infrastructure.enums.CamadaEventoEnum;
 import br.com.ifba.infrastructure.enums.DiaSemanaEnum;
@@ -29,6 +30,7 @@ import br.com.ifba.infrastructure.enums.StatusSessaoAulaEnum;
 import br.com.ifba.infrastructure.enums.TipoDiaCalendarioEnum;
 import br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum;
 import br.com.ifba.infrastructure.enums.TipoMaterialClassroomEnum;
+import br.com.ifba.infrastructure.enums.TurnoEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.security.AuthContextHolder;
 import br.com.ifba.infrastructure.security.ScopedRbacService;
@@ -52,6 +54,7 @@ import br.com.ifba.sessaoaula.repository.AlertaDeslocamentoRepository;
 import br.com.ifba.sessaoaula.repository.SessaoAulaRepository;
 import br.com.ifba.sessaoaula.service.AlertaDeslocamentoService;
 import br.com.ifba.sessaoaula.service.SessaoAulaService;
+import br.com.ifba.turmabase.entity.TurmaBase;
 import br.com.ifba.turmabase.repository.TurmaBaseRepository;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.repository.UsuarioRepository;
@@ -73,6 +76,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -417,10 +421,10 @@ class DocenteIsolamentoEDeslocamentoTest {
         when(sessaoAulaRepository.findByDataAulaAndExcluidoEmIsNull(hoje)).thenReturn(List.of(sessaoPrg04));
         when(matriculaRepository.findByOfertaDisciplinaIdAndStatus(1L, StatusMatriculaEnum.CURSANDO))
                 .thenReturn(List.of(m1));
-        when(matriculaRepository.findByOfertaDisciplinaIdInAndStatus(Set.of(1L), StatusMatriculaEnum.CURSANDO))
+        when(matriculaRepository.findByOfertaDisciplinaIdInAndStatus(anyCollection(), eq(StatusMatriculaEnum.CURSANDO)))
                 .thenReturn(List.of(m1));
         when(perfilEstudanteRepository.findAllById(Set.of(1001L))).thenReturn(List.of(est1));
-        when(usuarioRepository.findAllById(Set.of(2001L))).thenReturn(List.of(aluno1));
+        when(usuarioRepository.findAllById(anyCollection())).thenReturn(List.of(aluno1, jonatas, outroProf));
 
         DocenteOperacionalService service = new DocenteOperacionalService(
                 usuarioRepository, perfilDocenteRepository, docenteCursoRepository,
@@ -428,7 +432,7 @@ class DocenteIsolamentoEDeslocamentoTest {
                 sessaoAulaRepository, matriculaRepository, perfilEstudanteRepository,
                 materialClassroomRepository, eventoAcademicoRepository,
                 diaCalendarioBaseRepository, sabadoReferenciaRepository,
-                faixaHorarioCampusRepository, scopedRbacService);
+                faixaHorarioCampusRepository, turmaBaseRepository, scopedRbacService);
 
         // 1. Alunos e horários da sessão
         SessaoAlunosHorariosResponseDto resumoSessao = service.listarAlunosHorariosDaSessao(501L, 10L);
@@ -564,6 +568,244 @@ class DocenteIsolamentoEDeslocamentoTest {
         assertFalse(provaOutroDto.ehMinhaDisciplina());
         assertTrue(cal.getEventos().stream().noneMatch(e -> "evento-403".equals(e.id())),
                 "Evento de MIND não deve aparecer para docente exclusivo de ADS");
+    }
+
+    @Test
+    @DisplayName("Calendário das Turmas retorna nomes reais, abrangência CAMPUS, indicador de impacto nas aulas do docente e deduplica sessão/evento redundante no mesmo slot")
+    void deveEnriquecerNomesReaisAbrangenciaImpactoEDeduplicarCalendarioDocente() {
+        Usuario jonatas = criarUsuario(10L, "Jonatas Ferreira Bastos", PapelUsuarioEnum.DOCENTE);
+        Usuario rafael = criarUsuario(20L, "Rafael Silva", PapelUsuarioEnum.DOCENTE);
+
+        PerfilDocente perfilJonatas = new PerfilDocente();
+        perfilJonatas.setId(100L);
+        perfilJonatas.setUsuarioId(10L);
+        perfilJonatas.setSiape("1234567");
+        perfilJonatas.setAtivo(Boolean.TRUE);
+
+        PerfilDocente perfilRafael = new PerfilDocente();
+        perfilRafael.setId(200L);
+        perfilRafael.setUsuarioId(20L);
+        perfilRafael.setSiape("7654321");
+        perfilRafael.setAtivo(Boolean.TRUE);
+
+        Curso ads = new Curso();
+        ads.setId(1L);
+        ads.setModalidadeId(10L);
+        ads.setSigla("ADS");
+        ads.setNome("Análise e Desenvolvimento de Sistemas");
+        ads.setAtivo(Boolean.TRUE);
+
+        DocenteCurso vinculoAds = new DocenteCurso();
+        vinculoAds.setPerfilDocenteId(100L);
+        vinculoAds.setCursoId(1L);
+        vinculoAds.setAtivo(Boolean.TRUE);
+
+        TurmaBase turmaAds4 = new TurmaBase();
+        turmaAds4.setId(30L);
+        turmaAds4.setCursoId(1L);
+        turmaAds4.setCodigo("ADS-4SEM");
+        turmaAds4.setNome("ADS 4º Semestre");
+
+        Disciplina prg04 = new Disciplina();
+        prg04.setId(11L);
+        prg04.setCodigo("PRG04");
+        prg04.setSigla("PRG04");
+        prg04.setNome("Programação Web");
+
+        Disciplina sgt04 = new Disciplina();
+        sgt04.setId(12L);
+        sgt04.setCodigo("SGT04");
+        sgt04.setSigla("SGT04");
+        sgt04.setNome("Sistemas de Gestão");
+
+        OfertaDisciplina ofertaPrg04 = new OfertaDisciplina();
+        ofertaPrg04.setId(1L);
+        ofertaPrg04.setCursoId(1L);
+        ofertaPrg04.setDisciplinaId(11L);
+        ofertaPrg04.setTurmaBaseId(30L);
+        ofertaPrg04.setDocenteResponsavelId(100L);
+        ofertaPrg04.setAtiva(Boolean.TRUE);
+
+        OfertaDisciplina ofertaSgt04 = new OfertaDisciplina();
+        ofertaSgt04.setId(2L);
+        ofertaSgt04.setCursoId(1L);
+        ofertaSgt04.setDisciplinaId(12L);
+        ofertaSgt04.setTurmaBaseId(30L);
+        ofertaSgt04.setDocenteResponsavelId(200L);
+        ofertaSgt04.setAtiva(Boolean.TRUE);
+
+        FaixaHorarioCampus faixaN12 = new FaixaHorarioCampus();
+        faixaN12.setId(1L);
+        faixaN12.setCodigo("N12");
+        faixaN12.setTurno(TurnoEnum.NOTURNO);
+        faixaN12.setOrdem(1);
+        faixaN12.setHoraInicio(LocalTime.of(19, 0));
+        faixaN12.setHoraFim(LocalTime.of(20, 40));
+
+        FaixaHorarioCampus faixaN34 = new FaixaHorarioCampus();
+        faixaN34.setId(2L);
+        faixaN34.setCodigo("N34");
+        faixaN34.setTurno(TurnoEnum.NOTURNO);
+        faixaN34.setOrdem(2);
+        faixaN34.setHoraInicio(LocalTime.of(20, 50));
+        faixaN34.setHoraFim(LocalTime.of(22, 30));
+
+        // 2 estudantes ativos no campus; estudante 1001 cursa PRG04 e SGT04
+        PerfilEstudante est1 = new PerfilEstudante();
+        est1.setId(1001L);
+        est1.setCursoId(1L);
+        est1.setAtivo(Boolean.TRUE);
+
+        PerfilEstudante est2 = new PerfilEstudante();
+        est2.setId(1002L);
+        est2.setCursoId(2L);
+        est2.setAtivo(Boolean.TRUE);
+
+        Matricula m1Prg = new Matricula();
+        m1Prg.setOfertaDisciplinaId(1L);
+        m1Prg.setPerfilEstudanteId(1001L);
+        m1Prg.setStatus(StatusMatriculaEnum.CURSANDO);
+
+        Matricula m1Sgt = new Matricula();
+        m1Sgt.setOfertaDisciplinaId(2L);
+        m1Sgt.setPerfilEstudanteId(1001L);
+        m1Sgt.setStatus(StatusMatriculaEnum.CURSANDO);
+
+        // Dia 16: Evento geral do campus (confraternização DA conjunta) -> impacta aula do Jonatas
+        EventoAcademico eventoCampus = new EventoAcademico();
+        eventoCampus.setId(601L);
+        eventoCampus.setCursoId(null);
+        eventoCampus.setCamada(CamadaEventoEnum.GERAL_CAMPUS);
+        eventoCampus.setTipoEvento(TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL);
+        eventoCampus.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
+        eventoCampus.setTitulo("Confraternização dos Cursos Superiores (DA)");
+        eventoCampus.setDataEvento(LocalDate.of(2026, 12, 16));
+
+        SessaoAula aulaDiaCampus = new SessaoAula();
+        aulaDiaCampus.setId(701L);
+        aulaDiaCampus.setCursoId(1L);
+        aulaDiaCampus.setOfertaDisciplinaId(1L);
+        aulaDiaCampus.setDocenteEfetivoId(100L);
+        aulaDiaCampus.setFaixaHorarioId(1L);
+        aulaDiaCampus.setDataAula(LocalDate.of(2026, 12, 16));
+        aulaDiaCampus.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        // Dia 17: Prova estendida (+30min) de Rafael em N12 -> impacta aula de Jonatas em N34 com aluno em comum
+        EventoAcademico provaRafaelAnterior = new EventoAcademico();
+        provaRafaelAnterior.setId(602L);
+        provaRafaelAnterior.setCursoId(1L);
+        provaRafaelAnterior.setOfertaDisciplinaId(2L);
+        provaRafaelAnterior.setCriadoPorUsuarioId(20L);
+        provaRafaelAnterior.setCamada(CamadaEventoEnum.DISCIPLINA);
+        provaRafaelAnterior.setTipoEvento(TipoEventoAcademicoEnum.PROVA_PRESENCIAL);
+        provaRafaelAnterior.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
+        provaRafaelAnterior.setTitulo("Prova 1 SGT04");
+        provaRafaelAnterior.setDataEvento(LocalDate.of(2026, 12, 17));
+        provaRafaelAnterior.setFaixaHorarioId(1L);
+        provaRafaelAnterior.setImpactaOutrosHorarios(Boolean.TRUE);
+        provaRafaelAnterior.setMinutosExtensaoProva(30);
+
+        // Sessão redundante de SGT04 no mesmo slot da Prova 1 SGT04 (deve ser deduplicada!)
+        SessaoAula sessaoRedundanteSgt = new SessaoAula();
+        sessaoRedundanteSgt.setId(702L);
+        sessaoRedundanteSgt.setCursoId(1L);
+        sessaoRedundanteSgt.setOfertaDisciplinaId(2L);
+        sessaoRedundanteSgt.setDocenteEfetivoId(200L);
+        sessaoRedundanteSgt.setFaixaHorarioId(1L);
+        sessaoRedundanteSgt.setDataAula(LocalDate.of(2026, 12, 17));
+        sessaoRedundanteSgt.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        SessaoAula aulaJonatasAposProva = new SessaoAula();
+        aulaJonatasAposProva.setId(703L);
+        aulaJonatasAposProva.setCursoId(1L);
+        aulaJonatasAposProva.setOfertaDisciplinaId(1L);
+        aulaJonatasAposProva.setDocenteEfetivoId(100L);
+        aulaJonatasAposProva.setFaixaHorarioId(2L);
+        aulaJonatasAposProva.setDataAula(LocalDate.of(2026, 12, 17));
+        aulaJonatasAposProva.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        // Dia 18: Aula normal do Jonatas sem nenhum conflito -> aulaImpactada = false
+        SessaoAula aulaSemImpacto = new SessaoAula();
+        aulaSemImpacto.setId(704L);
+        aulaSemImpacto.setCursoId(1L);
+        aulaSemImpacto.setOfertaDisciplinaId(1L);
+        aulaSemImpacto.setDocenteEfetivoId(100L);
+        aulaSemImpacto.setFaixaHorarioId(1L);
+        aulaSemImpacto.setDataAula(LocalDate.of(2026, 12, 18));
+        aulaSemImpacto.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(jonatas));
+        when(perfilDocenteRepository.findByUsuarioId(10L)).thenReturn(Optional.of(perfilJonatas));
+        when(docenteCursoRepository.findByPerfilDocenteIdAndAtivoTrue(100L)).thenReturn(List.of(vinculoAds));
+        when(ofertaDisciplinaRepository.findAtivasPorDocente(100L)).thenReturn(List.of(ofertaPrg04));
+        when(cursoRepository.findAllById(Set.of(1L))).thenReturn(List.of(ads));
+        when(faixaHorarioCampusRepository.findAll()).thenReturn(List.of(faixaN12, faixaN34));
+        when(perfilEstudanteRepository.findAll()).thenReturn(List.of(est1, est2));
+        when(sabadoReferenciaRepository.findAll()).thenReturn(List.of());
+        when(diaCalendarioBaseRepository.findAll()).thenReturn(List.of());
+        when(eventoAcademicoRepository.findByDataEventoBetweenAndExcluidoEmIsNull(any(), any()))
+                .thenReturn(List.of(eventoCampus, provaRafaelAnterior));
+        when(sessaoAulaRepository.findByDataAulaBetweenAndExcluidoEmIsNull(any(), any()))
+                .thenReturn(List.of(aulaDiaCampus, sessaoRedundanteSgt, aulaJonatasAposProva, aulaSemImpacto));
+        when(ofertaDisciplinaRepository.findAllById(anyCollection())).thenReturn(List.of(ofertaPrg04, ofertaSgt04));
+        when(disciplinaRepository.findAllById(anyCollection())).thenReturn(List.of(prg04, sgt04));
+        when(turmaBaseRepository.findAllById(anyCollection())).thenReturn(List.of(turmaAds4));
+        when(perfilDocenteRepository.findAllById(anyCollection())).thenReturn(List.of(perfilJonatas, perfilRafael));
+        when(usuarioRepository.findAllById(anyCollection())).thenReturn(List.of(jonatas, rafael));
+        when(matriculaRepository.findByOfertaDisciplinaIdInAndStatus(anyCollection(), eq(StatusMatriculaEnum.CURSANDO)))
+                .thenReturn(List.of(m1Prg, m1Sgt));
+
+        DocenteOperacionalService service = new DocenteOperacionalService(
+                usuarioRepository, perfilDocenteRepository, docenteCursoRepository,
+                cursoRepository, disciplinaRepository, ofertaDisciplinaRepository,
+                sessaoAulaRepository, matriculaRepository, perfilEstudanteRepository,
+                materialClassroomRepository, eventoAcademicoRepository,
+                diaCalendarioBaseRepository, sabadoReferenciaRepository,
+                faixaHorarioCampusRepository, turmaBaseRepository, scopedRbacService);
+
+        CalendarioTurmasDocenteResponseDto cal = service.consultarCalendarioTurmas(10L, 2026, 12, null);
+
+        // Evento de campus tem abrangenciaImpacto = CAMPUS, todosAlunosImpactados = true e qtd = 2
+        MinhaAgendaEventoDto dtoCampus = cal.getEventos().stream()
+                .filter(e -> "evento-601".equals(e.id())).findFirst().orElseThrow();
+        assertEquals("CAMPUS", dtoCampus.abrangenciaImpacto());
+        assertTrue(dtoCampus.todosAlunosImpactados());
+        assertEquals(2, dtoCampus.qtdAlunosImpactados());
+
+        // Prova do Rafael traz nomes reais e deduplicou sessao-702 do mesmo slot
+        MinhaAgendaEventoDto dtoProvaRafael = cal.getEventos().stream()
+                .filter(e -> "evento-602".equals(e.id())).findFirst().orElseThrow();
+        assertEquals("Prof. Rafael Silva", dtoProvaRafael.docenteNome());
+        assertEquals("SGT04", dtoProvaRafael.disciplinaCodigo());
+        assertEquals("Sistemas de Gestão", dtoProvaRafael.disciplinaNome());
+        assertEquals("ADS 4º Semestre", dtoProvaRafael.turmaNome());
+        assertTrue(cal.getEventos().stream().noneMatch(e -> "sessao-702".equals(e.id())),
+                "Sessão redundante no mesmo slot da prova da mesma oferta deve ser deduplicada");
+
+        // Aula do Jonatas no dia do evento de campus -> aulaImpactada = true
+        MinhaAgendaEventoDto dtoAulaCampus = cal.getEventos().stream()
+                .filter(e -> "sessao-701".equals(e.id())).findFirst().orElseThrow();
+        assertEquals("Prof. Jonatas Ferreira Bastos", dtoAulaCampus.docenteNome());
+        assertEquals("PRG04", dtoAulaCampus.disciplinaCodigo());
+        assertEquals("Programação Web", dtoAulaCampus.disciplinaNome());
+        assertEquals("ADS 4º Semestre", dtoAulaCampus.turmaNome());
+        assertTrue(dtoAulaCampus.aulaImpactada());
+        assertNotNull(dtoAulaCampus.motivoImpacto());
+        assertTrue(dtoAulaCampus.motivoImpacto().contains("Impactada por evento do campus"));
+
+        // Aula do Jonatas logo após prova estendida do Rafael com aluno em comum -> aulaImpactada = true
+        MinhaAgendaEventoDto dtoAulaAposProva = cal.getEventos().stream()
+                .filter(e -> "sessao-703".equals(e.id())).findFirst().orElseThrow();
+        assertTrue(dtoAulaAposProva.aulaImpactada());
+        assertNotNull(dtoAulaAposProva.motivoImpacto());
+        assertTrue(dtoAulaAposProva.motivoImpacto().contains("Prof. Rafael Silva"));
+        assertTrue(dtoAulaAposProva.motivoImpacto().contains("1 aluno(s) em comum"));
+
+        // Aula sem conflito -> aulaImpactada = false e motivoImpacto = null
+        MinhaAgendaEventoDto dtoAulaNormal = cal.getEventos().stream()
+                .filter(e -> "sessao-704".equals(e.id())).findFirst().orElseThrow();
+        assertFalse(dtoAulaNormal.aulaImpactada());
+        assertNull(dtoAulaNormal.motivoImpacto());
     }
 
     private Usuario criarUsuario(Long id, String nome, PapelUsuarioEnum papel) {
