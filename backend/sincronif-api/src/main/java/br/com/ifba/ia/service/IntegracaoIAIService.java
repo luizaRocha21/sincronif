@@ -3,6 +3,7 @@ package br.com.ifba.ia.service;
 import br.com.ifba.ia.dto.CalendarioPdfExtracaoResponseDto;
 import br.com.ifba.ia.dto.GuiaRevisaoRequestDto;
 import br.com.ifba.ia.dto.GuiaRevisaoResponseDto;
+import br.com.ifba.ia.dto.MaterialManualUploadResponseDto;
 import br.com.ifba.ia.dto.PlanoEstudosSemanalRequestDto;
 import br.com.ifba.ia.dto.PlanoEstudosSemanalResponseDto;
 import br.com.ifba.ia.dto.PrintSuapExtracaoResponseDto;
@@ -76,5 +77,22 @@ public interface IntegracaoIAIService {
     GuiaRevisaoResponseDto gerarGuiaRevisao(
             Long ofertaId,
             GuiaRevisaoRequestDto request,
+            Long usuarioAutenticadoId);
+
+    /**
+     * Recebe um material manual de aula (.pdf, .txt ou .md de até 30 MB) enviado por usuário
+     * autenticado, extrai texto UTF-8 para arquivos textuais ou envia PDFs diretamente à
+     * Gemini Files API retornando a URI para uso em Resumo Ancorado e Simulado Interativo.
+     *
+     * @param arquivoBytes Conteúdo binário do arquivo enviado.
+     * @param nomeOriginal Nome original do arquivo enviado.
+     * @param contentType Tipo MIME reportado no multipart (opcional).
+     * @param usuarioAutenticadoId Identificador do usuário autenticado via JWT.
+     * @return Metadados do material processado ({@code TEXTO} ou {@code GEMINI_FILE}).
+     */
+    MaterialManualUploadResponseDto uploadMaterialManual(
+            byte[] arquivoBytes,
+            String nomeOriginal,
+            String contentType,
             Long usuarioAutenticadoId);
 }

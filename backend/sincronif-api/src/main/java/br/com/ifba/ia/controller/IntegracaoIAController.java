@@ -3,6 +3,7 @@ package br.com.ifba.ia.controller;
 import br.com.ifba.ia.dto.CalendarioPdfExtracaoResponseDto;
 import br.com.ifba.ia.dto.GuiaRevisaoRequestDto;
 import br.com.ifba.ia.dto.GuiaRevisaoResponseDto;
+import br.com.ifba.ia.dto.MaterialManualUploadResponseDto;
 import br.com.ifba.ia.dto.PlanoEstudosSemanalRequestDto;
 import br.com.ifba.ia.dto.PlanoEstudosSemanalResponseDto;
 import br.com.ifba.ia.dto.PrintSuapExtracaoResponseDto;
@@ -41,6 +42,7 @@ public class IntegracaoIAController {
 
     private static final long MAX_PDF_BYTES = 15L * 1024L * 1024L;
     private static final long MAX_IMAGEM_BYTES = 10L * 1024L * 1024L;
+    private static final long MAX_MATERIAL_MANUAL_BYTES = 30L * 1024L * 1024L;
 
     private final IntegracaoIAIService integracaoIAService;
     private final JwtService jwtService;
@@ -178,6 +180,46 @@ public class IntegracaoIAController {
         GuiaRevisaoResponseDto response = integracaoIAService.gerarGuiaRevisao(
                 ofertaId, request, usuarioAutenticadoId);
         return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    /**
+     * Recebe um material manual da aula (.pdf, .txt ou .md de até 30 MB) via multipart/form-data
+     * para uso em Resumo Ancorado e Simulado Interativo. Arquivos .txt/.md retornam texto extraído
+     * em UTF-8 e arquivos .pdf são enviados diretamente à Gemini Files API retornando {@code fileUri}.
+     *
+     * @author Equipe SincronIF
+     * @apiNote Criado na versão 1.1 (liberado para ESTUDANTE, MEMBRO_DA, DOCENTE, COORDENACAO/ADMIN via JWT)
+     * @param authorizationHeader Cabeçalho HTTP Authorization no padrão Bearer.
+     * @param arquivo Arquivo manual da aula (.pdf, .txt ou .md, máximo 30 MB).
+     * @return ResponseEntity contendo MaterialManualUploadResponseDto (200 OK).
+     */
+    @PostMapping(
+            path = "/materiais-manuais/upload",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<MaterialManualUploadResponseDto> uploadMaterialManual(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
+            @RequestParam("arquivo") MultipartFile arquivo) {
+        Long usuarioAutenticadoId = extrairUsuarioAutenticadoId(authorizationHeader);
+        if (arquivo == null || arquivo.isEmpty()) {
+            throw new BusinessException("O arquivo do material manual é obrigatório.");
+        }
+        if (arquivo.getSize() > MAX_MATERIAL_MANUAL_BYTES) {
+            throw new BusinessException("O arquivo enviado excede o limite máximo permitido de 30 MB.");
+        }
+
+        try {
+            MaterialManualUploadResponseDto response = integracaoIAService.uploadMaterialManual(
+                    arquivo.getBytes(),
+                    arquivo.getOriginalFilename(),
+                    arquivo.getContentType(),
+                    usuarioAutenticadoId
+            );
+            return ResponseEntity.status(HttpStatus.OK).body(response);
+        } catch (IOException ex) {
+            throw new BusinessException("Não foi possível ler o arquivo enviado.");
+        }
     }
 
     private Long extrairUsuarioAutenticadoId(String authorizationHeader) {

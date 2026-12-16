@@ -30,6 +30,7 @@ import {
   listarMinhasOfertasDisciplina,
   salvarEstudoIa,
   sanitizarMensagemErro,
+  uploadMaterialManualIA,
 } from "../services/api.js";
 
 const API_BASE_URL = (
@@ -150,6 +151,10 @@ const ROTULOS_TIPO_MATERIAL = {
   RESUMO: "Resumo",
   LINK: "Link",
   VIDEO: "Vídeo",
+  MATERIAL_MANUAL_ESTUDANTE: "Material da aula",
+  TEXTO_MANUAL_ESTUDANTE: "Texto da aula",
+  PDF_MANUAL_ESTUDANTE: "PDF da aula",
+  PDF_MANUAL_GEMINI_FILE: "PDF da aula",
   OUTRO: "Material",
 };
 
@@ -171,7 +176,7 @@ function formatarPrioridade(valor) {
   return ROTULOS_PRIORIDADE[valor] || "Média";
 }
 
-const LIMITE_BYTES_MATERIAL_MANUAL = 5 * 1024 * 1024;
+const LIMITE_BYTES_MATERIAL_MANUAL = 30 * 1024 * 1024;
 const EXTENSOES_MATERIAL_MANUAL = [".pdf", ".txt", ".md"];
 
 const TONS_FALLBACK_DISCIPLINA = [
@@ -436,7 +441,7 @@ function formatarTamanhoArquivo(bytes) {
   if (bytes < 1024 * 1024) {
     return `${(bytes / 1024).toFixed(1)} KB`;
   }
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function formatarDataHoraCurtaPtBr(dataIso) {
@@ -915,6 +920,7 @@ export default function CompanheiroEstudosIA() {
     limite_materiais_rag: 8,
   });
   const [gerandoGuia, setGerandoGuia] = useState(false);
+  const [etapaGeracaoGuia, setEtapaGeracaoGuia] = useState("");
   const [guiaRevisao, setGuiaRevisao] = useState(null);
 
   // Estado: Material manual opcional da aula (Resumo Ancorado & Simulado Interativo)
@@ -1279,7 +1285,7 @@ export default function CompanheiroEstudosIA() {
 
     if (arquivo.size > LIMITE_BYTES_MATERIAL_MANUAL) {
       setErroMaterialManual(
-        "O arquivo excede o limite máximo de 5 MB. Reduza o tamanho ou cole o conteúdo no campo de texto."
+        "O arquivo excede o limite máximo de 30 MB. Reduza o tamanho ou cole o conteúdo no campo de texto."
       );
       if (inputArquivoMaterialRef.current) {
         inputArquivoMaterialRef.current.value = "";
@@ -1289,39 +1295,22 @@ export default function CompanheiroEstudosIA() {
 
     const ehPdf =
       nomeLower.endsWith(".pdf") || arquivo.type === "application/pdf";
-    const leitor = new FileReader();
+    const mimeType = ehPdf
+      ? "application/pdf"
+      : nomeLower.endsWith(".md")
+      ? "text/markdown"
+      : "text/plain";
 
-    leitor.onerror = () => {
-      setErroMaterialManual("Não foi possível ler o arquivo selecionado.");
-    };
-
-    if (ehPdf) {
-      leitor.onload = () => {
-        const resultado = String(leitor.result || "");
-        const indiceVirgula = resultado.indexOf(",");
-        const base64Puro =
-          indiceVirgula >= 0 ? resultado.slice(indiceVirgula + 1) : resultado;
-        setMaterialManualArquivo({
-          nome: arquivo.name,
-          tamanhoBytes: arquivo.size,
-          mimeType: "application/pdf",
-          base64: base64Puro,
-          texto: null,
-        });
-      };
-      leitor.readAsDataURL(arquivo);
-    } else {
-      leitor.onload = () => {
-        setMaterialManualArquivo({
-          nome: arquivo.name,
-          tamanhoBytes: arquivo.size,
-          mimeType: nomeLower.endsWith(".md") ? "text/markdown" : "text/plain",
-          base64: null,
-          texto: String(leitor.result || ""),
-        });
-      };
-      leitor.readAsText(arquivo, "UTF-8");
-    }
+    setMaterialManualArquivo({
+      file: arquivo,
+      nome: arquivo.name,
+      tamanhoBytes: arquivo.size,
+      mimeType,
+      enviado: false,
+      tipoUpload: null,
+      fileUri: null,
+      textoExtraido: null,
+    });
   }
 
   function handleRemoverArquivoMaterialManual() {
@@ -1529,13 +1518,50 @@ export default function CompanheiroEstudosIA() {
 
     setGerandoGuia(true);
     try {
+      let arquivoProcessado = materialManualArquivo;
+
+      if (arquivoProcessado?.file && !arquivoProcessado.enviado) {
+        setEtapaGeracaoGuia("ENVIANDO_MATERIAL");
+        try {
+          const respostaUpload = await uploadMaterialManualIA(
+            arquivoProcessado.file
+          );
+          arquivoProcessado = {
+            ...arquivoProcessado,
+            nome: respostaUpload?.nome || arquivoProcessado.nome,
+            mimeType: respostaUpload?.mimeType || arquivoProcessado.mimeType,
+            tamanhoBytes:
+              respostaUpload?.tamanhoBytes ?? arquivoProcessado.tamanhoBytes,
+            enviado: true,
+            tipoUpload:
+              respostaUpload?.tipo ||
+              (respostaUpload?.fileUri ? "GEMINI_FILE" : "TEXTO"),
+            fileUri: respostaUpload?.fileUri || null,
+            textoExtraido: respostaUpload?.textoExtraido || null,
+          };
+          setMaterialManualArquivo(arquivoProcessado);
+        } catch (errUpload) {
+          const msgUpload =
+            errUpload?.message ||
+            "Não foi possível enviar o material anexado agora. Tente novamente ou reduza o tamanho do arquivo.";
+          setErroMaterialManual(msgUpload);
+          setErroGeral(msgUpload);
+          return;
+        }
+      }
+
+      setEtapaGeracaoGuia("GERANDO");
+
       const partesTextoManual = [];
       if (materialManualTexto.trim()) {
         partesTextoManual.push(materialManualTexto.trim());
       }
-      if (materialManualArquivo?.texto && materialManualArquivo.texto.trim()) {
+      if (
+        arquivoProcessado?.textoExtraido &&
+        arquivoProcessado.textoExtraido.trim()
+      ) {
         partesTextoManual.push(
-          `--- Arquivo anexado: ${materialManualArquivo.nome} ---\n${materialManualArquivo.texto.trim()}`
+          `--- Arquivo anexado: ${arquivoProcessado.nome} ---\n${arquivoProcessado.textoExtraido.trim()}`
         );
       }
       const textoManualFinal = partesTextoManual.join("\n\n").slice(0, 50000);
@@ -1546,12 +1572,12 @@ export default function CompanheiroEstudosIA() {
         limite_materiais_rag: Number(formGuia.limite_materiais_rag || 8),
         material_manual_texto: textoManualFinal || null,
         material_manual_nome:
-          materialManualArquivo?.nome ||
+          arquivoProcessado?.nome ||
           (textoManualFinal ? "Anotações manuais da aula" : null),
-        material_manual_base64: materialManualArquivo?.base64 || null,
         material_manual_mime_type:
-          materialManualArquivo?.mimeType ||
+          arquivoProcessado?.mimeType ||
           (textoManualFinal ? "text/plain" : null),
+        material_manual_file_uri: arquivoProcessado?.fileUri || null,
       };
 
       const response = await fetch(
@@ -1590,6 +1616,7 @@ export default function CompanheiroEstudosIA() {
       );
     } finally {
       setGerandoGuia(false);
+      setEtapaGeracaoGuia("");
     }
   }
 
@@ -2313,7 +2340,7 @@ export default function CompanheiroEstudosIA() {
                       />
                     </label>
                     <span className="text-[11px] text-[var(--text-muted)]">
-                      Máximo de 5 MB
+                      Máximo de 30 MB
                     </span>
                   </div>
 
@@ -2323,17 +2350,18 @@ export default function CompanheiroEstudosIA() {
                         aria-hidden="true"
                         className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]"
                       />
-                      <span className="max-w-[200px] truncate font-medium">
+                      <span className="max-w-[220px] truncate font-medium">
                         {materialManualArquivo.nome}
                       </span>
                       <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                        ({formatarTamanhoArquivo(materialManualArquivo.tamanhoBytes)})
+                        · {formatarTamanhoArquivo(materialManualArquivo.tamanhoBytes)}
                       </span>
                       <button
                         type="button"
                         onClick={handleRemoverArquivoMaterialManual}
+                        disabled={gerandoGuia}
                         aria-label="Remover arquivo anexado"
-                        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] disabled:opacity-50 cursor-pointer"
                       >
                         <X className="h-3 w-3" />
                         <span>Remover</span>
@@ -2361,7 +2389,9 @@ export default function CompanheiroEstudosIA() {
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span>
-                    {abaAtiva === "RESUMO"
+                    {etapaGeracaoGuia === "ENVIANDO_MATERIAL"
+                      ? "Enviando material..."
+                      : abaAtiva === "RESUMO"
                       ? "Gerando resumo ancorado..."
                       : "Gerando simulado interativo..."}
                   </span>

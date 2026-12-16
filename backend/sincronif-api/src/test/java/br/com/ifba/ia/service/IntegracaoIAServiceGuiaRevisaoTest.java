@@ -17,6 +17,7 @@ import br.com.ifba.evento.repository.EventoAcademicoRepository;
 import br.com.ifba.faixahorario.repository.FaixaHorarioCampusRepository;
 import br.com.ifba.ia.dto.GuiaRevisaoRequestDto;
 import br.com.ifba.ia.dto.GuiaRevisaoResponseDto;
+import br.com.ifba.ia.dto.MaterialManualUploadResponseDto;
 import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.security.JwtAuthenticationInterceptor;
@@ -47,6 +48,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -328,6 +330,126 @@ class IntegracaoIAServiceGuiaRevisaoTest {
         assertTrue(permitido);
         assertEquals(200, response.getStatus());
         assertEquals(10L, request.getAttribute(JwtAuthenticationInterceptor.ATTR_USUARIO_AUTENTICADO_ID));
+    }
+
+    @Test
+    void interceptorDeveLiberarUploadMaterialManualParaEstudanteAutenticado() throws Exception {
+        JwtAuthenticationInterceptor interceptor = new JwtAuthenticationInterceptor(
+                jwtService, usuarioRepository, new ObjectMapper());
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/ia/materiais-manuais/upload");
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer token-estudante");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        when(jwtService.extrairTokenBearer("Bearer token-estudante")).thenReturn("token-estudante");
+        when(jwtService.validarToken("token-estudante"))
+                .thenReturn(new JwtService.JwtPayload(
+                        10L, "estudante@ifba.edu.br", PapelUsuarioEnum.ESTUDANTE, Instant.now().plusSeconds(3600)));
+
+        boolean permitido = interceptor.preHandle(request, response, new Object());
+
+        assertTrue(permitido);
+        assertEquals(200, response.getStatus());
+        assertEquals(10L, request.getAttribute(JwtAuthenticationInterceptor.ATTR_USUARIO_AUTENTICADO_ID));
+    }
+
+    @Test
+    void deveFazerUploadDeMaterialManualTxtERetornarTextoExtraido() {
+        Usuario estudante = criarUsuario(10L, PapelUsuarioEnum.ESTUDANTE);
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(estudante));
+
+        byte[] bytes = "Resumo da aula de Banco de Dados sobre 3FN e chaves estrangeiras."
+                .getBytes(StandardCharsets.UTF_8);
+
+        MaterialManualUploadResponseDto resp = service.uploadMaterialManual(
+                bytes, "anotacoes_aula03.md", "text/markdown", 10L);
+
+        assertEquals("TEXTO", resp.getTipo());
+        assertEquals("anotacoes_aula03.md", resp.getNome());
+        assertEquals("text/plain", resp.getMimeType());
+        assertEquals((long) bytes.length, resp.getTamanhoBytes());
+        assertTrue(resp.getTextoExtraido().contains("3FN"));
+        verify(geminiWebClient, never()).uploadArquivoGemini(any(), anyString(), anyString());
+    }
+
+    @Test
+    void deveFazerUploadDePdfManualParaGeminiFilesApiERetornarFileUri() {
+        Usuario estudante = criarUsuario(10L, PapelUsuarioEnum.ESTUDANTE);
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(estudante));
+
+        byte[] pdfBytes = "%PDF-1.7\nSlides completos de Engenharia de Software".getBytes(StandardCharsets.UTF_8);
+        String expectedUri = "https://generativelanguage.googleapis.com/v1beta/files/file-987";
+        when(geminiWebClient.uploadArquivoGemini(pdfBytes, "application/pdf", "slides_es.pdf"))
+                .thenReturn(expectedUri);
+
+        MaterialManualUploadResponseDto resp = service.uploadMaterialManual(
+                pdfBytes, "C:\\temp\\slides_es.pdf", "application/pdf", 10L);
+
+        assertEquals("GEMINI_FILE", resp.getTipo());
+        assertEquals("slides_es.pdf", resp.getNome());
+        assertEquals(expectedUri, resp.getFileUri());
+        assertEquals("application/pdf", resp.getMimeType());
+        assertEquals((long) pdfBytes.length, resp.getTamanhoBytes());
+        verify(geminiWebClient).uploadArquivoGemini(pdfBytes, "application/pdf", "slides_es.pdf");
+    }
+
+    @Test
+    void deveRejeitarUploadDeMaterialManualComExtensaoNaoPermitidaOuPdfInvalido() {
+        Usuario estudante = criarUsuario(10L, PapelUsuarioEnum.ESTUDANTE);
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(estudante));
+
+        BusinessException extEx = assertThrows(
+                BusinessException.class,
+                () -> service.uploadMaterialManual("abc".getBytes(StandardCharsets.UTF_8), "virus.exe", "application/octet-stream", 10L)
+        );
+        assertTrue(extEx.getMessage().contains(".pdf, .txt ou .md"));
+
+        BusinessException pdfEx = assertThrows(
+                BusinessException.class,
+                () -> service.uploadMaterialManual("nao-e-pdf".getBytes(StandardCharsets.UTF_8), "falso.pdf", "application/pdf", 10L)
+        );
+        assertTrue(pdfEx.getMessage().contains("%PDF-"));
+    }
+
+    @Test
+    void deveUsarFileDataESomarMaterialQuandoMaterialManualFileUriForInformadoNoGuia() {
+        Usuario estudante = criarUsuario(10L, PapelUsuarioEnum.ESTUDANTE);
+        OfertaDisciplina oferta = criarOferta(100L, 1L, 50L, null);
+        Disciplina disciplina = criarDisciplina(50L, "ADS-BD1", "BD1", "Banco de Dados I");
+        String fileUri = "https://generativelanguage.googleapis.com/v1beta/files/aula-grande-30mb";
+
+        when(ofertaDisciplinaRepository.findById(100L)).thenReturn(Optional.of(oferta));
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(estudante));
+        when(scopedRbacService.possuiAcessoAoCurso(10L, 1L)).thenReturn(true);
+        when(disciplinaRepository.findById(50L)).thenReturn(Optional.of(disciplina));
+        when(eventoAcademicoRepository.findByOfertaDisciplinaIdAndExcluidoEmIsNullOrderByDataEventoAsc(100L))
+                .thenReturn(List.of());
+        when(materialClassroomRepository.findExternalActivityIdsComEmbeddingPorOferta(100L))
+                .thenReturn(List.of());
+        when(materialClassroomRepository.findByOfertaDisciplinaId(eq(100L), any(Pageable.class)))
+                .thenReturn(Page.empty());
+        when(classroomTurmaRepository.findByUsuarioIdOrderByNomeAsc(10L)).thenReturn(List.of());
+        when(geminiWebClient.generateContentJsonWithFileUri(
+                anyString(), anyString(), eq(fileUri), eq("application/pdf"), anyMap()))
+                .thenReturn(Mono.just(JSON_GUIA_VALIDO));
+
+        GuiaRevisaoRequestDto req = new GuiaRevisaoRequestDto();
+        req.setMaterialManualFileUri(fileUri);
+        req.setMaterialManualNome("Apostila_Completa_BD1.pdf");
+        req.setTopicoFoco("Normalização");
+
+        GuiaRevisaoResponseDto resp = service.gerarGuiaRevisao(100L, req, 10L);
+
+        assertNotNull(resp);
+        assertEquals(1, resp.getTotalMateriaisRagUtilizados());
+        assertEquals("Apostila_Completa_BD1.pdf", resp.getMateriaisReferenciados().get(0).getTitulo());
+        assertEquals("PDF_MANUAL_GEMINI_FILE", resp.getMateriaisReferenciados().get(0).getTipoMaterial());
+
+        ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
+        verify(geminiWebClient).generateContentJsonWithFileUri(
+                anyString(), promptCaptor.capture(), eq(fileUri), eq("application/pdf"), anyMap());
+        assertTrue(promptCaptor.getValue().contains("Apostila_Completa_BD1.pdf"));
+        assertTrue(promptCaptor.getValue().contains("file_data"));
+        verify(geminiWebClient, never()).generateContentJson(anyString(), anyString(), anyMap());
     }
 
     private Usuario criarUsuario(Long id, PapelUsuarioEnum papel) {

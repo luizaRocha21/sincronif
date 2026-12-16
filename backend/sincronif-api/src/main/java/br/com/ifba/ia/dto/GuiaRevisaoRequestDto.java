@@ -56,4 +56,9 @@ public class GuiaRevisaoRequestDto {
     @JsonAlias({"materialManualMimeType"})
     @Size(max = 100, message = "O tipo MIME do material manual deve ter no máximo 100 caracteres.")
     private String materialManualMimeType;
+
+    @JsonProperty("material_manual_file_uri")
+    @JsonAlias({"materialManualFileUri"})
+    @Size(max = 1000, message = "A URI do material manual na Gemini Files API deve ter no máximo 1000 caracteres.")
+    private String materialManualFileUri;
 }

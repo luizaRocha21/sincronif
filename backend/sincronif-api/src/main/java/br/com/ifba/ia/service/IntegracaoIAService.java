@@ -27,6 +27,7 @@ import br.com.ifba.ia.dto.GuiaRevisaoRequestDto;
 import br.com.ifba.ia.dto.GuiaRevisaoResponseDto;
 import br.com.ifba.ia.dto.HorarioFaixaResolvidaDto;
 import br.com.ifba.ia.dto.ItemPrintSuapProcessadoDto;
+import br.com.ifba.ia.dto.MaterialManualUploadResponseDto;
 import br.com.ifba.ia.dto.MaterialReferenciadoGuiaDto;
 import br.com.ifba.ia.dto.PeriodoLetivoExtraidoDto;
 import br.com.ifba.ia.dto.PlanoEstudosSemanalRequestDto;
@@ -73,6 +74,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.time.DayOfWeek;
@@ -113,6 +115,8 @@ public class IntegracaoIAService implements IntegracaoIAIService {
 
     private static final int MAX_PDF_BYTES = 15 * 1024 * 1024;
     private static final int MAX_IMAGEM_BYTES = 10 * 1024 * 1024;
+    private static final int MAX_MATERIAL_MANUAL_BYTES = 30 * 1024 * 1024;
+    private static final String ALLOWED_GEMINI_FILE_HOST = "generativelanguage.googleapis.com";
 
     private static final Pattern SUAP_TOKEN_PATTERN =
             Pattern.compile("\\b([2-7]{1,6})?([MVNT])([1-6]{1,6})\\b", Pattern.CASE_INSENSITIVE);
@@ -975,7 +979,14 @@ public class IntegracaoIAService implements IntegracaoIAIService {
                     null
             ));
         }
-        if (materialManual.possuiAnexoPdf()) {
+        if (materialManual.possuiFileUri()) {
+            materiaisReferenciados.add(new MaterialReferenciadoGuiaDto(
+                    null,
+                    materialManual.nomeFileUri(),
+                    "PDF_MANUAL_GEMINI_FILE",
+                    null
+            ));
+        } else if (materialManual.possuiAnexoPdf()) {
             materiaisReferenciados.add(new MaterialReferenciadoGuiaDto(
                     null,
                     materialManual.nomeAnexo(),
@@ -1017,7 +1028,15 @@ public class IntegracaoIAService implements IntegracaoIAIService {
         );
 
         String jsonGuia;
-        if (materialManual.possuiAnexoPdf()) {
+        if (materialManual.possuiFileUri()) {
+            jsonGuia = geminiWebClient.generateContentJsonWithFileUri(
+                    SYSTEM_INSTRUCTION_GUIA_REVISAO,
+                    prompt,
+                    materialManual.fileUri(),
+                    materialManual.fileUriMimeType(),
+                    construirSchemaGuiaRevisao()
+            ).block();
+        } else if (materialManual.possuiAnexoPdf()) {
             jsonGuia = geminiWebClient.generateContentJsonWithMedia(
                     SYSTEM_INSTRUCTION_GUIA_REVISAO,
                     prompt,
@@ -1051,9 +1070,9 @@ public class IntegracaoIAService implements IntegracaoIAIService {
                 null
         );
 
-        log.info("Guia de revisão gerado - ofertaId={} materiaisUtilizados={} materialManualTexto={} materialManualPdf={} topicos={} questoes={}",
+        log.info("Guia de revisão gerado - ofertaId={} materiaisUtilizados={} materialManualTexto={} materialManualPdf={} materialManualFileUri={} topicos={} questoes={}",
                 ofertaId, materiaisReferenciados.size(), materialManual.possuiTexto(),
-                materialManual.possuiAnexoPdf(), topicosChave.size(), simulado.size());
+                materialManual.possuiAnexoPdf(), materialManual.possuiFileUri(), topicosChave.size(), simulado.size());
 
         return new GuiaRevisaoResponseDto(
                 ofertaId,
@@ -1071,6 +1090,67 @@ public class IntegracaoIAService implements IntegracaoIAIService {
                 simulado,
                 avisos
         );
+    }
+
+    @Override
+    public MaterialManualUploadResponseDto uploadMaterialManual(
+            byte[] arquivoBytes,
+            String nomeOriginal,
+            String contentType,
+            Long usuarioAutenticadoId) {
+        Usuario usuario = validarUsuarioAtivo(usuarioAutenticadoId);
+        PapelUsuarioEnum papel = usuario.getPapelPrincipal();
+        if (papel == null || !PAPEIS_GUIA_REVISAO.contains(papel)) {
+            throw new BusinessException(
+                    "Acesso negado: perfil de usuário sem permissão para enviar materiais manuais de estudo.");
+        }
+
+        if (arquivoBytes == null || arquivoBytes.length == 0) {
+            throw new BusinessException("O arquivo do material manual está vazio.");
+        }
+        if (arquivoBytes.length > MAX_MATERIAL_MANUAL_BYTES) {
+            throw new BusinessException("O arquivo enviado excede o limite máximo permitido de 30 MB.");
+        }
+
+        String nomeLimpo = sanitizarNomeArquivoManual(nomeOriginal);
+        String extensao = extrairExtensaoArquivo(nomeLimpo);
+        long tamanhoBytes = arquivoBytes.length;
+
+        if ("txt".equals(extensao) || "md".equals(extensao)) {
+            String textoExtraido = normalizarTextoMultilinhaOpcional(
+                    new String(arquivoBytes, StandardCharsets.UTF_8), MAX_CHARS_MATERIAL_MANUAL);
+            if (textoExtraido == null) {
+                throw new BusinessException("O arquivo de texto enviado não possui conteúdo legível.");
+            }
+            log.info("Material manual textual processado - usuarioId={} papel={} arquivo='{}' tamanhoBytes={}",
+                    usuarioAutenticadoId, papel, nomeLimpo, tamanhoBytes);
+            return new MaterialManualUploadResponseDto(
+                    "TEXTO",
+                    nomeLimpo,
+                    textoExtraido,
+                    null,
+                    "text/plain",
+                    tamanhoBytes
+            );
+        }
+
+        if ("pdf".equals(extensao)) {
+            validarPdfMaterialManual(arquivoBytes);
+            String fileUri = geminiWebClient.uploadArquivoGemini(arquivoBytes, "application/pdf", nomeLimpo);
+            log.info("Material manual PDF enviado à Gemini Files API - usuarioId={} papel={} arquivo='{}' tamanhoBytes={}",
+                    usuarioAutenticadoId, papel, nomeLimpo, tamanhoBytes);
+            return new MaterialManualUploadResponseDto(
+                    "GEMINI_FILE",
+                    nomeLimpo,
+                    null,
+                    fileUri,
+                    "application/pdf",
+                    tamanhoBytes
+            );
+        }
+
+        throw new BusinessException(
+                "Formato de arquivo não suportado para material manual. Envie apenas arquivos .pdf, .txt ou .md.");
     }
 
     // =========================================================================
@@ -2616,9 +2696,28 @@ public class IntegracaoIAService implements IntegracaoIAIService {
                 ? (nomeInformado != null ? nomeInformado : "Material da aula fornecido pelo estudante")
                 : null;
 
+        String fileUriInformada = normalizarTextoOpcional(request.getMaterialManualFileUri(), 1000);
+        if (fileUriInformada != null) {
+            String fileUriValidada = validarGeminiFileUri(fileUriInformada);
+            String mimeInformado = normalizarTextoOpcional(request.getMaterialManualMimeType(), 100);
+            String fileUriMime = resolverMimeTypeGeminiFile(mimeInformado);
+            String nomeFileUri = nomeInformado != null ? nomeInformado : "PDF enviado pelo estudante";
+            return new MaterialManualProcessado(
+                    textoManual,
+                    nomeTexto,
+                    null,
+                    null,
+                    null,
+                    null,
+                    fileUriValidada,
+                    fileUriMime,
+                    nomeFileUri
+            );
+        }
+
         String base64Bruto = request.getMaterialManualBase64();
         if (base64Bruto == null || base64Bruto.isBlank()) {
-            return new MaterialManualProcessado(textoManual, nomeTexto, null, null, null, null);
+            return new MaterialManualProcessado(textoManual, nomeTexto, null, null, null, null, null, null, null);
         }
 
         String base64Limpo = base64Bruto.trim();
@@ -2635,7 +2734,7 @@ public class IntegracaoIAService implements IntegracaoIAIService {
         }
 
         if (base64Limpo.isEmpty()) {
-            return new MaterialManualProcessado(textoManual, nomeTexto, null, null, null, null);
+            return new MaterialManualProcessado(textoManual, nomeTexto, null, null, null, null, null, null, null);
         }
         if (base64Limpo.length() > MAX_MATERIAL_MANUAL_BASE64_CHARS) {
             throw new BusinessException("O arquivo manual anexado excede o limite máximo permitido de 15 MB.");
@@ -2666,7 +2765,10 @@ public class IntegracaoIAService implements IntegracaoIAIService {
                     arquivoBytes,
                     "application/pdf",
                     null,
-                    nomeAnexo
+                    nomeAnexo,
+                    null,
+                    null,
+                    null
             );
         }
 
@@ -2685,12 +2787,74 @@ public class IntegracaoIAService implements IntegracaoIAIService {
                     null,
                     null,
                     textoAnexo,
-                    nomeAnexo
+                    nomeAnexo,
+                    null,
+                    null,
+                    null
             );
         }
 
         throw new BusinessException(
                 "Tipo MIME não suportado para o material manual anexado. Utilize 'application/pdf' ou 'text/plain'.");
+    }
+
+    private String validarGeminiFileUri(String uriBruta) {
+        try {
+            URI parsed = URI.create(uriBruta.trim());
+            if (!"https".equalsIgnoreCase(parsed.getScheme())
+                    || !ALLOWED_GEMINI_FILE_HOST.equalsIgnoreCase(parsed.getHost())
+                    || parsed.getPath() == null
+                    || !parsed.getPath().contains("/files/")) {
+                throw new BusinessException("A URI do material manual informada não é uma URI válida da Gemini Files API.");
+            }
+            return uriBruta.trim();
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException("A URI do material manual informada é inválida.");
+        }
+    }
+
+    private String resolverMimeTypeGeminiFile(String mimeInformado) {
+        if (mimeInformado == null || mimeInformado.isBlank()) {
+            return "application/pdf";
+        }
+        String lower = mimeInformado.trim().toLowerCase(Locale.ROOT);
+        if ("application/pdf".equals(lower) || lower.startsWith("application/pdf;")) {
+            return "application/pdf";
+        }
+        if ("text/plain".equals(lower) || lower.startsWith("text/plain;")) {
+            return "text/plain";
+        }
+        if ("text/markdown".equals(lower)) {
+            return "text/markdown";
+        }
+        throw new BusinessException(
+                "Tipo MIME não suportado para arquivo da Gemini Files API. Utilize 'application/pdf' ou 'text/plain'.");
+    }
+
+    private String sanitizarNomeArquivoManual(String nomeOriginal) {
+        if (nomeOriginal == null || nomeOriginal.isBlank()) {
+            throw new BusinessException("O nome do arquivo enviado é obrigatório.");
+        }
+        String somenteNome = nomeOriginal.replace('\\', '/');
+        int ultimaBarra = somenteNome.lastIndexOf('/');
+        if (ultimaBarra >= 0) {
+            somenteNome = somenteNome.substring(ultimaBarra + 1);
+        }
+        String limpo = somenteNome
+                .replaceAll("[\\p{Cntrl}]", "")
+                .trim();
+        if (limpo.isEmpty()) {
+            throw new BusinessException("O nome do arquivo enviado é inválido.");
+        }
+        return truncar(limpo, 200);
+    }
+
+    private String extrairExtensaoArquivo(String nomeArquivo) {
+        int ultimoPonto = nomeArquivo.lastIndexOf('.');
+        if (ultimoPonto < 0 || ultimoPonto == nomeArquivo.length() - 1) {
+            return "";
+        }
+        return nomeArquivo.substring(ultimoPonto + 1).toLowerCase(Locale.ROOT);
     }
 
     private void validarPdfMaterialManual(byte[] pdfBytes) {
@@ -2757,6 +2921,11 @@ public class IntegracaoIAService implements IntegracaoIAIService {
                 sb.append("Arquivo de texto anexado: ").append(sanitizarConteudoXmlPrompt(materialManual.nomeAnexo())).append('\n');
                 sb.append("Conteúdo do arquivo:\n")
                         .append(sanitizarConteudoXmlPrompt(materialManual.textoAnexo())).append('\n');
+            }
+            if (materialManual.possuiFileUri()) {
+                sb.append("Arquivo anexado via Gemini Files API (file_data): ")
+                        .append(sanitizarConteudoXmlPrompt(materialManual.nomeFileUri())).append('\n');
+                sb.append("Leia integralmente o material anexado via file_data a esta solicitação e ancore o resumo, os tópicos-chave e as questões do simulado no conteúdo completo do documento.\n");
             }
             if (materialManual.possuiAnexoPdf()) {
                 sb.append("Arquivo PDF anexado diretamente via inlineData: ")
@@ -3092,10 +3261,13 @@ public class IntegracaoIAService implements IntegracaoIAIService {
             byte[] pdfBytes,
             String pdfMimeType,
             String textoAnexo,
-            String nomeAnexo
+            String nomeAnexo,
+            String fileUri,
+            String fileUriMimeType,
+            String nomeFileUri
     ) {
         private static MaterialManualProcessado vazio() {
-            return new MaterialManualProcessado(null, null, null, null, null, null);
+            return new MaterialManualProcessado(null, null, null, null, null, null, null, null, null);
         }
 
         private boolean possuiTexto() {
@@ -3110,8 +3282,12 @@ public class IntegracaoIAService implements IntegracaoIAIService {
             return textoAnexo != null && !textoAnexo.isBlank();
         }
 
+        private boolean possuiFileUri() {
+            return fileUri != null && !fileUri.isBlank() && fileUriMimeType != null && !fileUriMimeType.isBlank();
+        }
+
         private boolean possuiQualquerConteudo() {
-            return possuiTexto() || possuiAnexoPdf() || possuiAnexoTexto();
+            return possuiTexto() || possuiAnexoPdf() || possuiAnexoTexto() || possuiFileUri();
         }
     }
 }

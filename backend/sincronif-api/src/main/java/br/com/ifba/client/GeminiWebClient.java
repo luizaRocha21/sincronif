@@ -7,12 +7,15 @@ import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.ExchangeStrategies;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
+import reactor.netty.http.client.HttpClient;
 import reactor.util.retry.Retry;
 
 import java.net.URI;
@@ -36,14 +39,25 @@ import java.util.regex.Pattern;
 @Log4j2
 public class GeminiWebClient {
 
-    private static final int MAX_BUFFER_BYTES = 20 * 1024 * 1024;
+    private static final int MAX_BUFFER_BYTES = 35 * 1024 * 1024;
+    private static final long DEFAULT_TIMEOUT_SECONDS = 90L;
     private static final String HEADER_API_KEY = "x-goog-api-key";
+    private static final String HEADER_UPLOAD_PROTOCOL = "X-Goog-Upload-Protocol";
+    private static final String HEADER_UPLOAD_COMMAND = "X-Goog-Upload-Command";
+    private static final String HEADER_UPLOAD_CONTENT_LENGTH = "X-Goog-Upload-Header-Content-Length";
+    private static final String HEADER_UPLOAD_CONTENT_TYPE = "X-Goog-Upload-Header-Content-Type";
+    private static final String HEADER_UPLOAD_OFFSET = "X-Goog-Upload-Offset";
+    private static final String HEADER_UPLOAD_URL = "x-goog-upload-url";
     private static final String USER_AGENT_VALUE = "aistudio-build";
     private static final String DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
+    private static final String DEFAULT_UPLOAD_FILES_URL = "https://generativelanguage.googleapis.com/upload/v1beta/files";
+    private static final String ALLOWED_GEMINI_HOST = "generativelanguage.googleapis.com";
     private static final String DEFAULT_GENERATE_MODEL = "gemini-2.5-flash";
     private static final String DEFAULT_EMBEDDING_MODEL = "gemini-embedding-001";
     private static final String ERRO_AMIGAVEL_LEITURA =
             "Não foi possível ler o arquivo automaticamente agora. Tente novamente em instantes.";
+    private static final String ERRO_AMIGAVEL_UPLOAD_ARQUIVO =
+            "Não foi possível processar este arquivo agora. Tente novamente ou envie um arquivo menor.";
     private static final Pattern TRAILING_SLASHES_PATTERN = Pattern.compile("/+$");
 
     private final WebClient webClient;
@@ -63,13 +77,18 @@ public class GeminiWebClient {
             @Value("${app.clients.gemini.generate-model:" + DEFAULT_GENERATE_MODEL + "}") String generateModel,
             @Value("${app.clients.gemini.embedding-model:" + DEFAULT_EMBEDDING_MODEL + "}") String embeddingModel,
             @Value("${app.clients.gemini.embedding-dimensions:768}") int embeddingDimensions,
-            @Value("${app.clients.gemini.timeout-seconds:60}") long timeoutSeconds) {
+            @Value("${app.clients.gemini.timeout-seconds:90}") long timeoutSeconds) {
         this.baseUrl = normalizarBaseUrl(baseUrl);
+        this.timeout = Duration.ofSeconds(timeoutSeconds > 0 ? timeoutSeconds : DEFAULT_TIMEOUT_SECONDS);
         ExchangeStrategies strategies = ExchangeStrategies.builder()
                 .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(MAX_BUFFER_BYTES))
                 .build();
 
+        HttpClient httpClient = HttpClient.create()
+                .responseTimeout(this.timeout);
+
         this.webClient = webClientBuilder.clone()
+                .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .exchangeStrategies(strategies)
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
@@ -80,7 +99,6 @@ public class GeminiWebClient {
         this.generateModel = sanitizarNomeModelo(generateModel, DEFAULT_GENERATE_MODEL);
         this.embeddingModel = sanitizarNomeModelo(embeddingModel, DEFAULT_EMBEDDING_MODEL);
         this.embeddingDimensions = embeddingDimensions > 0 ? embeddingDimensions : 768;
-        this.timeout = Duration.ofSeconds(timeoutSeconds > 0 ? timeoutSeconds : 60);
     }
 
     /**
@@ -126,7 +144,7 @@ public class GeminiWebClient {
         }
 
         Map<String, Object> payload = montarPayloadGenerateContent(
-                systemInstruction, prompt, mediaBytes, mimeType, responseSchema);
+                systemInstruction, prompt, mediaBytes, mimeType, null, null, responseSchema);
         String endpoint = montarEndpoint(generateModel, "generateContent");
 
         return webClient.post()
@@ -140,6 +158,149 @@ public class GeminiWebClient {
                 .retryWhen(criarPoliticaRetry("generateContent"))
                 .map(this::extrairTextoRespostaGenerateContent)
                 .onErrorMap(ex -> traduzirErroGemini(ex, endpoint));
+    }
+
+    /**
+     * Executa {@code generateContent} referenciando um arquivo previamente enviado à Gemini Files API
+     * via {@code file_data} ({@code mime_type} + {@code file_uri}), exigindo resposta em JSON Schema.
+     *
+     * @param systemInstruction Instrução de sistema opcional.
+     * @param prompt Comando textual de análise/geração.
+     * @param fileUri URI do arquivo retornado pela Gemini Files API.
+     * @param mimeType Tipo MIME do arquivo (ex.: {@code application/pdf}).
+     * @param responseSchema Esquema JSON esperado na resposta estruturada.
+     * @return {@link Mono} contendo o JSON textual retornado pelo Gemini.
+     */
+    public Mono<String> generateContentJsonWithFileUri(
+            String systemInstruction,
+            String prompt,
+            String fileUri,
+            String mimeType,
+            Map<String, Object> responseSchema) {
+        if (apiKey.isBlank()) {
+            return Mono.error(erroApiKeyAusente());
+        }
+        if (prompt == null || prompt.isBlank()) {
+            return Mono.error(new BusinessException("O prompt para a Gemini API não pode estar vazio."));
+        }
+        if (fileUri == null || fileUri.isBlank()) {
+            return Mono.error(new BusinessException("A URI do arquivo na Gemini Files API é obrigatória."));
+        }
+        if (mimeType == null || mimeType.isBlank()) {
+            return Mono.error(new BusinessException("O tipo MIME do arquivo é obrigatório ao usar file_data no Gemini."));
+        }
+
+        String uriValidada;
+        try {
+            uriValidada = validarUriGeminiPermitida(fileUri.trim(), "file_uri");
+        } catch (BusinessException ex) {
+            return Mono.error(ex);
+        }
+        Map<String, Object> payload = montarPayloadGenerateContent(
+                systemInstruction, prompt, null, null, uriValidada, mimeType, responseSchema);
+        String endpoint = montarEndpoint(generateModel, "generateContent");
+
+        return webClient.post()
+                .uri(URI.create(endpoint))
+                .header(HEADER_API_KEY, apiKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(payload)
+                .retrieve()
+                .bodyToMono(JsonNode.class)
+                .timeout(timeout)
+                .retryWhen(criarPoliticaRetry("generateContent"))
+                .map(this::extrairTextoRespostaGenerateContent)
+                .onErrorMap(ex -> traduzirErroGemini(ex, endpoint));
+    }
+
+    /**
+     * Envia um arquivo binário (até 30 MB) para a Gemini Files API usando o protocolo resumable oficial,
+     * retornando o {@code file.uri} pronto para uso em {@code file_data} no {@code generateContent}.
+     *
+     * @param bytes Conteúdo binário completo do arquivo.
+     * @param mimeType Tipo MIME validado do arquivo (ex.: {@code application/pdf}).
+     * @param displayName Nome amigável do arquivo para registro na Gemini Files API.
+     * @return URI do arquivo ({@code file.uri}) retornado pela API do Gemini.
+     */
+    public String uploadArquivoGemini(byte[] bytes, String mimeType, String displayName) {
+        if (apiKey.isBlank()) {
+            throw erroApiKeyAusente();
+        }
+        if (bytes == null || bytes.length == 0) {
+            throw new BusinessException("O arquivo enviado está vazio.");
+        }
+        if (mimeType == null || mimeType.isBlank()) {
+            throw new BusinessException("O tipo MIME do arquivo é obrigatório para upload na Gemini Files API.");
+        }
+
+        String mimeLimpo = mimeType.trim();
+        String nomeExibicao = sanitizarDisplayName(displayName);
+        String startUrl = resolverUrlUploadFiles();
+        String etapaAtualUrl = startUrl;
+
+        try {
+            Map<String, Object> metadataPayload = Map.of(
+                    "file", Map.of("display_name", nomeExibicao)
+            );
+
+            ResponseEntity<Void> startResponse = webClient.post()
+                    .uri(URI.create(startUrl))
+                    .header(HEADER_API_KEY, apiKey)
+                    .header(HEADER_UPLOAD_PROTOCOL, "resumable")
+                    .header(HEADER_UPLOAD_COMMAND, "start")
+                    .header(HEADER_UPLOAD_CONTENT_LENGTH, String.valueOf(bytes.length))
+                    .header(HEADER_UPLOAD_CONTENT_TYPE, mimeLimpo)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(metadataPayload)
+                    .retrieve()
+                    .toBodilessEntity()
+                    .timeout(timeout)
+                    .block();
+
+            if (startResponse == null) {
+                log.error("Gemini Files API retornou resposta nula ao iniciar upload resumable em {}", startUrl);
+                throw new BusinessException(ERRO_AMIGAVEL_UPLOAD_ARQUIVO);
+            }
+
+            String uploadUrl = extrairHeaderCaseInsensitive(startResponse.getHeaders(), HEADER_UPLOAD_URL);
+            if (uploadUrl == null || uploadUrl.isBlank()) {
+                log.error("Gemini Files API não retornou cabeçalho '{}' no início do upload em {}",
+                        HEADER_UPLOAD_URL, startUrl);
+                throw new BusinessException(ERRO_AMIGAVEL_UPLOAD_ARQUIVO);
+            }
+
+            String uploadUrlValidada = validarUriGeminiPermitida(uploadUrl.trim(), "upload_url");
+            etapaAtualUrl = mascararQueryUrl(uploadUrlValidada);
+
+            JsonNode finalizeResponse = webClient.post()
+                    .uri(URI.create(uploadUrlValidada))
+                    .header(HEADER_UPLOAD_OFFSET, "0")
+                    .header(HEADER_UPLOAD_COMMAND, "upload, finalize")
+                    .contentType(MediaType.parseMediaType(mimeLimpo))
+                    .contentLength(bytes.length)
+                    .bodyValue(bytes)
+                    .retrieve()
+                    .bodyToMono(JsonNode.class)
+                    .timeout(timeout)
+                    .block();
+
+            if (finalizeResponse == null) {
+                log.error("Gemini Files API retornou resposta nula na finalização do upload em {}", etapaAtualUrl);
+                throw new BusinessException(ERRO_AMIGAVEL_UPLOAD_ARQUIVO);
+            }
+
+            String fileUri = finalizeResponse.path("file").path("uri").asText("").trim();
+            if (fileUri.isEmpty()) {
+                log.error("Gemini Files API não retornou 'file.uri' após upload em {}: {}",
+                        etapaAtualUrl, finalizeResponse);
+                throw new BusinessException(ERRO_AMIGAVEL_UPLOAD_ARQUIVO);
+            }
+            return fileUri;
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw traduzirErroUploadGemini(ex, etapaAtualUrl);
+        }
     }
 
     /**
@@ -256,6 +417,8 @@ public class GeminiWebClient {
             String prompt,
             byte[] mediaBytes,
             String mimeType,
+            String fileUri,
+            String fileMimeType,
             Map<String, Object> responseSchema) {
         Map<String, Object> payload = new LinkedHashMap<>();
 
@@ -266,6 +429,12 @@ public class GeminiWebClient {
         }
 
         List<Map<String, Object>> parts = new ArrayList<>();
+        if (fileUri != null && !fileUri.isBlank()) {
+            Map<String, Object> fileData = new LinkedHashMap<>();
+            fileData.put("mime_type", fileMimeType.trim());
+            fileData.put("file_uri", fileUri.trim());
+            parts.add(Map.of("file_data", fileData));
+        }
         if (mediaBytes != null && mediaBytes.length > 0) {
             String base64 = Base64.getEncoder().encodeToString(mediaBytes);
             Map<String, Object> inlineData = new LinkedHashMap<>();
@@ -421,6 +590,110 @@ public class GeminiWebClient {
             return limpa + "/v1beta";
         }
         return limpa;
+    }
+
+    private String resolverUrlUploadFiles() {
+        try {
+            URI baseUri = URI.create(baseUrl);
+            String host = baseUri.getHost();
+            if (host == null || ALLOWED_GEMINI_HOST.equalsIgnoreCase(host)) {
+                return DEFAULT_UPLOAD_FILES_URL;
+            }
+            String scheme = baseUri.getScheme() != null ? baseUri.getScheme() : "https";
+            String authority = baseUri.getPort() > 0 ? host + ":" + baseUri.getPort() : host;
+            return scheme + "://" + authority + "/upload/v1beta/files";
+        } catch (IllegalArgumentException ex) {
+            return DEFAULT_UPLOAD_FILES_URL;
+        }
+    }
+
+    private String extrairHeaderCaseInsensitive(HttpHeaders headers, String headerName) {
+        if (headers == null || headerName == null) {
+            return null;
+        }
+        String direto = headers.getFirst(headerName);
+        if (direto != null && !direto.isBlank()) {
+            return direto;
+        }
+        for (Map.Entry<String, List<String>> entry : headers.entrySet()) {
+            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(headerName)
+                    && entry.getValue() != null && !entry.getValue().isEmpty()) {
+                return entry.getValue().get(0);
+            }
+        }
+        return null;
+    }
+
+    private String validarUriGeminiPermitida(String rawUrl, String contexto) {
+        try {
+            URI parsed = URI.create(rawUrl);
+            String scheme = parsed.getScheme();
+            String host = parsed.getHost();
+            if (scheme == null || host == null) {
+                log.error("URI inválida recebida da Gemini Files API ({}): {}", contexto, mascararQueryUrl(rawUrl));
+                throw new BusinessException(ERRO_AMIGAVEL_UPLOAD_ARQUIVO);
+            }
+
+            if ("https".equalsIgnoreCase(scheme) && ALLOWED_GEMINI_HOST.equalsIgnoreCase(host)) {
+                return rawUrl;
+            }
+
+            URI baseUri = URI.create(baseUrl);
+            if (baseUri.getHost() != null
+                    && baseUri.getHost().equalsIgnoreCase(host)
+                    && baseUri.getScheme() != null
+                    && baseUri.getScheme().equalsIgnoreCase(scheme)) {
+                return rawUrl;
+            }
+
+            log.error("URI bloqueada fora do domínio permitido da Gemini API ({}): host={}", contexto, host);
+            throw new BusinessException(ERRO_AMIGAVEL_UPLOAD_ARQUIVO);
+        } catch (IllegalArgumentException ex) {
+            log.error("Falha ao validar URI da Gemini Files API ({}): {}", contexto, ex.getMessage());
+            throw new BusinessException(ERRO_AMIGAVEL_UPLOAD_ARQUIVO);
+        }
+    }
+
+    private BusinessException traduzirErroUploadGemini(Throwable throwable, String etapaUrl) {
+        if (throwable instanceof BusinessException businessEx) {
+            return businessEx;
+        }
+        WebClientResponseException responseEx = null;
+        if (throwable instanceof WebClientResponseException direct) {
+            responseEx = direct;
+        } else if (throwable.getCause() instanceof WebClientResponseException nested) {
+            responseEx = nested;
+        }
+
+        if (responseEx != null) {
+            int status = responseEx.getStatusCode().value();
+            String responseBody = responseEx.getResponseBodyAsString();
+            log.error("Gemini Files API HTTP {} em {}: {}", status, etapaUrl, responseBody);
+            return new BusinessException(ERRO_AMIGAVEL_UPLOAD_ARQUIVO);
+        }
+        log.error("Falha de comunicação com a Gemini Files API em {}: {}", etapaUrl, throwable.getMessage());
+        return new BusinessException(ERRO_AMIGAVEL_UPLOAD_ARQUIVO);
+    }
+
+    private String sanitizarDisplayName(String displayName) {
+        if (displayName == null || displayName.isBlank()) {
+            return "material-manual.pdf";
+        }
+        String limpo = displayName
+                .replaceAll("[\\p{Cntrl}]", " ")
+                .trim();
+        if (limpo.isEmpty()) {
+            return "material-manual.pdf";
+        }
+        return limpo.length() > 200 ? limpo.substring(0, 200) : limpo;
+    }
+
+    private String mascararQueryUrl(String url) {
+        if (url == null) {
+            return "";
+        }
+        int queryIdx = url.indexOf('?');
+        return queryIdx >= 0 ? url.substring(0, queryIdx) + "?<redacted>" : url;
     }
 
     private String sanitizarNomeModelo(String modelo, String padrao) {

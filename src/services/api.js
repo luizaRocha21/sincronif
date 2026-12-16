@@ -588,6 +588,16 @@ export function excluirEstudoIa(id) {
   });
 }
 
+// --- Upload de Material Manual de IA (até 30 MB via multipart/form-data) ---
+export function uploadMaterialManualIA(file) {
+  const formData = new FormData();
+  formData.append("arquivo", file);
+  return apiRequest("/ia/materiais-manuais/upload", {
+    method: "POST",
+    body: formData,
+  });
+}
+
 const api = {
   API_BASE_URL,
   ApiError,
@@ -643,6 +653,7 @@ const api = {
   listarEstudosSalvosIa,
   salvarEstudoIa,
   excluirEstudoIa,
+  uploadMaterialManualIA,
 };
 
 export default api;
