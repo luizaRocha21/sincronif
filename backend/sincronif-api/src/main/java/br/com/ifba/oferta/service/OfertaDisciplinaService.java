@@ -4,9 +4,15 @@ import br.com.ifba.curso.repository.CursoRepository;
 import br.com.ifba.disciplina.entity.Disciplina;
 import br.com.ifba.disciplina.repository.DisciplinaRepository;
 import br.com.ifba.docente.repository.PerfilDocenteRepository;
+import br.com.ifba.estudante.entity.PerfilEstudante;
+import br.com.ifba.estudante.repository.PerfilEstudanteRepository;
 import br.com.ifba.infrastructure.enums.DiaSemanaEnum;
+import br.com.ifba.infrastructure.enums.StatusMatriculaEnum;
 import br.com.ifba.infrastructure.enums.StatusSessaoAulaEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.security.AuthContextHolder;
+import br.com.ifba.matricula.entity.Matricula;
+import br.com.ifba.matricula.repository.MatriculaRepository;
 import br.com.ifba.oferta.entity.HorarioOferta;
 import br.com.ifba.oferta.entity.OfertaDisciplina;
 import br.com.ifba.oferta.repository.HorarioOfertaRepository;
@@ -28,11 +34,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
+import java.text.Collator;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -57,6 +70,8 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
     private final DisciplinaRepository disciplinaRepository;
     private final TurmaBaseRepository turmaBaseRepository;
     private final PerfilDocenteRepository perfilDocenteRepository;
+    private final PerfilEstudanteRepository perfilEstudanteRepository;
+    private final MatriculaRepository matriculaRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -240,6 +255,68 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
                 totalIgnoradasExistentes,
                 sessoesSalvas
         );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, Disciplina> buscarDisciplinasPorIds(Collection<Long> disciplinaIds) {
+        if (disciplinaIds == null || disciplinaIds.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> idsValidos = disciplinaIds.stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (idsValidos.isEmpty()) {
+            return Map.of();
+        }
+        return disciplinaRepository.findAllById(idsValidos).stream()
+                .collect(Collectors.toMap(
+                        Disciplina::getId,
+                        Function.identity(),
+                        (a, b) -> a
+                ));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OfertaDisciplina> listarMinhasOfertasMatriculadas() {
+        Long usuarioId = AuthContextHolder.getUsuarioId();
+        if (usuarioId == null) {
+            throw new BusinessException("Usuário não autenticado para consultar ofertas matriculadas.");
+        }
+
+        PerfilEstudante perfil = perfilEstudanteRepository.findByUsuarioId(usuarioId).orElse(null);
+        if (perfil == null) {
+            return List.of();
+        }
+
+        List<Matricula> matriculasAtivas = matriculaRepository
+                .findByPerfilEstudanteIdAndStatus(perfil.getId(), StatusMatriculaEnum.CURSANDO);
+        Set<Long> ofertaIds = matriculasAtivas.stream()
+                .map(Matricula::getOfertaDisciplinaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        if (ofertaIds.isEmpty()) {
+            return List.of();
+        }
+
+        List<OfertaDisciplina> ofertas = new ArrayList<>(ofertaDisciplinaRepository.findAllById(ofertaIds));
+        Map<Long, Disciplina> disciplinasPorId = buscarDisciplinasPorIds(
+                ofertas.stream().map(OfertaDisciplina::getDisciplinaId).toList());
+
+        Collator collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
+        collator.setStrength(Collator.PRIMARY);
+        ofertas.sort(Comparator.comparing((OfertaDisciplina oferta) -> {
+            Disciplina disciplina = disciplinasPorId.get(oferta.getDisciplinaId());
+            if (disciplina != null && disciplina.getNome() != null && !disciplina.getNome().isBlank()) {
+                return disciplina.getNome();
+            }
+            return oferta.getDiarioSuap() != null ? oferta.getDiarioSuap() : "";
+        }, collator).thenComparing(OfertaDisciplina::getId, Comparator.nullsLast(Comparator.naturalOrder())));
+
+        log.info("Listando {} oferta(s) matriculada(s) para usuarioId={}", ofertas.size(), usuarioId);
+        return ofertas;
     }
 
     private DiaSemanaEnum resolverDiaSemanaEfetivo(

@@ -44,4 +44,73 @@ public class LoginResponseDto {
 
     @JsonProperty("mandatosDaVigentesCursos")
     private Set<Long> mandatosDaVigentesCursos;
+
+    @JsonProperty("cursoId")
+    private Long cursoId;
+
+    @JsonProperty("cursoSigla")
+    private String cursoSigla;
+
+    @JsonProperty("cursoNome")
+    private String cursoNome;
+
+    @JsonProperty("cidadeResidencia")
+    private String cidadeResidencia;
+
+    public LoginResponseDto(
+            final String token,
+            final String tipo,
+            final Long expiraEmSegundos,
+            final Long usuarioId,
+            final String login,
+            final String nomeCompleto,
+            final PapelUsuarioEnum papelPrincipal,
+            final Set<Long> cursosPermitidos,
+            final Set<Long> mandatosDaVigentesCursos) {
+        this(
+                token,
+                tipo,
+                expiraEmSegundos,
+                usuarioId,
+                login,
+                nomeCompleto,
+                papelPrincipal,
+                cursosPermitidos,
+                mandatosDaVigentesCursos,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
+    public LoginResponseDto(
+            final String token,
+            final String tipo,
+            final Long expiraEmSegundos,
+            final Long usuarioId,
+            final String login,
+            final String nomeCompleto,
+            final PapelUsuarioEnum papelPrincipal,
+            final Set<Long> cursosPermitidos,
+            final Set<Long> mandatosDaVigentesCursos,
+            final Long cursoId,
+            final String cursoSigla,
+            final String cursoNome) {
+        this(
+                token,
+                tipo,
+                expiraEmSegundos,
+                usuarioId,
+                login,
+                nomeCompleto,
+                papelPrincipal,
+                cursosPermitidos,
+                mandatosDaVigentesCursos,
+                cursoId,
+                cursoSigla,
+                cursoNome,
+                null
+        );
+    }
 }

@@ -2,10 +2,34 @@ import { createContext, useContext, useEffect, useState } from "react";
 import {
   ApiError,
   autenticarUsuario,
+  buscarMeuPerfilEstudante,
   definirTokenAutenticacao,
+  listarCursos,
   sanitizarMensagemErro,
   validarSessaoAtual,
 } from "../services/api.js";
+
+const PAPEIS_ESTUDANTIS = new Set([
+  "ESTUDANTE",
+  "REPRESENTANTE_TURMA",
+  "MEMBRO_DA",
+]);
+
+function normalizarSiglaCurso(valor) {
+  if (!valor || typeof valor !== "string") {
+    return null;
+  }
+  const limpo = valor.trim().toUpperCase();
+  return limpo || null;
+}
+
+function normalizarTextoLimpo(valor) {
+  if (!valor || typeof valor !== "string") {
+    return null;
+  }
+  const limpo = valor.trim();
+  return limpo || null;
+}
 
 /**
  * @typedef {Object} AuthContextValue
@@ -16,6 +40,7 @@ import {
  * @property {string} erroAuth
  * @property {(credenciais: { login: string, senha: string }) => Promise<any>} entrar
  * @property {(loginResponseDto: any, loginFallback?: string) => any} concluirLogin
+ * @property {(parcial: Record<string, any>) => void} atualizarDadosSessao
  * @property {() => void} sair
  * @property {() => Promise<boolean>} validarSessao
  */
@@ -37,6 +62,104 @@ export default function AuthProvider({ children }) {
   useEffect(() => {
     definirTokenAutenticacao(token);
   }, [token]);
+
+  // Para perfis estudantis, garante que cursoSigla (ADS/MIND), cursoNome e cidadeResidencia estejam carregados
+  useEffect(() => {
+    const papel = String(usuario?.papelPrincipal || "").toUpperCase();
+    if (!token || !usuario || !PAPEIS_ESTUDANTIS.has(papel)) {
+      return undefined;
+    }
+    if (usuario.cursoSigla && usuario.cidadeResidencia) {
+      return undefined;
+    }
+
+    let ativo = true;
+
+    async function resolverCursoEstudante() {
+      try {
+        let cursoIdResolvido = usuario.cursoId ?? null;
+        let cursoSiglaResolvida = usuario.cursoSigla ?? null;
+        let cursoNomeResolvido = usuario.cursoNome ?? null;
+        let cidadeResolvida = usuario.cidadeResidencia ?? null;
+
+        try {
+          const perfil = await buscarMeuPerfilEstudante();
+          cursoIdResolvido =
+            perfil?.cursoId ?? perfil?.curso_id ?? cursoIdResolvido;
+          cursoSiglaResolvida =
+            normalizarSiglaCurso(
+              perfil?.cursoSigla ?? perfil?.curso_sigla ?? null
+            ) ?? cursoSiglaResolvida;
+          cursoNomeResolvido =
+            normalizarTextoLimpo(
+              perfil?.cursoNome ?? perfil?.curso_nome ?? null
+            ) ?? cursoNomeResolvido;
+          cidadeResolvida =
+            normalizarTextoLimpo(
+              perfil?.cidadeResidencia ?? perfil?.cidade_residencia ?? null
+            ) ?? cidadeResolvida;
+        } catch {
+          // Segue para fallback via cursosPermitidos caso /estudantes/meu-perfil não exista para o usuário
+        }
+
+        if (
+          !cursoIdResolvido &&
+          Array.isArray(usuario.cursosPermitidos) &&
+          usuario.cursosPermitidos.length === 1
+        ) {
+          cursoIdResolvido = usuario.cursosPermitidos[0];
+        }
+
+        if (!cursoSiglaResolvida && cursoIdResolvido != null) {
+          const respostaCursos = await listarCursos({ page: 0, size: 50 });
+          const listaCursos = Array.isArray(respostaCursos?.content)
+            ? respostaCursos.content
+            : Array.isArray(respostaCursos)
+            ? respostaCursos
+            : [];
+          const cursoEncontrado = listaCursos.find(
+            (c) => Number(c?.id) === Number(cursoIdResolvido)
+          );
+          if (cursoEncontrado) {
+            cursoSiglaResolvida = normalizarSiglaCurso(
+              cursoEncontrado.sigla || cursoEncontrado.codigo
+            );
+            cursoNomeResolvido = cursoEncontrado.nome || cursoNomeResolvido;
+          }
+        }
+
+        if (
+          !ativo ||
+          (!cursoSiglaResolvida &&
+            cursoIdResolvido == null &&
+            !cidadeResolvida)
+        ) {
+          return;
+        }
+
+        setUsuario((anterior) => {
+          if (!anterior || anterior.usuarioId !== usuario.usuarioId) {
+            return anterior;
+          }
+          return {
+            ...anterior,
+            cursoId: cursoIdResolvido ?? anterior.cursoId ?? null,
+            cursoSigla: cursoSiglaResolvida ?? anterior.cursoSigla ?? null,
+            cursoNome: cursoNomeResolvido ?? anterior.cursoNome ?? null,
+            cidadeResidencia:
+              cidadeResolvida ?? anterior.cidadeResidencia ?? null,
+          };
+        });
+      } catch {
+        // Mantém fallback seguro sem interromper a sessão
+      }
+    }
+
+    resolverCursoEstudante();
+    return () => {
+      ativo = false;
+    };
+  }, [token, usuario?.usuarioId, usuario?.papelPrincipal]);
 
   function concluirLogin(loginResponseDto, loginFallback = "") {
     const jwt = loginResponseDto?.token || null;
@@ -66,11 +189,64 @@ export default function AuthProvider({ children }) {
       )
         ? loginResponseDto.mandatosDaVigentesCursos
         : [],
+      cursoId: loginResponseDto?.cursoId ?? loginResponseDto?.curso_id ?? null,
+      cursoSigla: normalizarSiglaCurso(
+        loginResponseDto?.cursoSigla ?? loginResponseDto?.curso_sigla ?? null
+      ),
+      cursoNome:
+        normalizarTextoLimpo(
+          loginResponseDto?.cursoNome ?? loginResponseDto?.curso_nome ?? null
+        ),
+      cidadeResidencia: normalizarTextoLimpo(
+        loginResponseDto?.cidadeResidencia ??
+          loginResponseDto?.cidade_residencia ??
+          null
+      ),
       expiraEmSegundos: loginResponseDto?.expiraEmSegundos ?? null,
     };
 
     setUsuario(dadosUsuario);
     return dadosUsuario;
+  }
+
+  function atualizarDadosSessao(parcial) {
+    if (!parcial || typeof parcial !== "object") {
+      return;
+    }
+    setUsuario((anterior) => {
+      if (!anterior) {
+        return anterior;
+      }
+      const proximo = { ...anterior };
+      if (parcial.cursoId !== undefined || parcial.curso_id !== undefined) {
+        proximo.cursoId = parcial.cursoId ?? parcial.curso_id ?? anterior.cursoId ?? null;
+      }
+      if (parcial.cursoSigla !== undefined || parcial.curso_sigla !== undefined) {
+        const sigla = normalizarSiglaCurso(
+          parcial.cursoSigla ?? parcial.curso_sigla ?? null
+        );
+        if (sigla) {
+          proximo.cursoSigla = sigla;
+        }
+      }
+      if (parcial.cursoNome !== undefined || parcial.curso_nome !== undefined) {
+        const nomeCurso = normalizarTextoLimpo(
+          parcial.cursoNome ?? parcial.curso_nome ?? null
+        );
+        if (nomeCurso) {
+          proximo.cursoNome = nomeCurso;
+        }
+      }
+      if (
+        parcial.cidadeResidencia !== undefined ||
+        parcial.cidade_residencia !== undefined
+      ) {
+        proximo.cidadeResidencia = normalizarTextoLimpo(
+          parcial.cidadeResidencia ?? parcial.cidade_residencia ?? null
+        );
+      }
+      return proximo;
+    });
   }
 
   async function entrar({ login, senha }) {
@@ -106,6 +282,30 @@ export default function AuthProvider({ children }) {
       if (!validacao?.valido) {
         sair();
         return false;
+      }
+      const cursoSiglaValidada = normalizarSiglaCurso(
+        validacao?.cursoSigla ?? validacao?.curso_sigla ?? null
+      );
+      const cidadeValidada = normalizarTextoLimpo(
+        validacao?.cidadeResidencia ?? validacao?.cidade_residencia ?? null
+      );
+      if (cursoSiglaValidada || validacao?.cursoId != null || cidadeValidada) {
+        setUsuario((anterior) =>
+          anterior
+            ? {
+                ...anterior,
+                cursoId: validacao?.cursoId ?? anterior.cursoId ?? null,
+                cursoSigla: cursoSiglaValidada ?? anterior.cursoSigla ?? null,
+                cursoNome:
+                  validacao?.cursoNome ??
+                  validacao?.curso_nome ??
+                  anterior.cursoNome ??
+                  null,
+                cidadeResidencia:
+                  cidadeValidada ?? anterior.cidadeResidencia ?? null,
+              }
+            : anterior
+        );
       }
       return true;
     } catch {
@@ -151,6 +351,7 @@ export default function AuthProvider({ children }) {
     erroAuth,
     entrar,
     concluirLogin,
+    atualizarDadosSessao,
     sair,
     validarSessao,
   };

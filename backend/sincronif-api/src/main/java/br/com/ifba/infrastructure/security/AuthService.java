@@ -32,6 +32,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -53,6 +54,11 @@ public class AuthService implements AuthIService {
     private static final Set<String> GOOGLE_ISSUERS_VALIDOS = Set.of(
             "https://accounts.google.com",
             "accounts.google.com"
+    );
+    private static final Set<PapelUsuarioEnum> PAPEIS_ESTUDANTIS = Set.of(
+            PapelUsuarioEnum.ESTUDANTE,
+            PapelUsuarioEnum.REPRESENTANTE_TURMA,
+            PapelUsuarioEnum.MEMBRO_DA
     );
 
     private final UsuarioRepository usuarioRepository;
@@ -127,6 +133,7 @@ public class AuthService implements AuthIService {
         usuarioRepository.save(usuario);
 
         registrarLoginAuditoria(usuario.getId(), ipOrigem);
+        garantirPerfilEstudanteSeNecessario(usuario, null, ipOrigem);
 
         log.info("Autenticação concluída com sucesso - usuarioId: {}", usuario.getId());
         return montarRespostaLogin(usuario);
@@ -176,6 +183,8 @@ public class AuthService implements AuthIService {
 
         if (cursoId != null) {
             criarPerfilEstudanteBasico(salvo.getId(), cursoId, ipOrigem);
+        } else {
+            garantirPerfilEstudanteSeNecessario(salvo, null, ipOrigem);
         }
 
         registrarLoginAuditoria(salvo.getId(), ipOrigem);
@@ -250,6 +259,7 @@ public class AuthService implements AuthIService {
                     usuarioAutenticado.getId());
         }
 
+        garantirPerfilEstudanteSeNecessario(usuarioAutenticado, null, ipOrigem);
         registrarLoginAuditoria(usuarioAutenticado.getId(), ipOrigem);
         return montarRespostaLogin(usuarioAutenticado);
     }
@@ -268,6 +278,7 @@ public class AuthService implements AuthIService {
 
         final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuario.getId());
         final Set<Long> mandatosDaVigentes = scopedRbacService.obterCursosComMandatoDaVigente(usuario.getId());
+        final ResumoCursoEstudante resumoCurso = resolverResumoCursoEstudante(usuario);
 
         return new TokenValidacaoResponseDto(
                 Boolean.TRUE,
@@ -276,7 +287,13 @@ public class AuthService implements AuthIService {
                 usuario.getPapelPrincipal(),
                 payload.expiraEm(),
                 cursosPermitidos,
-                mandatosDaVigentes
+                mandatosDaVigentes,
+                usuario.getNomeCompleto(),
+                usuario.getEmail(),
+                resumoCurso.cursoId(),
+                resumoCurso.cursoSigla(),
+                resumoCurso.cursoNome(),
+                resumoCurso.cidadeResidencia()
         );
     }
 
@@ -284,6 +301,7 @@ public class AuthService implements AuthIService {
         final String token = jwtService.gerarToken(usuario);
         final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuario.getId());
         final Set<Long> mandatosDaVigentes = scopedRbacService.obterCursosComMandatoDaVigente(usuario.getId());
+        final ResumoCursoEstudante resumoCurso = resolverResumoCursoEstudante(usuario);
 
         return new LoginResponseDto(
                 token,
@@ -294,8 +312,110 @@ public class AuthService implements AuthIService {
                 usuario.getNomeCompleto(),
                 usuario.getPapelPrincipal(),
                 cursosPermitidos,
-                mandatosDaVigentes
+                mandatosDaVigentes,
+                resumoCurso.cursoId(),
+                resumoCurso.cursoSigla(),
+                resumoCurso.cursoNome(),
+                resumoCurso.cidadeResidencia()
         );
+    }
+
+    private ResumoCursoEstudante resolverResumoCursoEstudante(final Usuario usuario) {
+        if (usuario == null || usuario.getId() == null) {
+            return ResumoCursoEstudante.VAZIO;
+        }
+        final Optional<PerfilEstudante> perfilOpt = perfilEstudanteRepository.findByUsuarioId(usuario.getId())
+                .filter(perfil -> Boolean.TRUE.equals(perfil.getAtivo()));
+
+        if (perfilOpt.isPresent()) {
+            final PerfilEstudante perfil = perfilOpt.get();
+            final String cidade = (perfil.getCidadeResidencia() != null && !perfil.getCidadeResidencia().isBlank())
+                    ? perfil.getCidadeResidencia().trim()
+                    : "Irecê";
+            if (perfil.getCursoId() != null) {
+                final Optional<Curso> cursoOpt = cursoRepository.findById(perfil.getCursoId());
+                if (cursoOpt.isPresent()) {
+                    final Curso curso = cursoOpt.get();
+                    return new ResumoCursoEstudante(
+                            curso.getId(),
+                            extrairSiglaCurso(curso),
+                            curso.getNome(),
+                            cidade
+                    );
+                }
+            }
+            return new ResumoCursoEstudante(perfil.getCursoId(), null, null, cidade);
+        }
+
+        if (usuario.getPapelPrincipal() != null && PAPEIS_ESTUDANTIS.contains(usuario.getPapelPrincipal())) {
+            final Optional<Curso> cursoPadraoOpt = buscarCursoPadraoAtivo();
+            if (cursoPadraoOpt.isPresent()) {
+                final Curso cursoPadrao = cursoPadraoOpt.get();
+                return new ResumoCursoEstudante(
+                        cursoPadrao.getId(),
+                        extrairSiglaCurso(cursoPadrao),
+                        cursoPadrao.getNome(),
+                        "Irecê"
+                );
+            }
+            return new ResumoCursoEstudante(null, null, null, "Irecê");
+        }
+
+        return ResumoCursoEstudante.VAZIO;
+    }
+
+    private void garantirPerfilEstudanteSeNecessario(
+            final Usuario usuario,
+            final Long cursoIdSugerido,
+            final String ipOrigem) {
+        if (usuario == null
+                || usuario.getId() == null
+                || usuario.getPapelPrincipal() == null
+                || !PAPEIS_ESTUDANTIS.contains(usuario.getPapelPrincipal())) {
+            return;
+        }
+        if (perfilEstudanteRepository.findByUsuarioId(usuario.getId()).isPresent()) {
+            return;
+        }
+        final Long cursoIdResolvido = (cursoIdSugerido != null)
+                ? cursoIdSugerido
+                : buscarCursoPadraoAtivo().map(Curso::getId).orElse(null);
+        if (cursoIdResolvido != null) {
+            criarPerfilEstudanteBasico(usuario.getId(), cursoIdResolvido, ipOrigem);
+        }
+    }
+
+    private Optional<Curso> buscarCursoPadraoAtivo() {
+        final Optional<Curso> cursoAds = cursoRepository.findBySiglaIgnoreCase("ADS")
+                .filter(curso -> Boolean.TRUE.equals(curso.getAtivo()));
+        if (cursoAds.isPresent()) {
+            return cursoAds;
+        }
+        final List<Curso> cursos = cursoRepository.findAll();
+        return cursos.stream()
+                .filter(curso -> Boolean.TRUE.equals(curso.getAtivo()))
+                .findFirst()
+                .or(() -> cursos.stream().findFirst());
+    }
+
+    private String extrairSiglaCurso(final Curso curso) {
+        if (curso == null) {
+            return null;
+        }
+        if (curso.getSigla() != null && !curso.getSigla().isBlank()) {
+            return curso.getSigla().trim().toUpperCase(Locale.ROOT);
+        }
+        return (curso.getCodigo() != null && !curso.getCodigo().isBlank())
+                ? curso.getCodigo().trim().toUpperCase(Locale.ROOT)
+                : null;
+    }
+
+    private record ResumoCursoEstudante(
+            Long cursoId,
+            String cursoSigla,
+            String cursoNome,
+            String cidadeResidencia) {
+        private static final ResumoCursoEstudante VAZIO = new ResumoCursoEstudante(null, null, null, null);
     }
 
     private void registrarLoginAuditoria(final Long usuarioId, final String ipOrigem) {
@@ -419,8 +539,12 @@ public class AuthService implements AuthIService {
     }
 
     private String gerarMatriculaProvisoriaUnica(final Long usuarioId) {
+        final String base = truncarTexto("EST-" + usuarioId, 40);
+        if (!perfilEstudanteRepository.existsByMatriculaSuapIgnoreCase(base)) {
+            return base;
+        }
         for (int tentativa = 0; tentativa < 20; tentativa++) {
-            final String candidato = truncarTexto("CAD-" + usuarioId + "-" + gerarSufixoHex(4), 40);
+            final String candidato = truncarTexto("EST-" + usuarioId + "-" + gerarSufixoHex(4), 40);
             if (!perfilEstudanteRepository.existsByMatriculaSuapIgnoreCase(candidato)) {
                 return candidato;
             }

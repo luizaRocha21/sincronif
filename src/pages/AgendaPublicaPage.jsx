@@ -68,15 +68,34 @@ const STATUS_CANCELAMENTO = new Set([
   "NEGADA",
 ]);
 
+const TIPOS_INSTITUCIONAIS = new Set([
+  "SABADO_LETIVO",
+  "FERIADO_NACIONAL",
+  "FERIADO_ESTADUAL",
+  "FERIADO_MUNICIPAL",
+  "PONTO_FACULTATIVO",
+  "RECESSO_ACADEMICO",
+  "CONSELHO_CLASSE",
+  "EVENTO_INSTITUCIONAL",
+  "LETIVO",
+]);
+
 const TIPOS_EVENTOS_DA = new Set([
   "EVENTO_ESTUDANTIL",
   "EVENTO_CURSO",
-  "REUNIAO_COLEGIADO",
   "EVENTO_DA",
   "PALESTRA",
   "RODA_CONVERSA",
   "CONFRATERNIZACAO",
 ]);
+
+function normalizarTexto(valor) {
+  return String(valor || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toUpperCase();
+}
 
 function formatarIsoLocal(ano, mes, dia) {
   return `${String(ano).padStart(4, "0")}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
@@ -92,47 +111,61 @@ function obterHojeIso() {
 }
 
 function ehSessaoAulaIndividual(evento) {
-  const camada = String(evento?.camada || "").toUpperCase();
-  const tipo = String(evento?.tipoEvento || "").toUpperCase();
+  const camada = normalizarTexto(evento?.camada);
+  const tipo = normalizarTexto(evento?.tipoEvento);
   const idTexto = String(evento?.id || "").toLowerCase();
-  return camada === "CAMADA_2A" || tipo === "AULA" || idTexto.startsWith("sessao-");
+  const tituloNorm = normalizarTexto(evento?.titulo);
+
+  return (
+    camada === "CAMADA_2A" ||
+    tipo === "AULA" ||
+    idTexto.startsWith("sessao-") ||
+    tituloNorm.startsWith("AULA CONFIRMADA")
+  );
+}
+
+function ehEventoDaOuEstudantil(tipo, tituloNorm) {
+  if (TIPOS_EVENTOS_DA.has(tipo)) {
+    return true;
+  }
+
+  return (
+    tituloNorm.includes("PALESTRA") ||
+    tituloNorm.includes("RODA DE CONVERSA") ||
+    tituloNorm.includes("CONFRATERNIZA") ||
+    tituloNorm.includes("DIRETORIO ACADEMICO") ||
+    tituloNorm.includes("EVENTO DO DA") ||
+    tituloNorm.includes("EVENTO ESTUDANTIL")
+  );
 }
 
 function classificarBordaCurso(evento) {
-  const codigo = String(evento?.cursoCodigo || "")
-    .trim()
-    .toUpperCase();
-  const nome = String(evento?.cursoNome || "")
-    .trim()
-    .toUpperCase();
+  const codigo = normalizarTexto(evento?.cursoCodigo);
+  const nome = normalizarTexto(evento?.cursoNome);
 
   if (
     codigo === "ADS" ||
     codigo.includes("ADS") ||
-    nome.includes("ANÁLISE E DESENVOLVIMENTO") ||
     nome.includes("ANALISE E DESENVOLVIMENTO")
   ) {
     return {
       chave: "ADS",
       classeCard:
-        "border border-[var(--curso-ads-borda-suave)] border-l-4 border-l-[var(--curso-ads-borda-forte)] bg-[var(--bg-surface)]",
-      classeBloquinho:
-        "border border-[var(--curso-ads-borda-suave)] border-l-[3px] border-l-[var(--curso-ads-borda-forte)]",
+        "border-[1.5px] border-[var(--curso-ads-borda-suave)] border-l-4 border-l-[var(--curso-ads-borda-forte)] bg-[var(--bg-surface)]",
+      classeBloquinho: "border-[1.5px] border-[var(--curso-ads-borda-grade)]",
     };
   }
 
   if (
     codigo === "MIND" ||
     codigo.includes("MIND") ||
-    nome.includes("MANUTENÇÃO INDUSTRIAL") ||
     nome.includes("MANUTENCAO INDUSTRIAL")
   ) {
     return {
       chave: "MIND",
       classeCard:
-        "border border-[var(--curso-mind-borda-suave)] border-l-4 border-l-[var(--curso-mind-borda-forte)] bg-[var(--bg-surface)]",
-      classeBloquinho:
-        "border border-[var(--curso-mind-borda-suave)] border-l-[3px] border-l-[var(--curso-mind-borda-forte)]",
+        "border-[1.5px] border-[var(--curso-mind-borda-suave)] border-l-4 border-l-[var(--curso-mind-borda-forte)] bg-[var(--bg-surface)]",
+      classeBloquinho: "border-[1.5px] border-[var(--curso-mind-borda-grade)]",
     };
   }
 
@@ -144,9 +177,11 @@ function classificarBordaCurso(evento) {
 }
 
 function classificarCategoriaVisual(evento) {
-  const tipo = String(evento?.tipoEvento || "").toUpperCase();
-  const status = String(evento?.status || "").toUpperCase();
+  const tipo = normalizarTexto(evento?.tipoEvento);
+  const status = normalizarTexto(evento?.status);
+  const tituloNorm = normalizarTexto(evento?.titulo);
 
+  // 1. Cancelamentos (vermelho)
   if (STATUS_CANCELAMENTO.has(status) || status.startsWith("CANCELAD")) {
     return {
       chave: "cancelamento",
@@ -157,16 +192,43 @@ function classificarCategoriaVisual(evento) {
     };
   }
 
-  if (TIPOS_EVENTOS_DA.has(tipo)) {
+  // 2. Sessões de aula e itens "Aula Confirmada..." (verde Confirmação)
+  if (ehSessaoAulaIndividual(evento)) {
     return {
-      chave: "evento_da",
-      rotulo: "Evento / DA",
-      classeMarcador: "bg-[var(--agenda-cat-evento)]",
-      classeFundo: "bg-[var(--agenda-cat-evento-soft)]",
-      classeTexto: "text-[var(--agenda-cat-evento-text)]",
+      chave: "confirmacao",
+      rotulo: "Confirmação",
+      classeMarcador: "bg-[var(--color-success)]",
+      classeFundo: "bg-[var(--color-success-soft)]",
+      classeTexto: "text-[var(--color-success)]",
     };
   }
 
+  // 3. Sábado Letivo, Feriados, Recessos e Marcos Institucionais (verde)
+  if (tipo === "SABADO_LETIVO" || tituloNorm.includes("SABADO LETIVO")) {
+    return {
+      chave: "confirmacao",
+      rotulo: "Sábado Letivo",
+      classeMarcador: "bg-[var(--color-success)]",
+      classeFundo: "bg-[var(--color-success-soft)]",
+      classeTexto: "text-[var(--color-success)]",
+    };
+  }
+
+  if (
+    TIPOS_INSTITUCIONAIS.has(tipo) ||
+    tituloNorm.includes("FERIADO") ||
+    tituloNorm.includes("RECESSO")
+  ) {
+    return {
+      chave: "confirmacao",
+      rotulo: "Institucional",
+      classeMarcador: "bg-[var(--color-success)]",
+      classeFundo: "bg-[var(--color-success-soft)]",
+      classeTexto: "text-[var(--color-success)]",
+    };
+  }
+
+  // 4. Alertas e Provas (âmbar / alaranjado)
   if (TIPOS_ALERTA_PROVA.has(tipo) || STATUS_ALERTA.has(status)) {
     return {
       chave: "alerta",
@@ -177,9 +239,21 @@ function classificarCategoriaVisual(evento) {
     };
   }
 
+  // 5. Eventos do DA, estudantis, palestras, rodas de conversa e confraternizações (fúcsia)
+  if (ehEventoDaOuEstudantil(tipo, tituloNorm)) {
+    return {
+      chave: "evento_da",
+      rotulo: "Evento / DA",
+      classeMarcador: "bg-[var(--agenda-cat-evento)]",
+      classeFundo: "bg-[var(--agenda-cat-evento-soft)]",
+      classeTexto: "text-[var(--agenda-cat-evento-text)]",
+    };
+  }
+
+  // 6. Padrão institucional (verde)
   return {
     chave: "confirmacao",
-    rotulo: "Confirmação / Institucional",
+    rotulo: "Institucional",
     classeMarcador: "bg-[var(--color-success)]",
     classeFundo: "bg-[var(--color-success-soft)]",
     classeTexto: "text-[var(--color-success)]",
@@ -380,7 +454,7 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         {/* Cabeçalho da página */}
-        <section className="flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-6 lg:flex-row lg:items-end lg:justify-between">
+        <section className="flex flex-col gap-5 border-b border-[var(--border-subtle)] pb-6">
           <div>
             <p className="text-sm font-semibold text-[var(--color-primary)]">
               IFBA Campus Irecê · Calendário Aberto
@@ -394,60 +468,65 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
             </p>
           </div>
 
-          {/* Legenda de cores por categoria e micro-legenda de bordas por curso */}
-          <div className="flex flex-col items-start gap-2 lg:items-end">
+          {/* Barra compacta de legenda: Categorias + Cursos */}
+          <div
+            aria-label="Legenda da agenda pública"
+            className="flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-4 py-3 shadow-[var(--shadow-surface)] backdrop-blur-xs lg:flex-row lg:flex-wrap lg:items-center lg:gap-4"
+          >
+            {/* Grupo 1 — Categorias */}
             <div
               aria-label="Legenda de categorias de eventos"
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-[var(--text-secondary)] sm:text-sm"
+              className="flex flex-wrap items-center gap-2 text-[12.5px] font-medium text-[var(--text-primary)]"
             >
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
                 <span
                   aria-hidden="true"
-                  className="h-3 w-3 rounded-sm bg-[var(--color-success)]"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-success)]"
                 />
                 <span>Confirmações / Institucional</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
                 <span
                   aria-hidden="true"
-                  className="h-3 w-3 rounded-sm bg-[var(--agenda-cat-alerta)]"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-alerta)]"
                 />
                 <span>Alertas / Provas</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
                 <span
                   aria-hidden="true"
-                  className="h-3 w-3 rounded-sm bg-[var(--agenda-cat-evento)]"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-evento)]"
                 />
                 <span>Eventos / DA</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
                 <span
                   aria-hidden="true"
-                  className="h-3 w-3 rounded-sm bg-[var(--agenda-cat-cancelado)]"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-cancelado)]"
                 />
                 <span>Cancelamentos</span>
               </span>
             </div>
 
+            {/* Divisor vertical discreto no desktop */}
+            <span
+              aria-hidden="true"
+              className="hidden h-5 w-px shrink-0 bg-[var(--border-subtle)] lg:inline-block"
+            />
+
+            {/* Grupo 2 — Cursos */}
             <div
-              aria-label="Legenda de identificação de cursos por borda"
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-[var(--text-muted)]"
+              aria-label="Legenda de identificação visual por curso"
+              className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-[12.5px] font-medium text-[var(--text-secondary)] lg:border-t-0 lg:pt-0"
             >
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span
-                  aria-hidden="true"
-                  className="inline-block h-3.5 w-4 rounded-xs border border-[var(--curso-ads-borda-suave)] border-l-[3px] border-l-[var(--curso-ads-borda-forte)] bg-[var(--bg-surface)]"
-                />
-                <span>Borda azul = ADS</span>
+              <span className="text-[12px] font-semibold text-[var(--text-muted)]">
+                Cursos:
               </span>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span
-                  aria-hidden="true"
-                  className="inline-block h-3.5 w-4 rounded-xs border border-[var(--curso-mind-borda-suave)] border-l-[3px] border-l-[var(--curso-mind-borda-forte)] bg-[var(--bg-surface)]"
-                />
-                <span>Borda amarela clara = MIND</span>
+              <span className="inline-flex items-center whitespace-nowrap rounded-md border-[1.5px] border-[var(--curso-ads-borda-suave)] border-l-4 border-l-[var(--curso-ads-borda-forte)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold leading-none text-[var(--text-primary)]">
+                ADS
+              </span>
+              <span className="inline-flex items-center whitespace-nowrap rounded-md border-[1.5px] border-[var(--curso-mind-borda-suave)] border-l-4 border-l-[var(--curso-mind-borda-forte)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold leading-none text-[var(--text-primary)]">
+                MIND
               </span>
             </div>
           </div>

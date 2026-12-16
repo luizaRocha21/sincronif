@@ -24,6 +24,9 @@ public class PerfilDocenteGetResponseDto {
     @JsonProperty("usuarioId")
     private Long usuarioId;
 
+    @JsonProperty("nomeCompleto")
+    private String nomeCompleto;
+
     @JsonProperty("siape")
     private String siape;
 

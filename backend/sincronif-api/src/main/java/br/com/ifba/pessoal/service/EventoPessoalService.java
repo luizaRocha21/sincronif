@@ -49,6 +49,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -249,7 +250,21 @@ public class EventoPessoalService implements EventoPessoalIService {
                         "Evento pessoal não encontrado para o id: " + evento.getId()));
 
         if (Boolean.FALSE.equals(existente.getEditavel())) {
-            throw new BusinessException("Este evento pessoal está bloqueado para edição.");
+            boolean apenasConclusaoAlterada = Objects.equals(existente.getPeriodoLetivoId(), evento.getPeriodoLetivoId())
+                    && Objects.equals(existente.getOfertaDisciplinaId(), evento.getOfertaDisciplinaId())
+                    && (evento.getCategoria() == null || Objects.equals(existente.getCategoria(), evento.getCategoria()))
+                    && Objects.equals(existente.getTitulo(), evento.getTitulo() != null ? evento.getTitulo().trim() : null)
+                    && Objects.equals(existente.getDataEvento(), evento.getDataEvento())
+                    && Objects.equals(existente.getHoraInicio(), evento.getHoraInicio())
+                    && Objects.equals(existente.getHoraFim(), evento.getHoraFim());
+            if (!apenasConclusaoAlterada) {
+                throw new BusinessException("Este evento pessoal está bloqueado para edição.");
+            }
+            existente.setConcluido(evento.getConcluido() != null ? evento.getConcluido() : existente.getConcluido());
+            log.info("Atualizando status concluido={} do evento pessoal bloqueado id={} do usuarioId={}",
+                    existente.getConcluido(), existente.getId(), usuarioAutenticadoId);
+            eventoPessoalRepository.save(existente);
+            return;
         }
 
         existente.setPeriodoLetivoId(evento.getPeriodoLetivoId());
@@ -269,6 +284,31 @@ public class EventoPessoalService implements EventoPessoalIService {
 
         log.info("Atualizando evento pessoal id={} do usuarioId={}", existente.getId(), usuarioAutenticadoId);
         eventoPessoalRepository.save(existente);
+    }
+
+    @Override
+    @Transactional
+    public EventoPessoal alterarConcluido(Long id, Boolean concluido, Long usuarioAutenticadoId) {
+        validarUsuarioAtivo(usuarioAutenticadoId);
+        if (id == null) {
+            throw new BusinessException("O identificador do evento pessoal é obrigatório.");
+        }
+        if (id < 0) {
+            throw new BusinessException(
+                    "Atividades sincronizadas do Google Classroom são gerenciadas diretamente no Classroom.");
+        }
+        if (concluido == null) {
+            throw new BusinessException("O indicador 'concluido' é obrigatório.");
+        }
+
+        EventoPessoal existente = eventoPessoalRepository.findByIdAndUsuarioId(id, usuarioAutenticadoId)
+                .orElseThrow(() -> new BusinessException(
+                        "Evento pessoal não encontrado para o id: " + id));
+
+        existente.setConcluido(concluido);
+        log.info("Alterando status concluido={} do evento pessoal id={} para usuarioId={}",
+                concluido, existente.getId(), usuarioAutenticadoId);
+        return eventoPessoalRepository.save(existente);
     }
 
     @Override

@@ -1,5 +1,7 @@
 package br.com.ifba.estudante.controller;
 
+import br.com.ifba.curso.entity.Curso;
+import br.com.ifba.estudante.dto.MinhaRotinaRequestDto;
 import br.com.ifba.estudante.dto.PerfilEstudanteDocenteResponseDto;
 import br.com.ifba.estudante.dto.PerfilEstudanteGetResponseDto;
 import br.com.ifba.estudante.dto.PerfilEstudantePostRequestDto;
@@ -23,6 +25,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Controlador REST para gerenciamento de perfis estudantis com projeção resumida LGPD
@@ -54,13 +62,20 @@ public class PerfilEstudanteController {
             @RequestParam(name = "turmaBaseId", required = false) Long turmaBaseId,
             Pageable pageable) {
         Page<PerfilEstudante> perfisPage = buscarPaginaFiltrada(cursoId, turmaBaseId, pageable);
+        Set<Long> cursoIds = perfisPage.getContent().stream()
+                .map(PerfilEstudante::getCursoId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        Map<Long, Curso> cursosPorId = perfilEstudanteService.buscarCursosPorIds(cursoIds);
+
         Page<PerfilEstudanteGetResponseDto> page = perfisPage
-                .map(perfil -> objectMapperUtil.map(perfil, PerfilEstudanteGetResponseDto.class));
+                .map(perfil -> mapearParaDtoEnriquecido(perfil, cursosPorId.get(perfil.getCursoId())));
         return ResponseEntity.status(HttpStatus.OK).body(page);
     }
 
     /**
-     * Consulta o perfil estudantil completo do próprio estudante autenticado.
+     * Consulta (ou provisiona automaticamente via UPSERT) o perfil estudantil completo
+     * do próprio estudante autenticado, incluindo sigla/nome do curso e cidade de residência.
      *
      * @author Equipe SincronIF
      * @apiNote Endpoint de autoatendimento LGPD derivado exclusivamente do token JWT (AuthContextHolder).
@@ -69,26 +84,49 @@ public class PerfilEstudanteController {
     @GetMapping(path = "/meu-perfil", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PerfilEstudanteGetResponseDto> buscarMeuPerfil() {
         PerfilEstudante perfil = perfilEstudanteService.buscarMeuPerfil();
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(objectMapperUtil.map(perfil, PerfilEstudanteGetResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(mapearParaDtoEnriquecido(perfil));
     }
 
     /**
-     * Atualiza os dados pessoais e de deslocamento do próprio estudante autenticado.
+     * Atualiza (ou cria automaticamente via UPSERT) os dados pessoais e de rotina de deslocamento
+     * do próprio estudante autenticado, retornando o perfil atualizado com cursoSigla, cursoNome
+     * e cidadeResidencia.
      *
      * @author Equipe SincronIF
      * @apiNote Endpoint de autoatendimento LGPD derivado exclusivamente do token JWT (AuthContextHolder).
-     * @param dto Dados atualizados do perfil estudantil do titular.
-     * @return ResponseEntity vazio (204 No Content).
+     * @param dto Dados atualizados da rotina do estudante titular.
+     * @return ResponseEntity contendo PerfilEstudanteGetResponseDto atualizado (200 OK).
      */
     @PutMapping(
             path = "/meu-perfil",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public ResponseEntity<Void> atualizarMeuPerfil(@RequestBody @Valid PerfilEstudantePutRequestDto dto) {
-        perfilEstudanteService.atualizarMeuPerfil(objectMapperUtil.map(dto, PerfilEstudante.class));
-        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    public ResponseEntity<PerfilEstudanteGetResponseDto> atualizarMeuPerfil(
+            @RequestBody @Valid MinhaRotinaRequestDto dto) {
+        PerfilEstudante atualizado = perfilEstudanteService.atualizarMeuPerfil(
+                objectMapperUtil.map(dto, PerfilEstudante.class));
+        return ResponseEntity.status(HttpStatus.OK).body(mapearParaDtoEnriquecido(atualizado));
+    }
+
+    /**
+     * Cria ou atualiza (UPSERT) a rotina de deslocamento do próprio estudante autenticado via POST.
+     *
+     * @author Equipe SincronIF
+     * @apiNote Alias POST para autoatendimento de rotina com criação automática do PerfilEstudante.
+     * @param dto Dados da rotina do estudante titular.
+     * @return ResponseEntity contendo PerfilEstudanteGetResponseDto persistido (200 OK).
+     */
+    @PostMapping(
+            path = "/meu-perfil",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<PerfilEstudanteGetResponseDto> salvarMeuPerfil(
+            @RequestBody @Valid MinhaRotinaRequestDto dto) {
+        PerfilEstudante atualizado = perfilEstudanteService.atualizarMeuPerfil(
+                objectMapperUtil.map(dto, PerfilEstudante.class));
+        return ResponseEntity.status(HttpStatus.OK).body(mapearParaDtoEnriquecido(atualizado));
     }
 
     /**
@@ -140,8 +178,7 @@ public class PerfilEstudanteController {
     @GetMapping(path = "/findbyid/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PerfilEstudanteGetResponseDto> findById(@PathVariable Long id) {
         PerfilEstudante perfil = perfilEstudanteService.findById(id);
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(objectMapperUtil.map(perfil, PerfilEstudanteGetResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(mapearParaDtoEnriquecido(perfil));
     }
 
     /**
@@ -161,8 +198,7 @@ public class PerfilEstudanteController {
             @RequestBody @Valid PerfilEstudantePostRequestDto dto) {
         PerfilEstudante salvo = perfilEstudanteService.save(
                 objectMapperUtil.map(dto, PerfilEstudante.class));
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(objectMapperUtil.map(salvo, PerfilEstudanteGetResponseDto.class));
+        return ResponseEntity.status(HttpStatus.CREATED).body(mapearParaDtoEnriquecido(salvo));
     }
 
     /**
@@ -205,5 +241,24 @@ public class PerfilEstudanteController {
             return perfilEstudanteService.findByCursoId(cursoId, pageable);
         }
         return perfilEstudanteService.findAll(pageable);
+    }
+
+    private PerfilEstudanteGetResponseDto mapearParaDtoEnriquecido(PerfilEstudante perfil) {
+        Curso curso = (perfil != null && perfil.getCursoId() != null)
+                ? perfilEstudanteService.buscarCursosPorIds(List.of(perfil.getCursoId())).get(perfil.getCursoId())
+                : null;
+        return mapearParaDtoEnriquecido(perfil, curso);
+    }
+
+    private PerfilEstudanteGetResponseDto mapearParaDtoEnriquecido(PerfilEstudante perfil, Curso curso) {
+        PerfilEstudanteGetResponseDto dto = objectMapperUtil.map(perfil, PerfilEstudanteGetResponseDto.class);
+        if (curso != null) {
+            String sigla = (curso.getSigla() != null && !curso.getSigla().isBlank())
+                    ? curso.getSigla().trim().toUpperCase(Locale.ROOT)
+                    : (curso.getCodigo() != null ? curso.getCodigo().trim().toUpperCase(Locale.ROOT) : null);
+            dto.setCursoSigla(sigla);
+            dto.setCursoNome(curso.getNome());
+        }
+        return dto;
     }
 }

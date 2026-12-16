@@ -7,6 +7,7 @@ import br.com.ifba.matricula.dto.ImportacaoLoteMatriculaResponseDto;
 import br.com.ifba.matricula.dto.MatriculaGetResponseDto;
 import br.com.ifba.matricula.dto.MatriculaPostRequestDto;
 import br.com.ifba.matricula.dto.MatriculaPutRequestDto;
+import br.com.ifba.matricula.dto.MinhaMatriculaResponseDto;
 import br.com.ifba.matricula.entity.Matricula;
 import br.com.ifba.matricula.service.ImportacaoLoteMatriculaResultado;
 import br.com.ifba.matricula.service.MatriculaIService;
@@ -30,6 +31,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Controlador REST para gerenciamento de matrículas N:N e importação transacional em lote
@@ -71,9 +76,30 @@ public class MatriculaController {
             matriculasPage = matriculaService.findAll(pageable);
         }
 
+        Set<Long> ofertaIds = matriculasPage.getContent().stream()
+                .map(Matricula::getOfertaDisciplinaId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        Map<Long, MatriculaIService.ResumoOfertaDisciplina> resumoPorOferta =
+                matriculaService.buscarResumoDisciplinasPorOfertaIds(ofertaIds);
+
         Page<MatriculaGetResponseDto> page = matriculasPage
-                .map(matricula -> objectMapperUtil.map(matricula, MatriculaGetResponseDto.class));
+                .map(matricula -> mapearParaDtoEnriquecido(matricula, resumoPorOferta.get(matricula.getOfertaDisciplinaId())));
         return ResponseEntity.status(HttpStatus.OK).body(page);
+    }
+
+    /**
+     * Lista as matrículas do estudante autenticado (derivado exclusivamente do JWT) enriquecidas
+     * com {@code ofertaDisciplinaId}, {@code codigoDisciplina}, {@code nomeDisciplina} e {@code diarioSuap}.
+     *
+     * @author Equipe SincronIF
+     * @apiNote Endpoint de autoatendimento para Materiais & IA e grade pessoal do estudante.
+     * @return ResponseEntity contendo lista de MinhaMatriculaResponseDto (200 OK).
+     */
+    @GetMapping(path = "/minhas", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<MinhaMatriculaResponseDto>> listarMinhasMatriculas() {
+        List<MinhaMatriculaResponseDto> minhas = matriculaService.listarMinhasMatriculas();
+        return ResponseEntity.status(HttpStatus.OK).body(minhas);
     }
 
     /**
@@ -87,8 +113,11 @@ public class MatriculaController {
     @GetMapping(path = "/findbyid/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<MatriculaGetResponseDto> findById(@PathVariable Long id) {
         Matricula matricula = matriculaService.findById(id);
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(objectMapperUtil.map(matricula, MatriculaGetResponseDto.class));
+        MatriculaIService.ResumoOfertaDisciplina resumo = matricula.getOfertaDisciplinaId() != null
+                ? matriculaService.buscarResumoDisciplinasPorOfertaIds(List.of(matricula.getOfertaDisciplinaId()))
+                        .get(matricula.getOfertaDisciplinaId())
+                : null;
+        return ResponseEntity.status(HttpStatus.OK).body(mapearParaDtoEnriquecido(matricula, resumo));
     }
 
     /**
@@ -220,5 +249,20 @@ public class MatriculaController {
                 resultado.totalPerfisEstudanteProvisionados()
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    private MatriculaGetResponseDto mapearParaDtoEnriquecido(
+            Matricula matricula,
+            MatriculaIService.ResumoOfertaDisciplina resumo) {
+        MatriculaGetResponseDto dto = objectMapperUtil.map(matricula, MatriculaGetResponseDto.class);
+        if (resumo != null) {
+            dto.setCodigoDisciplina(resumo.codigoDisciplina());
+            dto.setNomeDisciplina(resumo.nomeDisciplina());
+            dto.setDiarioSuap(resumo.diarioSuap());
+        } else {
+            dto.setNomeDisciplina(matricula.getDisciplinaNomeLocal());
+            dto.setDiarioSuap(matricula.getDiarioSuapLocal());
+        }
+        return dto;
     }
 }

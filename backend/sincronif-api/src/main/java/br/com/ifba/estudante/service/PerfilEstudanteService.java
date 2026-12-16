@@ -1,5 +1,6 @@
 package br.com.ifba.estudante.service;
 
+import br.com.ifba.curso.entity.Curso;
 import br.com.ifba.curso.repository.CursoRepository;
 import br.com.ifba.estudante.entity.PerfilEstudante;
 import br.com.ifba.estudante.repository.PerfilEstudanteRepository;
@@ -19,8 +20,15 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -154,52 +162,160 @@ public class PerfilEstudanteService implements PerfilEstudanteIService {
     }
 
     /**
-     * Retorna o perfil estudantil completo pertencente exclusivamente ao usuário autenticado.
+     * Retorna o perfil estudantil completo pertencente exclusivamente ao usuário autenticado,
+     * criando-o automaticamente (UPSERT) caso ainda não exista registro em {@code perfis_estudante}.
      *
      * @return Perfil estudantil do próprio usuário autenticado.
      */
+    @Transactional
     public PerfilEstudante buscarMeuPerfil() {
         Usuario autenticado = obterUsuarioAutenticadoAtivo();
-        return perfilEstudanteRepository.findByUsuarioId(autenticado.getId())
-                .orElseThrow(() -> new BusinessException(
-                        "Perfil estudantil não encontrado para o usuário autenticado."));
+        return obterOuCriarPerfilEstudante(autenticado, null);
     }
 
     /**
-     * Atualiza exclusivamente os dados pessoais e de rotina do próprio estudante autenticado,
-     * preservando intactos os vínculos institucionais (curso, turma, matrícula e flags administrativos).
+     * Atualiza (ou cria automaticamente via UPSERT) exclusivamente os dados pessoais e de rotina
+     * do próprio estudante autenticado, preservando intactos os vínculos institucionais
+     * (curso já vinculado, turma, matrícula e flags administrativos).
      *
      * @param dadosAtualizados Dados enviados pelo estudante autenticado.
-     * @return Perfil estudantil atualizado.
+     * @return Perfil estudantil persistido e atualizado.
      */
     @Transactional
     public PerfilEstudante atualizarMeuPerfil(PerfilEstudante dadosAtualizados) {
         Usuario autenticado = obterUsuarioAutenticadoAtivo();
-        PerfilEstudante existente = perfilEstudanteRepository.findByUsuarioId(autenticado.getId())
-                .orElseThrow(() -> new BusinessException(
-                        "Perfil estudantil não encontrado para o usuário autenticado."));
-
-        if (dadosAtualizados.getId() != null && !dadosAtualizados.getId().equals(existente.getId())) {
-            throw new BusinessException(
-                    "Acesso negado: o estudante só pode atualizar o próprio perfil estudantil.");
-        }
         if (dadosAtualizados.getUsuarioId() != null
+                && dadosAtualizados.getUsuarioId() > 0
                 && !dadosAtualizados.getUsuarioId().equals(autenticado.getId())) {
             throw new BusinessException(
                     "Acesso negado: o estudante só pode atualizar o próprio perfil estudantil.");
         }
 
-        existente.setCidadeResidencia(dadosAtualizados.getCidadeResidencia());
-        existente.setUtilizaTransporteIntermunicipal(dadosAtualizados.getUtilizaTransporteIntermunicipal());
-        existente.setTempoMedioDeslocamentoMin(dadosAtualizados.getTempoMedioDeslocamentoMin());
+        PerfilEstudante existente = obterOuCriarPerfilEstudante(autenticado, dadosAtualizados.getCursoId());
+
+        if (dadosAtualizados.getId() != null
+                && dadosAtualizados.getId() > 0
+                && !dadosAtualizados.getId().equals(existente.getId())) {
+            throw new BusinessException(
+                    "Acesso negado: o estudante só pode atualizar o próprio perfil estudantil.");
+        }
+
+        if (dadosAtualizados.getCidadeResidencia() != null && !dadosAtualizados.getCidadeResidencia().isBlank()) {
+            existente.setCidadeResidencia(dadosAtualizados.getCidadeResidencia());
+        }
+        if (dadosAtualizados.getUtilizaTransporteIntermunicipal() != null) {
+            existente.setUtilizaTransporteIntermunicipal(dadosAtualizados.getUtilizaTransporteIntermunicipal());
+        }
+        if (dadosAtualizados.getTempoMedioDeslocamentoMin() != null) {
+            existente.setTempoMedioDeslocamentoMin(dadosAtualizados.getTempoMedioDeslocamentoMin());
+        }
         existente.setHorarioSaidaCasa(dadosAtualizados.getHorarioSaidaCasa());
         existente.setMeioTransporte(dadosAtualizados.getMeioTransporte());
-        existente.setAcompanhamentoNapne(dadosAtualizados.getAcompanhamentoNapne());
-        existente.setJanelasEstudoJson(dadosAtualizados.getJanelasEstudoJson());
+        if (dadosAtualizados.getAcompanhamentoNapne() != null) {
+            existente.setAcompanhamentoNapne(dadosAtualizados.getAcompanhamentoNapne());
+        }
+        if (dadosAtualizados.getJanelasEstudoJson() != null) {
+            existente.setJanelasEstudoJson(dadosAtualizados.getJanelasEstudoJson());
+        }
 
         normalizarCampos(existente);
         log.info("Estudante atualizando próprio perfil estudantil ID: {}", existente.getId());
         return perfilEstudanteRepository.save(existente);
+    }
+
+    /**
+     * Busca em lote os cursos associados aos IDs informados para enriquecimento de DTOs sem N+1.
+     *
+     * @param cursoIds Coleção de identificadores de cursos.
+     * @return Mapa de cursoId para {@link Curso}.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, Curso> buscarCursosPorIds(Collection<Long> cursoIds) {
+        if (cursoIds == null || cursoIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Set<Long> idsLimpos = cursoIds.stream()
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+        if (idsLimpos.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, Curso> mapa = new HashMap<>();
+        for (Curso curso : cursoRepository.findAllById(idsLimpos)) {
+            mapa.put(curso.getId(), curso);
+        }
+        return mapa;
+    }
+
+    private PerfilEstudante obterOuCriarPerfilEstudante(Usuario autenticado, Long cursoIdSugerido) {
+        Optional<PerfilEstudante> existenteOpt = perfilEstudanteRepository.findByUsuarioId(autenticado.getId());
+        if (existenteOpt.isPresent()) {
+            return existenteOpt.get();
+        }
+
+        Long cursoId = resolverCursoPadraoParaUpsert(cursoIdSugerido);
+        PerfilEstudante novo = new PerfilEstudante();
+        novo.setUsuarioId(autenticado.getId());
+        novo.setCursoId(cursoId);
+        novo.setMatriculaSuap(gerarMatriculaProvisoriaUnica(autenticado.getId()));
+        novo.setSemestreIngresso(calcularSemestreCorrente());
+        novo.setSemestreAtual(1);
+        novo.setCidadeResidencia("Irecê");
+        novo.setUtilizaTransporteIntermunicipal(Boolean.FALSE);
+        novo.setTempoMedioDeslocamentoMin(15);
+        novo.setAcompanhamentoNapne(Boolean.FALSE);
+        novo.setEhRepresentanteTurma(Boolean.FALSE);
+        novo.setAtivo(Boolean.TRUE);
+
+        normalizarCampos(novo);
+        log.info("Criando automaticamente perfil estudantil (UPSERT) para usuarioId={} cursoId={}",
+                autenticado.getId(), cursoId);
+        return perfilEstudanteRepository.save(novo);
+    }
+
+    private Long resolverCursoPadraoParaUpsert(Long cursoIdSugerido) {
+        if (cursoIdSugerido != null && cursoIdSugerido > 0) {
+            Optional<Curso> sugerido = cursoRepository.findById(cursoIdSugerido)
+                    .filter(curso -> Boolean.TRUE.equals(curso.getAtivo()));
+            if (sugerido.isPresent()) {
+                return sugerido.get().getId();
+            }
+        }
+
+        Optional<Curso> cursoAds = cursoRepository.findBySiglaIgnoreCase("ADS")
+                .filter(curso -> Boolean.TRUE.equals(curso.getAtivo()));
+        if (cursoAds.isPresent()) {
+            return cursoAds.get().getId();
+        }
+
+        List<Curso> todos = cursoRepository.findAll();
+        return todos.stream()
+                .filter(curso -> Boolean.TRUE.equals(curso.getAtivo()))
+                .findFirst()
+                .or(() -> todos.stream().findFirst())
+                .map(Curso::getId)
+                .orElseThrow(() -> new BusinessException(
+                        "Nenhum curso ativo cadastrado no sistema para vincular ao perfil estudantil."));
+    }
+
+    private String gerarMatriculaProvisoriaUnica(Long usuarioId) {
+        String base = "EST-" + usuarioId;
+        if (!perfilEstudanteRepository.existsByMatriculaSuapIgnoreCase(base)) {
+            return base;
+        }
+        for (int tentativa = 1; tentativa <= 50; tentativa++) {
+            String candidato = (base + "-" + tentativa).toUpperCase(Locale.ROOT);
+            if (!perfilEstudanteRepository.existsByMatriculaSuapIgnoreCase(candidato)) {
+                return candidato;
+            }
+        }
+        return "EST-" + usuarioId + "-" + System.currentTimeMillis();
+    }
+
+    private String calcularSemestreCorrente() {
+        LocalDate hoje = LocalDate.now();
+        int semestre = hoje.getMonthValue() <= 6 ? 1 : 2;
+        return hoje.getYear() + "." + semestre;
     }
 
     @Override

@@ -48,18 +48,20 @@
   --agenda-cat-alerta: #D97706;
   --agenda-cat-alerta-soft: #FFEDD5;
   --agenda-cat-alerta-text: #B45309;
-  --agenda-cat-evento: #7C3AED;
-  --agenda-cat-evento-soft: #F3E8FF;
-  --agenda-cat-evento-text: #6D28D9;
+  --agenda-cat-evento: #C026D3;
+  --agenda-cat-evento-soft: #FAE8FF;
+  --agenda-cat-evento-text: #C026D3;
   --agenda-cat-cancelado: #DC2626;
   --agenda-cat-cancelado-soft: #FEE2E2;
   --agenda-cat-cancelado-text: #B91C1C;
 
-  /* Bordas de identificação por curso (ADS azul / MIND amarelo claro) */
-  --curso-ads-borda-forte: #2563EB;
-  --curso-ads-borda-suave: #93C5FD;
-  --curso-mind-borda-forte: #FACC15;
+  /* Bordas de identificação por curso (ADS azul bebê / MIND amarelo bebê) */
+  --curso-ads-borda-forte: #7DD3FC;
+  --curso-ads-borda-suave: #BAE6FD;
+  --curso-ads-borda-grade: #7DD3FC;
+  --curso-mind-borda-forte: #FAF089;
   --curso-mind-borda-suave: #FEF08A;
+  --curso-mind-borda-grade: #F6E05E;
 
   /* Verdes complementares IFBA e acentos sutis do Sertão */
   --green-ifba: #2F7D32;
@@ -132,18 +134,20 @@
   --agenda-cat-alerta: #F59E0B;
   --agenda-cat-alerta-soft: #3A2510;
   --agenda-cat-alerta-text: #FBBF24;
-  --agenda-cat-evento: #A78BFA;
-  --agenda-cat-evento-soft: #2B1F42;
-  --agenda-cat-evento-text: #C4B5FD;
+  --agenda-cat-evento: #E879F9;
+  --agenda-cat-evento-soft: #3B1242;
+  --agenda-cat-evento-text: #F0ABFC;
   --agenda-cat-cancelado: #F87171;
   --agenda-cat-cancelado-soft: #3D1A1A;
   --agenda-cat-cancelado-text: #FCA5A5;
 
-  /* Bordas de identificação por curso (ADS azul / MIND amarelo claro) */
-  --curso-ads-borda-forte: #60A5FA;
-  --curso-ads-borda-suave: rgba(96, 165, 250, 0.45);
-  --curso-mind-borda-forte: #FEF08A;
-  --curso-mind-borda-suave: rgba(254, 240, 138, 0.45);
+  /* Bordas de identificação por curso (ADS azul bebê / MIND amarelo bebê) */
+  --curso-ads-borda-forte: #7DD3FC;
+  --curso-ads-borda-suave: rgba(186, 230, 253, 0.35);
+  --curso-ads-borda-grade: rgba(125, 211, 252, 0.7);
+  --curso-mind-borda-forte: #FAF089;
+  --curso-mind-borda-suave: rgba(254, 240, 138, 0.35);
+  --curso-mind-borda-grade: rgba(246, 224, 94, 0.7);
 
   /* Verdes complementares IFBA e acentos sutis do Sertão */
   --green-ifba: #4CAF50;
@@ -216,18 +220,20 @@
   --agenda-cat-alerta: #FF9F1C;
   --agenda-cat-alerta-soft: #0A0A0A;
   --agenda-cat-alerta-text: #FFB703;
-  --agenda-cat-evento: #D8B4FE;
+  --agenda-cat-evento: #F0ABFC;
   --agenda-cat-evento-soft: #0A0A0A;
-  --agenda-cat-evento-text: #E9D5FF;
+  --agenda-cat-evento-text: #F5D0FE;
   --agenda-cat-cancelado: #FF4D4D;
   --agenda-cat-cancelado-soft: #0A0A0A;
   --agenda-cat-cancelado-text: #FF6B6B;
 
   /* Bordas de identificação por curso — WCAG AAA */
-  --curso-ads-borda-forte: #38BDF8;
-  --curso-ads-borda-suave: #38BDF8;
-  --curso-mind-borda-forte: #FEF08A;
-  --curso-mind-borda-suave: #FEF08A;
+  --curso-ads-borda-forte: #7DD3FC;
+  --curso-ads-borda-suave: #7DD3FC;
+  --curso-ads-borda-grade: #7DD3FC;
+  --curso-mind-borda-forte: #FAF089;
+  --curso-mind-borda-suave: #FAF089;
+  --curso-mind-borda-grade: #FAF089;
 
   /* Verdes de destaque e acentos do Sertão — WCAG AAA */
   --green-ifba: #A3FF12;
@@ -537,6 +543,170 @@
   [data-theme="alto-contraste"] .landing-backdrop-svg {
     opacity: 0 !important;
   }
+}
+
+/* ==========================================================================
+   Paleta dinâmica por curso EXCLUSIVA do painel do ESTUDANTE no Tema Claro.
+   Preserva 100% o tema verde para Docente/Coordenação/Admin/telas públicas
+   e mantém intactos os temas Escuro e Alto Contraste.
+   ========================================================================== */
+:root:not([data-theme="escuro"]):not([data-theme="alto-contraste"]) [data-student-course="ADS"] {
+  --bg-canvas: #EAF5FC;
+  --bg-page: #EAF5FC;
+  --bg-canvas-gradient: none;
+  --bg-surface: #FFFFFF;
+  --bg-surface-alt: #F0F9FF;
+  --bg-surface-muted: #F0F9FF;
+  --bg-surface-hover: #E0F2FE;
+
+  --color-primary: #0369A1;
+  --color-primary-hover: #0284C7;
+  --color-primary-active: #075985;
+  --color-secondary: #0284C7;
+  --color-sage-soft: #DCF0FC;
+  --text-on-primary: #FFFFFF;
+
+  --border-subtle: #BAE6FD;
+  --border-strong: #7DD3FC;
+  --focus-ring-color: #0369A1;
+
+  --student-accent-bg: #DCF0FC;
+  --student-accent-border: #7DD3FC;
+  --student-accent-text: #0C4A6E;
+}
+
+:root:not([data-theme="escuro"]):not([data-theme="alto-contraste"]) [data-student-course="MIND"] {
+  --bg-canvas: #FEFCE8;
+  --bg-page: #FEFCE8;
+  --bg-canvas-gradient: none;
+  --bg-surface: #FFFFFF;
+  --bg-surface-alt: #FEFDF2;
+  --bg-surface-muted: #FEFDF2;
+  --bg-surface-hover: #FEF9C3;
+
+  --color-primary: #A16207;
+  --color-primary-hover: #854D0E;
+  --color-primary-active: #713F12;
+  --color-secondary: #854D0E;
+  --color-sage-soft: #FEF9C3;
+  --text-on-primary: #FFFFFF;
+
+  --border-subtle: #FEF08A;
+  --border-strong: #FDE047;
+  --focus-ring-color: #A16207;
+
+  --student-accent-bg: #FEF9C3;
+  --student-accent-border: #FDE047;
+  --student-accent-text: #713F12;
+}
+
+:root:not([data-theme="escuro"]):not([data-theme="alto-contraste"]) [data-student-course="ADS"] .sincronif-nav-tab-active,
+:root:not([data-theme="escuro"]):not([data-theme="alto-contraste"]) [data-student-course="MIND"] .sincronif-nav-tab-active,
+:root:not([data-theme="escuro"]):not([data-theme="alto-contraste"]) [data-student-course="ADS"] .sincronif-welcome-banner,
+:root:not([data-theme="escuro"]):not([data-theme="alto-contraste"]) [data-student-course="MIND"] .sincronif-welcome-banner {
+  background-color: var(--student-accent-bg);
+  border-color: var(--student-accent-border);
+  color: var(--student-accent-text);
+}
+
+:root:not([data-theme="escuro"]):not([data-theme="alto-contraste"]) [data-student-course="ADS"] .sincronif-nav-tab-active .sincronif-nav-tab-icon,
+:root:not([data-theme="escuro"]):not([data-theme="alto-contraste"]) [data-student-course="MIND"] .sincronif-nav-tab-active .sincronif-nav-tab-icon,
+:root:not([data-theme="escuro"]):not([data-theme="alto-contraste"]) [data-student-course="ADS"] .sincronif-welcome-banner-icon,
+:root:not([data-theme="escuro"]):not([data-theme="alto-contraste"]) [data-student-course="MIND"] .sincronif-welcome-banner-icon {
+  color: var(--student-accent-text);
+}
+
+/* Selo discreto do curso do estudante na Minha Agenda (adaptado aos 3 temas) */
+.sincronif-student-course-chip {
+  background-color: var(--color-sage-soft);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="escuro"]):not([data-theme="alto-contraste"]) [data-student-course="ADS"] .sincronif-student-course-chip,
+:root:not([data-theme="escuro"]):not([data-theme="alto-contraste"]) [data-student-course="MIND"] .sincronif-student-course-chip {
+  background-color: var(--student-accent-bg);
+  border-color: var(--student-accent-border);
+  color: var(--student-accent-text);
+}
+
+[data-theme="escuro"] [data-student-course="ADS"] .sincronif-student-course-chip {
+  background-color: rgba(125, 211, 252, 0.14);
+  border-color: #7DD3FC;
+  color: #BAE6FD;
+}
+
+[data-theme="escuro"] [data-student-course="MIND"] .sincronif-student-course-chip {
+  background-color: rgba(250, 240, 137, 0.14);
+  border-color: #FAF089;
+  color: #FEF08A;
+}
+
+[data-theme="alto-contraste"] [data-student-course="ADS"] .sincronif-student-course-chip {
+  background-color: #0A0A0A;
+  border-color: #7DD3FC;
+  color: #7DD3FC;
+}
+
+[data-theme="alto-contraste"] [data-student-course="MIND"] .sincronif-student-course-chip {
+  background-color: #0A0A0A;
+  border-color: #FAF089;
+  color: #FAF089;
+}
+
+/* Cartões visuais de status na Linha do Tempo do Resumo do Dia (3 temas) */
+.sincronif-timeline-card-confirmada {
+  border: 1.5px solid #86EFAC;
+  border-left: 4px solid #16A34A;
+  background-color: #F0FDF4;
+}
+
+.sincronif-timeline-card-cancelada {
+  border: 1.5px solid #FCA5A5;
+  border-left: 4px solid #DC2626;
+  background-color: #FEF2F2;
+}
+
+.sincronif-timeline-card-pendente {
+  border: 1.5px solid #FDE68A;
+  border-left: 4px solid #D97706;
+  background-color: #FFFDF5;
+}
+
+[data-theme="escuro"] .sincronif-timeline-card-confirmada {
+  border-color: rgba(134, 239, 172, 0.35);
+  border-left-color: #22C55E;
+  background-color: rgba(22, 163, 74, 0.14);
+}
+
+[data-theme="escuro"] .sincronif-timeline-card-cancelada {
+  border-color: rgba(252, 165, 165, 0.35);
+  border-left-color: #F87171;
+  background-color: rgba(220, 38, 38, 0.14);
+}
+
+[data-theme="escuro"] .sincronif-timeline-card-pendente {
+  border-color: rgba(253, 230, 138, 0.35);
+  border-left-color: #F59E0B;
+  background-color: rgba(217, 119, 6, 0.12);
+}
+
+[data-theme="alto-contraste"] .sincronif-timeline-card-confirmada {
+  border-color: #A3FF12;
+  border-left-color: #A3FF12;
+  background-color: #0A0A0A;
+}
+
+[data-theme="alto-contraste"] .sincronif-timeline-card-cancelada {
+  border-color: #FF4D4D;
+  border-left-color: #FF4D4D;
+  background-color: #0A0A0A;
+}
+
+[data-theme="alto-contraste"] .sincronif-timeline-card-pendente {
+  border-color: #FFD600;
+  border-left-color: #FFD600;
+  background-color: #0A0A0A;
 }
 
 @media (prefers-reduced-motion: reduce) {

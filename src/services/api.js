@@ -249,6 +249,16 @@ export function listarAgendaPublicaMes(ano, mes, cursoCodigo) {
   );
 }
 
+// --- Minha Agenda Mensal Autenticada (escopo automático por perfil no servidor) ---
+export function listarMinhaAgendaMes(ano, mes, cursoCodigo) {
+  return apiRequest(
+    `/agenda/minha${montarQueryString({ ano, mes, cursoCodigo })}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
 // --- Autenticação ---
 export function autenticarUsuario(credenciais) {
   return apiRequest("/auth/login", {
@@ -389,11 +399,36 @@ export function listarDocentes({ page = 0, size = 100 } = {}) {
   });
 }
 
+export function listarDocentesAtivos() {
+  return apiRequest("/docentes", {
+    method: "GET",
+  });
+}
+
 export function listarOfertasDisciplina({ page = 0, size = 100, cursoId, periodoLetivoId } = {}) {
   return apiRequest(
     `/ofertas-disciplina/findall${montarQueryString({ page, size, cursoId, periodoLetivoId })}`,
     { method: "GET" }
   );
+}
+
+export function listarMinhasOfertasDisciplina() {
+  return apiRequest("/ofertas-disciplina/minhas", {
+    method: "GET",
+  });
+}
+
+export function listarMinhasMatriculas() {
+  return apiRequest("/matriculas/minhas", {
+    method: "GET",
+  });
+}
+
+export function alterarConcluidoEventoPessoal(id, concluido) {
+  return apiRequest(`/eventos-pessoais/${encodeURIComponent(id)}/concluido`, {
+    method: "PATCH",
+    body: JSON.stringify({ concluido: Boolean(concluido) }),
+  });
 }
 
 export function salvarOfertaDisciplina(ofertaPayload) {
@@ -537,6 +572,7 @@ const api = {
   obterTokenAutenticacao,
   apiRequest,
   listarAgendaPublicaMes,
+  listarMinhaAgendaMes,
   autenticarUsuario,
   registrarUsuario,
   autenticarComGoogle,
@@ -558,7 +594,11 @@ const api = {
   listarPeriodosLetivos,
   listarTurmasBase,
   listarDocentes,
+  listarDocentesAtivos,
   listarOfertasDisciplina,
+  listarMinhasOfertasDisciplina,
+  listarMinhasMatriculas,
+  alterarConcluidoEventoPessoal,
   salvarOfertaDisciplina,
   excluirOfertaDisciplina,
   gerarSessoesOferta,

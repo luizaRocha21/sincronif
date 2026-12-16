@@ -17,13 +17,16 @@ import {
 import { useAuth } from "../components/AuthContext.jsx";
 import MonthYearPicker from "../components/MonthYearPicker.jsx";
 import {
+  ehPerfilEstudantil,
   obterRotuloPapel,
+  obterSiglaCursoEstudante,
   resolverChavePapelMenu,
 } from "../components/AppShell.jsx";
 import {
   apiRequest,
   listarAgendaPublicaMes,
   listarCursos,
+  listarMinhaAgendaMes,
 } from "../services/api.js";
 
 const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -91,12 +94,17 @@ const TIPOS_ALERTA_PROVA = new Set([
 
 const STATUS_ALERTA = new Set(["PENDENTE", "EM_ALINHAMENTO", "REMARCADO"]);
 
-const TIPOS_ESTUDANTIS_OU_CANCELAMENTO = new Set([
-  "EVENTO_ESTUDANTIL",
-  "EVENTO_CURSO",
+const TIPOS_EVENTO_DA = new Set(["EVENTO_ESTUDANTIL", "EVENTO_CURSO"]);
+
+const TIPOS_CANCELAMENTO = new Set([
   "CANCELADA_DOCENTE",
   "CANCELADA_INSTITUCIONAL",
 ]);
+
+const PADRAO_TITULO_EVENTO_DA =
+  /\b(da\b|diret[óo]rio acad[êe]mico|palestra|roda de conversa|confraterniza[çc][ãa]o|encontro estudantil|semana acad[êe]mica|acolhimento|calourada)\b/i;
+
+const CURSOS_CONHECIDOS_BASE = new Set(["ADS", "MIND"]);
 
 function formatarIsoLocal(ano, mes, dia) {
   return `${String(ano).padStart(4, "0")}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
@@ -181,6 +189,20 @@ function gerarDiasSemanaDaData(dataIso) {
 function classificarEventoAgenda(evento) {
   const tipo = String(evento?.tipoEvento || "").toUpperCase();
   const status = String(evento?.status || "").toUpperCase();
+  const titulo = String(evento?.titulo || "");
+
+  if (
+    TIPOS_CANCELAMENTO.has(tipo) ||
+    status.includes("CANCELAD") ||
+    status === "NEGADA"
+  ) {
+    return {
+      rotulo: "Cancelamento",
+      classeMarcador: "bg-[var(--agenda-cat-cancelado)]",
+      classeFundo: "bg-[var(--agenda-cat-cancelado-soft)]",
+      classeTexto: "text-[var(--agenda-cat-cancelado-text)]",
+    };
+  }
 
   if (
     evento?.ehClassroom ||
@@ -198,28 +220,28 @@ function classificarEventoAgenda(evento) {
         status === "ENTREGUE"
           ? "bg-[var(--color-success-soft)]"
           : "bg-[var(--color-sage-soft)]",
+      classeTexto: "text-[var(--text-primary)]",
     };
   }
 
   if (
-    TIPOS_ESTUDANTIS_OU_CANCELAMENTO.has(tipo) ||
-    status.includes("CANCELAD") ||
-    status === "NEGADA"
+    TIPOS_EVENTO_DA.has(tipo) ||
+    (evento?.camada === "CAMADA_2B" && PADRAO_TITULO_EVENTO_DA.test(titulo))
   ) {
     return {
-      rotulo: status.includes("CANCELAD")
-        ? "Cancelamento"
-        : "Evento Estudantil / Curso",
-      classeMarcador: "bg-[var(--color-danger)]",
-      classeFundo: "bg-[var(--color-danger-soft)]",
+      rotulo: "Evento / DA",
+      classeMarcador: "bg-[var(--agenda-cat-evento)]",
+      classeFundo: "bg-[var(--agenda-cat-evento-soft)]",
+      classeTexto: "text-[var(--agenda-cat-evento-text)]",
     };
   }
 
   if (TIPOS_ALERTA_PROVA.has(tipo) || STATUS_ALERTA.has(status)) {
     return {
       rotulo: "Alerta / Prova",
-      classeMarcador: "bg-[var(--color-warning)]",
-      classeFundo: "bg-[var(--color-warning-soft)]",
+      classeMarcador: "bg-[var(--agenda-cat-alerta)]",
+      classeFundo: "bg-[var(--agenda-cat-alerta-soft)]",
+      classeTexto: "text-[var(--agenda-cat-alerta-text)]",
     };
   }
 
@@ -230,7 +252,51 @@ function classificarEventoAgenda(evento) {
         : "Confirmação / Institucional",
     classeMarcador: "bg-[var(--color-success)]",
     classeFundo: "bg-[var(--color-success-soft)]",
+    classeTexto: "text-[var(--text-primary)]",
   };
+}
+
+function filtrarEventosSeguroParaEstudante(
+  lista,
+  ehEstudante,
+  siglaCursoEstudante,
+  codigosCursosConhecidos
+) {
+  if (!ehEstudante || !siglaCursoEstudante) {
+    return lista;
+  }
+
+  const siglaEsperada = String(siglaCursoEstudante).trim().toUpperCase();
+  return lista.filter((evento) => {
+    if (!evento) {
+      return false;
+    }
+    const origem = String(evento.origem || "").toUpperCase();
+    const camada = String(evento.camada || "").toUpperCase();
+    if (
+      evento.ehClassroom ||
+      origem === "CLASSROOM" ||
+      origem === "PESSOAL" ||
+      camada === "CLASSROOM" ||
+      camada === "CAMADA_4"
+    ) {
+      return true;
+    }
+
+    const codigoEvento = String(evento.cursoCodigo || "")
+      .trim()
+      .toUpperCase();
+    if (!codigoEvento || codigoEvento === "CAMPUS" || codigoEvento === "PESSOAL") {
+      return true;
+    }
+    if (codigoEvento === siglaEsperada) {
+      return true;
+    }
+    if (codigosCursosConhecidos.has(codigoEvento)) {
+      return false;
+    }
+    return true;
+  });
 }
 
 function obterAtalhosPorPapel(chavePapel) {
@@ -358,18 +424,46 @@ export default function MinhaAgendaPage({ onNavegar }) {
     [chavePapel]
   );
 
+  const ehEstudante = ehPerfilEstudantil(usuario);
+  const siglaCursoSessao = obterSiglaCursoEstudante(usuario);
+
   const [ano, setAno] = useState(() => hoje.getFullYear());
   const [mes, setMes] = useState(() => hoje.getMonth() + 1);
   const [modoVisao, setModoVisao] = useState("mensal");
   const [diaSelecionado, setDiaSelecionado] = useState(() => obterHojeIso());
 
   const [cursosPermitidosOpcoes, setCursosPermitidosOpcoes] = useState([]);
+  const [codigosCursosConhecidos, setCodigosCursosConhecidos] = useState(
+    () => new Set(CURSOS_CONHECIDOS_BASE)
+  );
   const [cursoCodigoFiltro, setCursoCodigoFiltro] = useState("");
+  const [cursoSiglaAgendaApi, setCursoSiglaAgendaApi] = useState(null);
   const [filtroInicialResolvido, setFiltroInicialResolvido] = useState(false);
 
   const [eventos, setEventos] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
+
+  const siglaCursoEstudante = useMemo(() => {
+    if (!ehEstudante) {
+      return null;
+    }
+    if (siglaCursoSessao) {
+      return siglaCursoSessao;
+    }
+    if (cursoSiglaAgendaApi) {
+      return cursoSiglaAgendaApi;
+    }
+    if (cursosPermitidosOpcoes.length === 1) {
+      return cursosPermitidosOpcoes[0].codigo;
+    }
+    return null;
+  }, [
+    ehEstudante,
+    siglaCursoSessao,
+    cursoSiglaAgendaApi,
+    cursosPermitidosOpcoes,
+  ]);
 
   // Resolve cursos vinculados ao perfil do usuário para pré-filtrar a agenda
   useEffect(() => {
@@ -390,6 +484,16 @@ export default function MinhaAgendaPage({ onNavegar }) {
           : [];
 
         const cursosAtivos = todosCursos.filter((c) => c?.ativo !== false);
+        const conjuntoConhecidos = new Set(CURSOS_CONHECIDOS_BASE);
+        cursosAtivos.forEach((c) => {
+          const cod = String(c?.sigla || c?.codigo || "")
+            .trim()
+            .toUpperCase();
+          if (cod) {
+            conjuntoConhecidos.add(cod);
+          }
+        });
+
         const filtrados =
           ehSuperAdmin || idsPermitidos.length === 0
             ? cursosAtivos
@@ -408,8 +512,15 @@ export default function MinhaAgendaPage({ onNavegar }) {
           return;
         }
 
+        setCodigosCursosConhecidos(conjuntoConhecidos);
         setCursosPermitidosOpcoes(opcoes);
-        if (!ehSuperAdmin && opcoes.length === 1) {
+        if (ehEstudante) {
+          const siglaTravada =
+            siglaCursoSessao || (opcoes.length === 1 ? opcoes[0].codigo : "");
+          if (siglaTravada) {
+            setCursoCodigoFiltro(siglaTravada);
+          }
+        } else if (!ehSuperAdmin && opcoes.length === 1) {
           setCursoCodigoFiltro(opcoes[0].codigo);
         }
       } catch {
@@ -425,7 +536,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
     return () => {
       ativo = false;
     };
-  }, [usuario?.cursosPermitidos, chavePapel]);
+  }, [usuario?.cursosPermitidos, chavePapel, ehEstudante, siglaCursoSessao]);
 
   const carregarMinhaAgenda = useCallback(async () => {
     if (!filtroInicialResolvido) {
@@ -436,89 +547,142 @@ export default function MinhaAgendaPage({ onNavegar }) {
     setErro("");
 
     const prefixoMes = `${String(ano).padStart(4, "0")}-${String(mes).padStart(2, "0")}-`;
+    const filtroEfetivo = ehEstudante
+      ? siglaCursoEstudante || undefined
+      : cursoCodigoFiltro || undefined;
 
     try {
-      const [resPublica, resPessoal] = await Promise.allSettled([
-        listarAgendaPublicaMes(ano, mes, cursoCodigoFiltro || undefined),
-        apiRequest("/eventos-pessoais/findall?size=100", { method: "GET" }),
-      ]);
+      let listaCombinada = null;
+      let siglaRetornadaApi = null;
 
-      const listaCombinada = [];
-
-      if (resPublica.status === "fulfilled") {
-        const payload = resPublica.value;
-        const itensPublicos = Array.isArray(payload)
-          ? payload
-          : Array.isArray(payload?.eventos)
-          ? payload.eventos
-          : [];
-        listaCombinada.push(...itensPublicos);
-      } else {
-        throw resPublica.reason;
+      // Prioriza o endpoint autenticado /agenda/minha (escopo automático por matrículas/curso no servidor)
+      try {
+        const respostaAutenticada = await listarMinhaAgendaMes(
+          ano,
+          mes,
+          ehEstudante ? undefined : filtroEfetivo
+        );
+        if (respostaAutenticada && Array.isArray(respostaAutenticada.eventos)) {
+          siglaRetornadaApi = respostaAutenticada.cursoSigla
+            ? String(respostaAutenticada.cursoSigla).trim().toUpperCase()
+            : null;
+          if (siglaRetornadaApi) {
+            setCursoSiglaAgendaApi(siglaRetornadaApi);
+          }
+          listaCombinada = respostaAutenticada.eventos.map((item) => {
+            const ehClassroomItem =
+              Boolean(item?.ehClassroom) ||
+              String(item?.origem || "").toUpperCase() === "CLASSROOM" ||
+              String(item?.tipoEvento || "").toUpperCase() === "CLASSROOM";
+            return {
+              ...item,
+              camada: ehClassroomItem ? "CLASSROOM" : item?.camada,
+              ehClassroom: ehClassroomItem,
+            };
+          });
+        }
+      } catch (errAgendaAuth) {
+        if (errAgendaAuth?.status === 401 || errAgendaAuth?.status === 403) {
+          throw errAgendaAuth;
+        }
+        // Fallback compatível caso o servidor ainda não exponha /agenda/minha
       }
 
-      if (resPessoal.status === "fulfilled") {
-        const listaPessoal = Array.isArray(resPessoal.value?.content)
-          ? resPessoal.value.content
-          : Array.isArray(resPessoal.value)
-          ? resPessoal.value
-          : [];
+      if (listaCombinada === null) {
+        const [resPublica, resPessoal] = await Promise.allSettled([
+          listarAgendaPublicaMes(ano, mes, filtroEfetivo),
+          apiRequest("/eventos-pessoais/findall?size=100", { method: "GET" }),
+        ]);
 
-        listaPessoal.forEach((item) => {
-          const dataIso = item?.data_evento || item?.dataEvento;
-          if (!dataIso || !String(dataIso).startsWith(prefixoMes)) {
-            return;
-          }
-          const horaInicio = item?.hora_inicio || item?.horaInicio || "";
-          const ehClassroom =
-            String(item?.origem || "").toUpperCase() === "CLASSROOM" ||
-            String(item?.categoria || "").toUpperCase() === "CLASSROOM";
+        listaCombinada = [];
 
-          if (ehClassroom) {
-            const statusEntrega = String(
-              item?.status_entrega ||
-                item?.statusEntrega ||
-                (item?.concluido ? "ENTREGUE" : "PENDENTE")
-            ).toUpperCase();
-            const materiaNome = item?.materia_nome || item?.materiaNome || null;
-            const linkClassroom =
-              item?.link_classroom || item?.linkClassroom || null;
+        if (resPublica.status === "fulfilled") {
+          const payload = resPublica.value;
+          const itensPublicos = Array.isArray(payload)
+            ? payload
+            : Array.isArray(payload?.eventos)
+            ? payload.eventos
+            : [];
+          listaCombinada.push(...itensPublicos);
+        } else {
+          throw resPublica.reason;
+        }
+
+        if (resPessoal.status === "fulfilled") {
+          const listaPessoal = Array.isArray(resPessoal.value?.content)
+            ? resPessoal.value.content
+            : Array.isArray(resPessoal.value)
+            ? resPessoal.value
+            : [];
+
+          listaPessoal.forEach((item) => {
+            const dataIso = item?.data_evento || item?.dataEvento;
+            if (!dataIso || !String(dataIso).startsWith(prefixoMes)) {
+              return;
+            }
+            const horaInicio = item?.hora_inicio || item?.horaInicio || "";
+            const ehClassroom =
+              String(item?.origem || "").toUpperCase() === "CLASSROOM" ||
+              String(item?.categoria || "").toUpperCase() === "CLASSROOM";
+
+            if (ehClassroom) {
+              const statusEntrega = String(
+                item?.status_entrega ||
+                  item?.statusEntrega ||
+                  (item?.concluido ? "ENTREGUE" : "PENDENTE")
+              ).toUpperCase();
+              const materiaNome =
+                item?.materia_nome || item?.materiaNome || null;
+              const linkClassroom =
+                item?.link_classroom || item?.linkClassroom || null;
+
+              listaCombinada.push({
+                id: `classroom-${item.id}`,
+                titulo: item.titulo || "Atividade do Classroom",
+                dataEvento: dataIso,
+                tipoEvento: "CLASSROOM",
+                camada: "CLASSROOM",
+                origem: "CLASSROOM",
+                ehClassroom: true,
+                status: statusEntrega,
+                cursoCodigo: materiaNome || "Classroom",
+                cursoNome: materiaNome,
+                materiaNome,
+                linkClassroom,
+                faixaHorarioCodigo: horaInicio
+                  ? String(horaInicio).slice(0, 5)
+                  : null,
+              });
+              return;
+            }
 
             listaCombinada.push({
-              id: `classroom-${item.id}`,
-              titulo: item.titulo || "Atividade do Classroom",
+              id: `pessoal-${item.id}`,
+              titulo: item.titulo || "Compromisso pessoal",
               dataEvento: dataIso,
-              tipoEvento: "CLASSROOM",
-              camada: "CLASSROOM",
-              origem: "CLASSROOM",
-              ehClassroom: true,
-              status: statusEntrega,
-              cursoCodigo: materiaNome || "Classroom",
-              cursoNome: materiaNome,
-              materiaNome,
-              linkClassroom,
+              tipoEvento: item.categoria || "PESSOAL",
+              camada: "CAMADA_4",
+              origem: "PESSOAL",
+              status: "PESSOAL",
+              cursoCodigo: "Pessoal",
+              cursoNome: null,
               faixaHorarioCodigo: horaInicio
                 ? String(horaInicio).slice(0, 5)
                 : null,
             });
-            return;
-          }
-
-          listaCombinada.push({
-            id: `pessoal-${item.id}`,
-            titulo: item.titulo || "Compromisso pessoal",
-            dataEvento: dataIso,
-            tipoEvento: item.categoria || "PESSOAL",
-            camada: "CAMADA_4",
-            status: "PESSOAL",
-            cursoCodigo: "Pessoal",
-            cursoNome: null,
-            faixaHorarioCodigo: horaInicio ? String(horaInicio).slice(0, 5) : null,
           });
-        });
+        }
       }
 
-      setEventos(listaCombinada);
+      const siglaProtecao = siglaRetornadaApi || siglaCursoEstudante;
+      const listaProtegida = filtrarEventosSeguroParaEstudante(
+        listaCombinada,
+        ehEstudante,
+        siglaProtecao,
+        codigosCursosConhecidos
+      );
+
+      setEventos(listaProtegida);
     } catch (err) {
       setEventos([]);
       setErro(
@@ -528,7 +692,15 @@ export default function MinhaAgendaPage({ onNavegar }) {
     } finally {
       setCarregando(false);
     }
-  }, [ano, mes, cursoCodigoFiltro, filtroInicialResolvido]);
+  }, [
+    ano,
+    mes,
+    cursoCodigoFiltro,
+    filtroInicialResolvido,
+    ehEstudante,
+    siglaCursoEstudante,
+    codigosCursosConhecidos,
+  ]);
 
   useEffect(() => {
     carregarMinhaAgenda();
@@ -608,11 +780,17 @@ export default function MinhaAgendaPage({ onNavegar }) {
   return (
     <div className="space-y-6">
       {/* Cabeçalho contextual da Minha Agenda */}
-      <section className="flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-5 lg:flex-row lg:items-end lg:justify-between">
+      <section className="flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-5">
         <div>
           <p className="text-xs font-semibold text-[var(--color-primary)]">
             IFBA Campus Irecê · {rotuloPapel}
-            {cursoCodigoFiltro ? ` · ${cursoCodigoFiltro}` : ""}
+            {ehEstudante
+              ? siglaCursoEstudante
+                ? ` · ${siglaCursoEstudante}`
+                : ""
+              : cursoCodigoFiltro
+              ? ` · ${cursoCodigoFiltro}`
+              : ""}
           </p>
           <h1 className="mt-1 font-[var(--font-display)] text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
             Minha Agenda do IFBA
@@ -623,31 +801,38 @@ export default function MinhaAgendaPage({ onNavegar }) {
           </p>
         </div>
 
-        {/* Legenda semântica */}
+        {/* Legenda semântica padronizada com a Agenda Pública */}
         <div
           aria-label="Legenda de cores da agenda"
-          className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-[var(--text-secondary)]"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-3.5 py-2.5 text-[12.5px] font-medium text-[var(--text-primary)] shadow-[var(--shadow-surface)]"
         >
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
             <span
               aria-hidden="true"
-              className="h-2.5 w-2.5 rounded-xs bg-[var(--color-success)]"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-success)]"
             />
             <span>Confirmações / Institucional</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
             <span
               aria-hidden="true"
-              className="h-2.5 w-2.5 rounded-xs bg-[var(--color-warning)]"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-alerta)]"
             />
             <span>Alertas / Provas</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
             <span
               aria-hidden="true"
-              className="h-2.5 w-2.5 rounded-xs bg-[var(--color-danger)]"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-evento)]"
             />
-            <span>Eventos / Cancelamentos</span>
+            <span>Eventos / DA</span>
+          </span>
+          <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-cancelado)]"
+            />
+            <span>Cancelamentos</span>
           </span>
         </div>
       </section>
@@ -694,41 +879,53 @@ export default function MinhaAgendaPage({ onNavegar }) {
             </button>
           </div>
 
-          {/* Filtro por curso quando o usuário possui acesso a mais de um curso */}
-          {cursosPermitidosOpcoes.length > 1 && (
-            <div
-              role="group"
-              aria-label="Filtrar agenda por curso"
-              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-1"
-            >
-              <button
-                type="button"
-                onClick={() => tratarSelecionarCursoFiltro("")}
-                aria-pressed={cursoCodigoFiltro === ""}
-                className={`min-h-[34px] whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
-                  cursoCodigoFiltro === ""
-                    ? "bg-[var(--color-primary)] text-[var(--text-on-primary)]"
-                    : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
-                }`}
+          {/* Estudante: exibe selo discreto do curso; Docente/Coordenação/Admin: seletor de cursos */}
+          {ehEstudante ? (
+            siglaCursoEstudante && (
+              <span
+                aria-label={`Curso vinculado: ${siglaCursoEstudante}`}
+                className="sincronif-student-course-chip inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold"
               >
-                Todos
-              </button>
-              {cursosPermitidosOpcoes.map((curso) => (
+                <GraduationCap aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                <span>{siglaCursoEstudante}</span>
+              </span>
+            )
+          ) : (
+            cursosPermitidosOpcoes.length > 1 && (
+              <div
+                role="group"
+                aria-label="Filtrar agenda por curso"
+                className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-1"
+              >
                 <button
-                  key={curso.codigo}
                   type="button"
-                  onClick={() => tratarSelecionarCursoFiltro(curso.codigo)}
-                  aria-pressed={cursoCodigoFiltro === curso.codigo}
+                  onClick={() => tratarSelecionarCursoFiltro("")}
+                  aria-pressed={cursoCodigoFiltro === ""}
                   className={`min-h-[34px] whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
-                    cursoCodigoFiltro === curso.codigo
+                    cursoCodigoFiltro === ""
                       ? "bg-[var(--color-primary)] text-[var(--text-on-primary)]"
                       : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
                   }`}
                 >
-                  {curso.rotulo}
+                  Todos
                 </button>
-              ))}
-            </div>
+                {cursosPermitidosOpcoes.map((curso) => (
+                  <button
+                    key={curso.codigo}
+                    type="button"
+                    onClick={() => tratarSelecionarCursoFiltro(curso.codigo)}
+                    aria-pressed={cursoCodigoFiltro === curso.codigo}
+                    className={`min-h-[34px] whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+                      cursoCodigoFiltro === curso.codigo
+                        ? "bg-[var(--color-primary)] text-[var(--text-on-primary)]"
+                        : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+                    }`}
+                  >
+                    {curso.rotulo}
+                  </button>
+                ))}
+              </div>
+            )
           )}
 
           <button
@@ -1012,17 +1209,19 @@ export default function MinhaAgendaPage({ onNavegar }) {
                 return (
                   <li key={evento.id} className="py-3.5 first:pt-0 last:pb-0">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold">
                         <span
                           aria-hidden="true"
-                          className={`h-2.5 w-2.5 rounded-xs ${cat.classeMarcador}`}
+                          className={`h-2.5 w-2.5 rounded-full ${cat.classeMarcador}`}
                         />
                         {evento.ehClassroom ? (
                           <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--color-sage-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]">
                             Classroom
                           </span>
                         ) : (
-                          <span>{cat.rotulo}</span>
+                          <span className={cat.classeTexto || "text-[var(--text-primary)]"}>
+                            {cat.rotulo}
+                          </span>
                         )}
                       </span>
 

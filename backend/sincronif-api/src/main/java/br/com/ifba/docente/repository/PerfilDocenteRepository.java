@@ -4,6 +4,7 @@ import br.com.ifba.docente.entity.PerfilDocente;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -13,6 +14,8 @@ import java.util.Optional;
  */
 @Repository
 public interface PerfilDocenteRepository extends JpaRepository<PerfilDocente, Long> {
+
+    List<PerfilDocente> findByAtivoTrue();
 
     Optional<PerfilDocente> findByUsuarioId(Long usuarioId);
 

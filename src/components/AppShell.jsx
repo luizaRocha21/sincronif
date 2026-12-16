@@ -97,6 +97,29 @@ export function validarViewPermitida(
   return menus.some((item) => item.id === viewId);
 }
 
+const PAPEIS_ESTUDANTIS_PAINEL = new Set([
+  "ESTUDANTE",
+  "REPRESENTANTE_TURMA",
+  "MEMBRO_DA",
+]);
+
+const CURSOS_TEMA_ESTUDANTE = new Set(["ADS", "MIND"]);
+
+export function ehPerfilEstudantil(usuario) {
+  const papel = String(usuario?.papelPrincipal || "").toUpperCase();
+  return PAPEIS_ESTUDANTIS_PAINEL.has(papel);
+}
+
+export function obterSiglaCursoEstudante(usuario) {
+  if (!ehPerfilEstudantil(usuario)) {
+    return null;
+  }
+  const sigla = String(usuario?.cursoSigla || usuario?.curso_sigla || "")
+    .trim()
+    .toUpperCase();
+  return sigla || null;
+}
+
 /**
  * Layout autenticado (AppShell) do SincronIF com RBAC visual estrito,
  * ThemeSwitcher obrigatório no cabeçalho e navegação responsiva para desktop e mobile.
@@ -120,6 +143,20 @@ export default function AppShell({
 
   const itensMenu = obterMenusPorPapel(papelPrincipal, possuiMandatoDa);
   const nomeUsuario = usuario?.nomeCompleto || usuario?.login || "Usuário";
+  const ehEstudante = ehPerfilEstudantil(usuario);
+  const siglaCursoEstudante = obterSiglaCursoEstudante(usuario);
+  const cidadeEstudante = ehEstudante
+    ? String(usuario?.cidadeResidencia || usuario?.cidade_residencia || "").trim()
+    : "";
+  const subtituloPerfil = ehEstudante
+    ? [rotuloPapel, siglaCursoEstudante, cidadeEstudante]
+        .filter(Boolean)
+        .join(" · ")
+    : rotuloPapel;
+  const atributoCursoEstudante =
+    siglaCursoEstudante && CURSOS_TEMA_ESTUDANTE.has(siglaCursoEstudante)
+      ? siglaCursoEstudante
+      : undefined;
 
   function tratarSelecionarItem(idView) {
     setMenuMobileAberto(false);
@@ -144,7 +181,10 @@ export default function AppShell({
   }
 
   return (
-    <div className="app-canvas-bg flex min-h-screen flex-col text-[var(--text-primary)]">
+    <div
+      data-student-course={atributoCursoEstudante}
+      className="app-canvas-bg flex min-h-screen flex-col text-[var(--text-primary)]"
+    >
       {/* Cabeçalho principal autenticado */}
       <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
@@ -195,15 +235,15 @@ export default function AppShell({
                   aria-current={ativo ? "page" : undefined}
                   className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors duration-150 ${
                     ativo
-                      ? "bg-[var(--color-sage-soft)] font-semibold text-[var(--text-primary)]"
-                      : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]"
+                      ? "sincronif-nav-tab-active border border-transparent bg-[var(--color-sage-soft)] font-semibold text-[var(--text-primary)]"
+                      : "border border-transparent font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   <Icone
                     aria-hidden="true"
                     className={`h-4 w-4 shrink-0 ${
                       ativo
-                        ? "text-[var(--color-primary)]"
+                        ? "sincronif-nav-tab-icon text-[var(--color-primary)]"
                         : "text-[var(--text-muted)]"
                     }`}
                   />
@@ -216,11 +256,11 @@ export default function AppShell({
           {/* Identificação do usuário + selo do papel + ThemeSwitcher + Sair */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <div className="hidden text-right md:block">
-              <p className="max-w-[170px] truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">
+              <p className="max-w-[220px] truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">
                 {nomeUsuario}
               </p>
-              <p className="text-xs font-medium text-[var(--color-primary)]">
-                {rotuloPapel}
+              <p className="max-w-[220px] truncate text-xs font-medium text-[var(--color-primary)]">
+                {subtituloPerfil}
               </p>
             </div>
 
@@ -244,12 +284,12 @@ export default function AppShell({
             id="sincronif-menu-mobile"
             className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 lg:hidden"
           >
-            <div className="mb-3 flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5 text-sm">
+            <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5 text-sm">
               <span className="truncate font-semibold text-[var(--text-primary)]">
                 {nomeUsuario}
               </span>
               <span className="shrink-0 text-xs font-semibold text-[var(--color-primary)]">
-                {rotuloPapel}
+                {subtituloPerfil}
               </span>
             </div>
 
@@ -265,15 +305,15 @@ export default function AppShell({
                     aria-current={ativo ? "page" : undefined}
                     className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150 ${
                       ativo
-                        ? "bg-[var(--color-sage-soft)] font-semibold text-[var(--text-primary)]"
-                        : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]"
+                        ? "sincronif-nav-tab-active border border-transparent bg-[var(--color-sage-soft)] font-semibold text-[var(--text-primary)]"
+                        : "border border-transparent font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--text-primary)]"
                     }`}
                   >
                     <Icone
                       aria-hidden="true"
                       className={`h-4 w-4 shrink-0 ${
                         ativo
-                          ? "text-[var(--color-primary)]"
+                          ? "sincronif-nav-tab-icon text-[var(--color-primary)]"
                           : "text-[var(--text-muted)]"
                       }`}
                     />

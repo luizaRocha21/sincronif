@@ -101,14 +101,15 @@ public class AuthController {
     }
 
     /**
-     * Valida o token Bearer enviado no cabeçalho Authorization e retorna escopos vigentes.
+     * Valida o token Bearer enviado no cabeçalho Authorization e retorna dados do usuário autenticado,
+     * curso estudantil vinculado (quando houver) e escopos vigentes.
      *
      * @author Equipe SincronIF
-     * @apiNote Criado na versão 1.0
+     * @apiNote Criado na versão 1.0 (rotas /auth/validar e /auth/me)
      * @param authorizationHeader Cabeçalho HTTP Authorization no formato Bearer.
      * @return ResponseEntity contendo TokenValidacaoResponseDto (200 OK).
      */
-    @GetMapping(path = "/validar", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(path = {"/validar", "/me"}, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<TokenValidacaoResponseDto> validar(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) final String authorizationHeader) {
         final TokenValidacaoResponseDto response = authService.validarTokenBearer(authorizationHeader);

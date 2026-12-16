@@ -6,6 +6,8 @@ import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.infrastructure.security.AuthContextHolder;
 import br.com.ifba.infrastructure.security.JwtService;
+import br.com.ifba.pessoal.dto.EventoPessoalAtualizarPorIdRequestDto;
+import br.com.ifba.pessoal.dto.EventoPessoalConcluidoPatchRequestDto;
 import br.com.ifba.pessoal.dto.EventoPessoalGetResponseDto;
 import br.com.ifba.pessoal.dto.EventoPessoalPostRequestDto;
 import br.com.ifba.pessoal.dto.EventoPessoalPutRequestDto;
@@ -26,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -167,6 +170,60 @@ public class EventoPessoalController {
         EventoPessoal entidade = objectMapperUtil.map(dto, EventoPessoal.class);
         eventoPessoalService.update(entidade, usuarioAutenticadoId);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+
+    /**
+     * Atualiza um evento pessoal existente informando o identificador diretamente na rota,
+     * aceitando horários opcionais vazios ou nulos sem erro de JSON malformado.
+     *
+     * @author Equipe SincronIF
+     * @apiNote Rota RESTful complementar isolada por usuário autenticado via JWT.
+     * @param authorizationHeader Cabeçalho HTTP Authorization no padrão Bearer.
+     * @param id Identificador do evento pessoal.
+     * @param dto Dados atualizados do evento pessoal.
+     * @return ResponseEntity sem conteúdo (204 No Content).
+     */
+    @PutMapping(
+            path = "/{id}",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<Void> updatePorId(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
+            @PathVariable("id") Long id,
+            @RequestBody @Valid EventoPessoalAtualizarPorIdRequestDto dto) {
+        Long usuarioAutenticadoId = extrairUsuarioAutenticadoId(authorizationHeader);
+        EventoPessoal entidade = objectMapperUtil.map(dto, EventoPessoal.class);
+        entidade.setId(id);
+        eventoPessoalService.update(entidade, usuarioAutenticadoId);
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+
+    /**
+     * Alterna o indicador {@code concluido} de qualquer evento pessoal pertencente ao usuário
+     * autenticado — incluindo Marcos de TCC e eventos com {@code editavel = false} ou
+     * {@code geradoPorIa = true}.
+     *
+     * @author Equipe SincronIF
+     * @apiNote Endpoint dedicado PATCH validando apenas a titularidade do evento via JWT.
+     * @param authorizationHeader Cabeçalho HTTP Authorization no padrão Bearer.
+     * @param id Identificador do evento pessoal.
+     * @param dto Payload simples contendo {@code concluido} (true/false).
+     * @return ResponseEntity contendo EventoPessoalGetResponseDto atualizado (200 OK).
+     */
+    @PatchMapping(
+            path = "/{id}/concluido",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<EventoPessoalGetResponseDto> alterarConcluido(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
+            @PathVariable("id") Long id,
+            @RequestBody @Valid EventoPessoalConcluidoPatchRequestDto dto) {
+        Long usuarioAutenticadoId = extrairUsuarioAutenticadoId(authorizationHeader);
+        EventoPessoal atualizado = eventoPessoalService.alterarConcluido(
+                id, dto.getConcluido(), usuarioAutenticadoId);
+        return ResponseEntity.status(HttpStatus.OK).body(mapearEventoPessoalParaDto(atualizado));
     }
 
     /**

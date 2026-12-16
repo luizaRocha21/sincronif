@@ -61,6 +61,29 @@ const STATUS_DESCRICAO = {
   LIBERADA_ACORDO: { rotulo: "Liberada por acordo", classe: "text-[var(--text-muted)]", ponto: "bg-[var(--color-sage)]", ativaPresencial: false },
 };
 
+function classeCartaoStatusSessao(status) {
+  if (
+    status === "CONFIRMADA" ||
+    status === "REPOSICAO" ||
+    status === "ANTECIPACAO"
+  ) {
+    return "sincronif-timeline-card-confirmada";
+  }
+  if (
+    status === "NEGADA" ||
+    status === "CANCELADA_DOCENTE" ||
+    status === "CANCELADA_INSTITUCIONAL" ||
+    status === "ASSINCRONA" ||
+    status === "LIBERADA_ACORDO"
+  ) {
+    return "sincronif-timeline-card-cancelada";
+  }
+  if (status === "PENDENTE") {
+    return "sincronif-timeline-card-pendente";
+  }
+  return "border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]";
+}
+
 function classeLarguraBarra(porcentagem) {
   if (porcentagem <= 0) return "w-0";
   if (porcentagem <= 20) return "w-1/6";
@@ -429,7 +452,8 @@ export default function ResumoDiaEstudante() {
             Linha do Tempo do Turno Noturno
           </h2>
           <p className="text-sm text-[var(--text-muted)]">
-            Faixas oficiais do IFBA Campus Irecê com intervalo institucional.
+            Acompanhe seus horários de hoje e confirme rapidamente quais aulas
+            vão acontecer antes de sair de casa.
           </p>
         </div>
 
@@ -489,21 +513,31 @@ export default function ResumoDiaEstudante() {
                         classe: "text-[var(--text-secondary)]",
                         ponto: "bg-[var(--color-sage)]",
                       };
+                      const tituloDisciplina = disciplina
+                        ? `${disciplina.sigla || disciplina.codigo || ""} — ${disciplina.nome}`.replace(
+                            /^ — /,
+                            ""
+                          )
+                        : oferta?.codigoDisciplina && oferta?.nomeDisciplina
+                        ? `${oferta.codigoDisciplina} — ${oferta.nomeDisciplina}`
+                        : oferta?.nomeDisciplina || oferta?.disciplinaNome
+                        ? oferta.nomeDisciplina || oferta.disciplinaNome
+                        : oferta?.diario_suap
+                        ? `Diário ${oferta.diario_suap}`
+                        : `Sessão #${sessao.id}`;
 
                       return (
                         <div
                           key={sessao.id}
-                          className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+                          className={`rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 transition-colors ${classeCartaoStatusSessao(
+                            sessao.status
+                          )}`}
                         >
                           <div>
                             <p className="text-sm font-semibold text-[var(--text-primary)]">
-                              {disciplina
-                                ? `${disciplina.sigla} — ${disciplina.nome}`
-                                : oferta?.diario_suap
-                                ? `Diário ${oferta.diario_suap}`
-                                : `Sessão #${sessao.id}`}
+                              {tituloDisciplina}
                             </p>
-                            <p className="text-xs text-[var(--text-muted)]">
+                            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                               {sessao.sala_utilizada
                                 ? `Sala ${sessao.sala_utilizada}`
                                 : "Sala padrão do bloco"}

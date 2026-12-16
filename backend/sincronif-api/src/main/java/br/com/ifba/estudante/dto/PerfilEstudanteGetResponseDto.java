@@ -28,6 +28,12 @@ public class PerfilEstudanteGetResponseDto {
     @JsonProperty("cursoId")
     private Long cursoId;
 
+    @JsonProperty("cursoSigla")
+    private String cursoSigla;
+
+    @JsonProperty("cursoNome")
+    private String cursoNome;
+
     @JsonProperty("turmaBaseId")
     private Long turmaBaseId;
 

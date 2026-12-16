@@ -59,9 +59,33 @@ public class OfertaDisciplinaGetResponseDto {
     @JsonProperty("ativa")
     private Boolean ativa;
 
+    @JsonProperty("codigoDisciplina")
+    private String codigoDisciplina;
+
+    @JsonProperty("siglaDisciplina")
+    private String siglaDisciplina;
+
+    @JsonProperty("nomeDisciplina")
+    private String nomeDisciplina;
+
     @JsonProperty("criado_em")
     private OffsetDateTime criadoEm;
 
     @JsonProperty("atualizado_em")
     private OffsetDateTime atualizadoEm;
+
+    @JsonProperty("ofertaDisciplinaId")
+    public Long getOfertaDisciplinaId() {
+        return this.id;
+    }
+
+    @JsonProperty("disciplinaNome")
+    public String getDisciplinaNome() {
+        return this.nomeDisciplina;
+    }
+
+    @JsonProperty("diarioSuap")
+    public String getDiarioSuapCamel() {
+        return this.diarioSuap;
+    }
 }

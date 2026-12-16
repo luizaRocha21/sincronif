@@ -1,5 +1,6 @@
 package br.com.ifba.docente.controller;
 
+import br.com.ifba.docente.dto.DocenteResumoResponseDto;
 import br.com.ifba.docente.dto.PerfilDocenteGetResponseDto;
 import br.com.ifba.docente.dto.PerfilDocentePostRequestDto;
 import br.com.ifba.docente.dto.PerfilDocentePutRequestDto;
@@ -22,6 +23,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 /**
  * Controlador REST para gerenciamento de perfis docentes (sem exposição de credenciais externas - padrão PRG04).
  *
@@ -36,6 +42,21 @@ public class PerfilDocenteController {
     private final ObjectMapperUtil objectMapperUtil;
 
     /**
+     * Lista todos os docentes ativos cadastrados no sistema (id, usuarioId, nomeCompleto, titulacao,
+     * areaAtuacao) ordenados alfabeticamente por nome — acessível por estudantes autenticados para
+     * seleção de orientador de TCC.
+     *
+     * @author Equipe SincronIF
+     * @apiNote Rota GET acessível por qualquer usuário autenticado (incluindo ESTUDANTE e MEMBRO_DA).
+     * @return ResponseEntity contendo lista de DocenteResumoResponseDto ordenada por nome (200 OK).
+     */
+    @GetMapping(path = {"", "/ativos"}, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<DocenteResumoResponseDto>> listarAtivosOrdenadosPorNome() {
+        List<DocenteResumoResponseDto> docentes = perfilDocenteService.listarDocentesAtivosOrdenadosPorNome();
+        return ResponseEntity.status(HttpStatus.OK).body(docentes);
+    }
+
+    /**
      * Lista perfis docentes de forma paginada sem expor credenciais externas.
      *
      * @author Equipe SincronIF
@@ -45,8 +66,18 @@ public class PerfilDocenteController {
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Page<PerfilDocenteGetResponseDto>> findAll(Pageable pageable) {
-        Page<PerfilDocenteGetResponseDto> page = perfilDocenteService.findAll(pageable)
-                .map(docente -> objectMapperUtil.map(docente, PerfilDocenteGetResponseDto.class));
+        Page<PerfilDocente> docentesPage = perfilDocenteService.findAll(pageable);
+        Set<Long> usuarioIds = docentesPage.getContent().stream()
+                .map(PerfilDocente::getUsuarioId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        Map<Long, String> nomesPorUsuarioId = perfilDocenteService.buscarNomesUsuariosPorIds(usuarioIds);
+
+        Page<PerfilDocenteGetResponseDto> page = docentesPage.map(docente -> {
+            PerfilDocenteGetResponseDto dto = objectMapperUtil.map(docente, PerfilDocenteGetResponseDto.class);
+            dto.setNomeCompleto(nomesPorUsuarioId.get(docente.getUsuarioId()));
+            return dto;
+        });
         return ResponseEntity.status(HttpStatus.OK).body(page);
     }
 
@@ -61,8 +92,13 @@ public class PerfilDocenteController {
     @GetMapping(path = "/findbyid/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PerfilDocenteGetResponseDto> findById(@PathVariable Long id) {
         PerfilDocente docente = perfilDocenteService.findById(id);
-        return ResponseEntity.status(HttpStatus.OK)
-                .body(objectMapperUtil.map(docente, PerfilDocenteGetResponseDto.class));
+        PerfilDocenteGetResponseDto dto = objectMapperUtil.map(docente, PerfilDocenteGetResponseDto.class);
+        if (docente.getUsuarioId() != null) {
+            dto.setNomeCompleto(
+                    perfilDocenteService.buscarNomesUsuariosPorIds(List.of(docente.getUsuarioId()))
+                            .get(docente.getUsuarioId()));
+        }
+        return ResponseEntity.status(HttpStatus.OK).body(dto);
     }
 
     /**
@@ -82,8 +118,13 @@ public class PerfilDocenteController {
             @RequestBody @Valid PerfilDocentePostRequestDto dto) {
         PerfilDocente salvo = perfilDocenteService.save(
                 objectMapperUtil.map(dto, PerfilDocente.class));
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(objectMapperUtil.map(salvo, PerfilDocenteGetResponseDto.class));
+        PerfilDocenteGetResponseDto response = objectMapperUtil.map(salvo, PerfilDocenteGetResponseDto.class);
+        if (salvo.getUsuarioId() != null) {
+            response.setNomeCompleto(
+                    perfilDocenteService.buscarNomesUsuariosPorIds(List.of(salvo.getUsuarioId()))
+                            .get(salvo.getUsuarioId()));
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**

@@ -39,4 +39,77 @@ public class TokenValidacaoResponseDto {
 
     @JsonProperty("mandatosDaVigentesCursos")
     private Set<Long> mandatosDaVigentesCursos;
+
+    @JsonProperty("nomeCompleto")
+    private String nomeCompleto;
+
+    @JsonProperty("email")
+    private String email;
+
+    @JsonProperty("cursoId")
+    private Long cursoId;
+
+    @JsonProperty("cursoSigla")
+    private String cursoSigla;
+
+    @JsonProperty("cursoNome")
+    private String cursoNome;
+
+    @JsonProperty("cidadeResidencia")
+    private String cidadeResidencia;
+
+    public TokenValidacaoResponseDto(
+            final Boolean valido,
+            final Long usuarioId,
+            final String login,
+            final PapelUsuarioEnum papelPrincipal,
+            final Instant expiraEm,
+            final Set<Long> cursosPermitidos,
+            final Set<Long> mandatosDaVigentesCursos) {
+        this(
+                valido,
+                usuarioId,
+                login,
+                papelPrincipal,
+                expiraEm,
+                cursosPermitidos,
+                mandatosDaVigentesCursos,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
+    public TokenValidacaoResponseDto(
+            final Boolean valido,
+            final Long usuarioId,
+            final String login,
+            final PapelUsuarioEnum papelPrincipal,
+            final Instant expiraEm,
+            final Set<Long> cursosPermitidos,
+            final Set<Long> mandatosDaVigentesCursos,
+            final String nomeCompleto,
+            final String email,
+            final Long cursoId,
+            final String cursoSigla,
+            final String cursoNome) {
+        this(
+                valido,
+                usuarioId,
+                login,
+                papelPrincipal,
+                expiraEm,
+                cursosPermitidos,
+                mandatosDaVigentesCursos,
+                nomeCompleto,
+                email,
+                cursoId,
+                cursoSigla,
+                cursoNome,
+                null
+        );
+    }
 }

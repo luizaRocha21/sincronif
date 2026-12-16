@@ -1,12 +1,16 @@
 package br.com.ifba.matricula.service;
 
+import br.com.ifba.disciplina.entity.Disciplina;
+import br.com.ifba.disciplina.repository.DisciplinaRepository;
 import br.com.ifba.estudante.entity.PerfilEstudante;
 import br.com.ifba.estudante.repository.PerfilEstudanteRepository;
 import br.com.ifba.infrastructure.enums.OrigemMatriculaEnum;
 import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
 import br.com.ifba.infrastructure.enums.StatusMatriculaEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.security.AuthContextHolder;
 import br.com.ifba.infrastructure.security.PasswordHashService;
+import br.com.ifba.matricula.dto.MinhaMatriculaResponseDto;
 import br.com.ifba.matricula.entity.Matricula;
 import br.com.ifba.matricula.repository.MatriculaRepository;
 import br.com.ifba.oferta.entity.OfertaDisciplina;
@@ -26,15 +30,20 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.security.SecureRandom;
+import java.text.Collator;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Implementação do serviço de regras de negócio da entidade Matricula e importação
@@ -55,6 +64,7 @@ public class MatriculaService implements MatriculaIService {
 
     private final MatriculaRepository matriculaRepository;
     private final OfertaDisciplinaRepository ofertaDisciplinaRepository;
+    private final DisciplinaRepository disciplinaRepository;
     private final PerfilEstudanteRepository perfilEstudanteRepository;
     private final UsuarioRepository usuarioRepository;
     private final PeriodoLetivoRepository periodoLetivoRepository;
@@ -88,6 +98,121 @@ public class MatriculaService implements MatriculaIService {
         }
         log.info("Listando matrículas do estudante id={}", perfilEstudanteId);
         return matriculaRepository.findByPerfilEstudanteId(perfilEstudanteId, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MinhaMatriculaResponseDto> listarMinhasMatriculas() {
+        Long usuarioId = AuthContextHolder.getUsuarioIdObrigatorio();
+        Optional<PerfilEstudante> perfilOpt = perfilEstudanteRepository.findByUsuarioId(usuarioId);
+        if (perfilOpt.isEmpty()) {
+            return List.of();
+        }
+
+        List<Matricula> matriculas = matriculaRepository
+                .findByPerfilEstudanteId(perfilOpt.get().getId(), Pageable.unpaged())
+                .getContent();
+        if (matriculas.isEmpty()) {
+            return List.of();
+        }
+
+        Set<Long> ofertaIds = matriculas.stream()
+                .map(Matricula::getOfertaDisciplinaId)
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+        Map<Long, ResumoOfertaDisciplina> resumoPorOfertaId = buscarResumoDisciplinasPorOfertaIds(ofertaIds);
+
+        List<MinhaMatriculaResponseDto> resposta = new ArrayList<>(matriculas.size());
+        for (Matricula matricula : matriculas) {
+            ResumoOfertaDisciplina resumo = matricula.getOfertaDisciplinaId() != null
+                    ? resumoPorOfertaId.get(matricula.getOfertaDisciplinaId())
+                    : null;
+
+            String codigoDisciplina = resumo != null ? resumo.codigoDisciplina() : null;
+            String siglaDisciplina = resumo != null ? resumo.siglaDisciplina() : null;
+            String nomeDisciplina = (resumo != null && resumo.nomeDisciplina() != null && !resumo.nomeDisciplina().isBlank())
+                    ? resumo.nomeDisciplina()
+                    : matricula.getDisciplinaNomeLocal();
+            String diarioSuap = (resumo != null && resumo.diarioSuap() != null && !resumo.diarioSuap().isBlank())
+                    ? resumo.diarioSuap()
+                    : matricula.getDiarioSuapLocal();
+
+            resposta.add(new MinhaMatriculaResponseDto(
+                    matricula.getId(),
+                    matricula.getOfertaDisciplinaId(),
+                    resumo != null ? resumo.disciplinaId() : null,
+                    codigoDisciplina,
+                    siglaDisciplina,
+                    nomeDisciplina,
+                    diarioSuap,
+                    resumo != null ? resumo.codigoOferta() : null,
+                    resumo != null ? resumo.cursoId() : perfilOpt.get().getCursoId(),
+                    resumo != null ? resumo.periodoLetivoId() : null,
+                    resumo != null ? resumo.salaPadrao() : null,
+                    matricula.getStatus(),
+                    matricula.getOrigemMatricula(),
+                    matricula.getMediaParcial(),
+                    matricula.getTotalFaltas(),
+                    matricula.getPercentualFrequencia()
+            ));
+        }
+
+        Collator collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
+        collator.setStrength(Collator.PRIMARY);
+        resposta.sort((a, b) -> collator.compare(
+                a.getNomeDisciplina() != null ? a.getNomeDisciplina() : "",
+                b.getNomeDisciplina() != null ? b.getNomeDisciplina() : ""
+        ));
+        return resposta;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, ResumoOfertaDisciplina> buscarResumoDisciplinasPorOfertaIds(Collection<Long> ofertaIds) {
+        if (ofertaIds == null || ofertaIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Set<Long> idsLimpos = ofertaIds.stream()
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+        if (idsLimpos.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        List<OfertaDisciplina> ofertas = ofertaDisciplinaRepository.findAllById(idsLimpos);
+        if (ofertas.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        Set<Long> disciplinaIds = ofertas.stream()
+                .map(OfertaDisciplina::getDisciplinaId)
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+
+        Map<Long, Disciplina> disciplinasPorId = new HashMap<>();
+        if (!disciplinaIds.isEmpty()) {
+            for (Disciplina disciplina : disciplinaRepository.findAllById(disciplinaIds)) {
+                disciplinasPorId.put(disciplina.getId(), disciplina);
+            }
+        }
+
+        Map<Long, ResumoOfertaDisciplina> resultado = new HashMap<>();
+        for (OfertaDisciplina oferta : ofertas) {
+            Disciplina disciplina = disciplinasPorId.get(oferta.getDisciplinaId());
+            resultado.put(oferta.getId(), new ResumoOfertaDisciplina(
+                    oferta.getId(),
+                    oferta.getDisciplinaId(),
+                    disciplina != null ? disciplina.getCodigo() : null,
+                    disciplina != null ? disciplina.getSigla() : null,
+                    disciplina != null ? disciplina.getNome() : null,
+                    oferta.getDiarioSuap(),
+                    oferta.getCodigoOferta(),
+                    oferta.getCursoId(),
+                    oferta.getPeriodoLetivoId(),
+                    oferta.getSalaPadrao()
+            ));
+        }
+        return resultado;
     }
 
     @Override

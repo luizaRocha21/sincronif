@@ -1,7 +1,8 @@
 package br.com.ifba.estudante.dto;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
+import br.com.ifba.infrastructure.mapper.LenientLocalTimeDeserializer;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -67,7 +68,7 @@ public class PerfilEstudantePutRequestDto {
     private Integer tempoMedioDeslocamentoMin;
 
     @JsonProperty("horarioSaidaCasa")
-    @JsonFormat(pattern = "HH:mm[:ss]")
+    @JsonDeserialize(using = LenientLocalTimeDeserializer.class)
     private LocalTime horarioSaidaCasa;
 
     @JsonProperty("meioTransporte")

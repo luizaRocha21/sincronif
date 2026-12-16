@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Save } from "lucide-react";
+import { AlertCircle, CheckCircle2, GraduationCap, MapPin, Save } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
 import {
   atualizarMeuPerfilEstudante,
@@ -37,7 +37,7 @@ export default function MinhaRotinaForm({
   perfilEstudanteInicial = null,
   onSalvo = null,
 }) {
-  const { usuario } = useAuth();
+  const { usuario, atualizarDadosSessao } = useAuth();
 
   const [carregando, setCarregando] = useState(!perfilEstudanteInicial);
   const [salvando, setSalvando] = useState(false);
@@ -100,6 +100,12 @@ export default function MinhaRotinaForm({
 
       if (perfil && typeof perfil === "object" && Object.keys(perfil).length > 0) {
         preencherFormularioComPerfil(perfil);
+        atualizarDadosSessao({
+          cursoId: perfil.cursoId ?? perfil.curso_id,
+          cursoSigla: perfil.cursoSigla ?? perfil.curso_sigla,
+          cursoNome: perfil.cursoNome ?? perfil.curso_nome,
+          cidadeResidencia: perfil.cidadeResidencia ?? perfil.cidade_residencia,
+        });
       } else {
         limparFormularioEmBranco();
       }
@@ -229,13 +235,32 @@ export default function MinhaRotinaForm({
     };
 
     try {
-      await atualizarMeuPerfilEstudante(payload);
-      setPerfilBase(payload);
+      const respostaPerfil = await atualizarMeuPerfilEstudante(payload);
+      const perfilAtualizado =
+        respostaPerfil && typeof respostaPerfil === "object"
+          ? { ...payload, ...respostaPerfil }
+          : payload;
+      setPerfilBase(perfilAtualizado);
+      atualizarDadosSessao({
+        cursoId: perfilAtualizado.cursoId ?? perfilAtualizado.curso_id ?? usuario?.cursoId,
+        cursoSigla:
+          perfilAtualizado.cursoSigla ??
+          perfilAtualizado.curso_sigla ??
+          usuario?.cursoSigla,
+        cursoNome:
+          perfilAtualizado.cursoNome ??
+          perfilAtualizado.curso_nome ??
+          usuario?.cursoNome,
+        cidadeResidencia:
+          perfilAtualizado.cidadeResidencia ??
+          perfilAtualizado.cidade_residencia ??
+          cidadeResidencia.trim(),
+      });
       setSucesso(
         "Sua rotina de deslocamento foi salva. Os avisos antes do embarque considerarão seu novo horário de saída."
       );
       if (onSalvo) {
-        onSalvo(payload);
+        onSalvo(perfilAtualizado);
       }
     } catch (erro) {
       if (erro?.status === 400 && erro?.fields && Object.keys(erro.fields).length > 0) {
@@ -268,6 +293,38 @@ export default function MinhaRotinaForm({
           Informe sua cidade, horário de saída e meio de transporte para receber
           avisos no momento certo antes do embarque.
         </p>
+
+        {/* Resumo discreto do curso e cidade atuais */}
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
+            <GraduationCap className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
+            <span>
+              Curso:{" "}
+              <strong className="font-semibold">
+                {perfilBase?.cursoSigla ||
+                  usuario?.cursoSigla ||
+                  "Não vinculado"}
+              </strong>
+              {(perfilBase?.cursoNome || usuario?.cursoNome) && (
+                <span className="font-normal text-[var(--text-muted)]">
+                  {" "}
+                  — {perfilBase?.cursoNome || usuario?.cursoNome}
+                </span>
+              )}
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
+            <span>
+              Cidade:{" "}
+              <strong className="font-semibold">
+                {perfilBase?.cidadeResidencia ||
+                  usuario?.cidadeResidencia ||
+                  "Não informada"}
+              </strong>
+            </span>
+          </span>
+        </div>
       </div>
 
       {sucesso && (

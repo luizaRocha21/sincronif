@@ -342,12 +342,12 @@ function SincronIfRouter() {
       {notificacaoSucesso && (
         <div
           role="status"
-          className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--text-primary)]"
+          className="sincronif-welcome-banner mb-6 flex items-center justify-between gap-3 rounded-xl border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-3 text-sm font-medium text-[var(--text-primary)]"
         >
           <div className="flex items-center gap-2.5">
             <CheckCircle2
               aria-hidden="true"
-              className="h-5 w-5 shrink-0 text-[var(--color-success)]"
+              className="sincronif-welcome-banner-icon h-5 w-5 shrink-0 text-[var(--color-success)]"
             />
             <span>{notificacaoSucesso}</span>
           </div>
@@ -355,7 +355,7 @@ function SincronIfRouter() {
             type="button"
             onClick={handleFecharNotificacao}
             aria-label="Fechar aviso"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-current hover:bg-[var(--bg-surface)]/80"
           >
             <X aria-hidden="true" className="h-4 w-4" />
           </button>

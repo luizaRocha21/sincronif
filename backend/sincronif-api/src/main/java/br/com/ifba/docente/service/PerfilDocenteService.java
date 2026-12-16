@@ -1,8 +1,10 @@
 package br.com.ifba.docente.service;
 
+import br.com.ifba.docente.dto.DocenteResumoResponseDto;
 import br.com.ifba.docente.entity.PerfilDocente;
 import br.com.ifba.docente.repository.PerfilDocenteRepository;
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -10,6 +12,17 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Implementação das regras de negócio para PerfilDocente (padrão PRG04).
@@ -29,6 +42,72 @@ public class PerfilDocenteService implements PerfilDocenteIService {
         log.info("Listando perfis docentes paginados - página: {}, tamanho: {}",
                 pageable.getPageNumber(), pageable.getPageSize());
         return perfilDocenteRepository.findAll(pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DocenteResumoResponseDto> listarDocentesAtivosOrdenadosPorNome() {
+        List<PerfilDocente> docentesAtivos = perfilDocenteRepository.findByAtivoTrue();
+        if (docentesAtivos.isEmpty()) {
+            return List.of();
+        }
+
+        Set<Long> usuarioIds = docentesAtivos.stream()
+                .map(PerfilDocente::getUsuarioId)
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+
+        Map<Long, Usuario> usuariosPorId = new HashMap<>();
+        if (!usuarioIds.isEmpty()) {
+            for (Usuario usuario : usuarioRepository.findAllById(usuarioIds)) {
+                usuariosPorId.put(usuario.getId(), usuario);
+            }
+        }
+
+        List<DocenteResumoResponseDto> lista = new ArrayList<>();
+        for (PerfilDocente perfil : docentesAtivos) {
+            Usuario usuario = usuariosPorId.get(perfil.getUsuarioId());
+            if (usuario == null || !Boolean.TRUE.equals(usuario.getAtivo())) {
+                continue;
+            }
+            String nome = (usuario.getNomeCompleto() != null && !usuario.getNomeCompleto().isBlank())
+                    ? usuario.getNomeCompleto().trim()
+                    : usuario.getLogin();
+            lista.add(new DocenteResumoResponseDto(
+                    perfil.getId(),
+                    perfil.getUsuarioId(),
+                    nome,
+                    perfil.getTitulacao(),
+                    perfil.getAreaAtuacao()
+            ));
+        }
+
+        Collator collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
+        collator.setStrength(Collator.PRIMARY);
+        lista.sort((a, b) -> collator.compare(
+                a.getNomeCompleto() != null ? a.getNomeCompleto() : "",
+                b.getNomeCompleto() != null ? b.getNomeCompleto() : ""
+        ));
+        return lista;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, String> buscarNomesUsuariosPorIds(Collection<Long> usuarioIds) {
+        if (usuarioIds == null || usuarioIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Set<Long> idsLimpos = usuarioIds.stream()
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+        if (idsLimpos.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, String> nomesPorId = new HashMap<>();
+        for (Usuario usuario : usuarioRepository.findAllById(idsLimpos)) {
+            nomesPorId.put(usuario.getId(), usuario.getNomeCompleto());
+        }
+        return nomesPorId;
     }
 
     @Override

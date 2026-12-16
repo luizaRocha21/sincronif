@@ -12,11 +12,84 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
-import { sanitizarMensagemErro } from "../services/api.js";
+import {
+  listarMinhasMatriculas,
+  listarMinhasOfertasDisciplina,
+  sanitizarMensagemErro,
+} from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
 ).replace(/\/+$/, "");
+
+function normalizarListaOfertasEstudante(bruto) {
+  const itens = Array.isArray(bruto)
+    ? bruto
+    : Array.isArray(bruto?.content)
+    ? bruto.content
+    : [];
+  const vistos = new Set();
+  const resultado = [];
+
+  itens.forEach((item) => {
+    const ofertaDisciplinaId =
+      item?.ofertaDisciplinaId ??
+      item?.oferta_disciplina_id ??
+      item?.ofertaId ??
+      item?.id;
+    if (ofertaDisciplinaId === undefined || ofertaDisciplinaId === null) {
+      return;
+    }
+    const chave = String(ofertaDisciplinaId);
+    if (vistos.has(chave)) {
+      return;
+    }
+    vistos.add(chave);
+
+    const codigoDisciplina = String(
+      item?.codigoDisciplina ??
+        item?.codigo_disciplina ??
+        item?.disciplinaCodigo ??
+        item?.disciplina_codigo ??
+        item?.disciplinaSigla ??
+        item?.disciplina_sigla ??
+        item?.sigla ??
+        ""
+    ).trim();
+
+    const nomeDisciplina = String(
+      item?.nomeDisciplina ??
+        item?.nome_disciplina ??
+        item?.disciplinaNome ??
+        item?.disciplina_nome ??
+        item?.nome ??
+        ""
+    ).trim();
+
+    const diarioSuap = String(
+      item?.diarioSuap ?? item?.diario_suap ?? item?.codigoDiarioSuap ?? ""
+    ).trim();
+
+    const rotulo =
+      codigoDisciplina && nomeDisciplina
+        ? `${codigoDisciplina} — ${nomeDisciplina}`
+        : nomeDisciplina
+        ? nomeDisciplina
+        : diarioSuap
+        ? `Diário ${diarioSuap}`
+        : `Disciplina #${ofertaDisciplinaId}`;
+
+    resultado.push({
+      ofertaDisciplinaId,
+      codigoDisciplina,
+      nomeDisciplina,
+      diarioSuap,
+      rotulo,
+    });
+  });
+
+  return resultado;
+}
 
 function hojeIso() {
   return new Date().toISOString().slice(0, 10);
@@ -178,11 +251,43 @@ export default function CompanheiroEstudosIA() {
     async function carregarInicial() {
       setCarregandoOfertas(true);
       try {
-        const [respOfertas, respBlocosSalvos] = await Promise.all([
-          fetch(`${API_BASE_URL}/ofertas-disciplina/findall?size=50`, {
-            method: "GET",
-            headers: montarHeaders(),
-          }),
+        const promessaOfertas = (async () => {
+          try {
+            const minhasMatriculas = await listarMinhasMatriculas();
+            const normalizadas = normalizarListaOfertasEstudante(minhasMatriculas);
+            if (normalizadas.length > 0) {
+              return normalizadas;
+            }
+          } catch {
+            // Fallback para /ofertas-disciplina/minhas
+          }
+
+          try {
+            const minhasOfertas = await listarMinhasOfertasDisciplina();
+            const normalizadas = normalizarListaOfertasEstudante(minhasOfertas);
+            if (normalizadas.length > 0) {
+              return normalizadas;
+            }
+          } catch {
+            // Fallback para /ofertas-disciplina/findall
+          }
+
+          const respFallback = await fetch(
+            `${API_BASE_URL}/ofertas-disciplina/findall?size=50`,
+            {
+              method: "GET",
+              headers: montarHeaders(),
+            }
+          );
+          if (respFallback.ok) {
+            const dataFallback = await respFallback.json();
+            return normalizarListaOfertasEstudante(dataFallback);
+          }
+          return [];
+        })();
+
+        const [listaOfertas, respBlocosSalvos] = await Promise.all([
+          promessaOfertas,
           fetch(
             `${API_BASE_URL}/eventos-pessoais/findall?categoria=PLANO_ESTUDO_IA&size=50`,
             {
@@ -192,14 +297,10 @@ export default function CompanheiroEstudosIA() {
           ),
         ]);
 
-        if (ativo && respOfertas.ok) {
-          const dataOfertas = await respOfertas.json();
-          const listaOfertas = Array.isArray(dataOfertas?.content)
-            ? dataOfertas.content
-            : [];
+        if (ativo) {
           setOfertas(listaOfertas);
           if (listaOfertas.length > 0) {
-            setOfertaId(String(listaOfertas[0].id));
+            setOfertaId(String(listaOfertas[0].ofertaDisciplinaId));
           }
         }
 
@@ -482,13 +583,17 @@ export default function CompanheiroEstudosIA() {
       setRespostasSimulado({});
       setSimuladoCorrigido(false);
       setMensagemSucesso(
-        `Guia de revisão gerado com ${dados.total_materiais_rag_utilizados ?? 0} material(is) da disciplina e ${
-          Array.isArray(dados.simulado) ? dados.simulado.length : 0
-        } questão(ões) de simulado.`
+        abaAtiva === "RESUMO"
+          ? `Resumo ancorado gerado com ${dados.total_materiais_rag_utilizados ?? 0} material(is) da disciplina.`
+          : `Simulado interativo gerado com ${
+              Array.isArray(dados.simulado) ? dados.simulado.length : 0
+            } questão(ões) ancorada(s) nos materiais da disciplina.`
       );
     } catch {
       setErroGeral(
-        "Não foi possível gerar o guia de revisão agora. Tente novamente em alguns instantes."
+        abaAtiva === "RESUMO"
+          ? "Não foi possível gerar o resumo ancorado agora. Tente novamente em alguns instantes."
+          : "Não foi possível gerar o simulado interativo agora. Tente novamente em alguns instantes."
       );
     } finally {
       setGerandoGuia(false);
@@ -966,12 +1071,18 @@ export default function CompanheiroEstudosIA() {
           <div className="flex items-center gap-2 text-[var(--color-primary)]">
             <BookOpen className="h-5 w-5" />
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              Gerar Guia de Revisão com Materiais da Turma
+              {abaAtiva === "RESUMO"
+                ? "Gerar Resumo Ancorado com Materiais da Turma"
+                : "Gerar Simulado Interativo com Materiais da Turma"}
             </h3>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-            <div className="md:col-span-5">
+            <div
+              className={
+                abaAtiva === "RESUMO" ? "md:col-span-6" : "md:col-span-5"
+              }
+            >
               <label
                 htmlFor="guia-oferta"
                 className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
@@ -986,16 +1097,16 @@ export default function CompanheiroEstudosIA() {
                 className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
               >
                 {carregandoOfertas ? (
-                  <option value="">Carregando ofertas...</option>
+                  <option value="">Carregando disciplinas...</option>
                 ) : ofertas.length === 0 ? (
-                  <option value="">Nenhuma oferta disponível</option>
+                  <option value="">Nenhuma disciplina matriculada</option>
                 ) : (
                   ofertas.map((oferta) => (
-                    <option key={oferta.id} value={oferta.id}>
-                      {oferta.disciplinaNome ||
-                        oferta.disciplina_nome ||
-                        oferta.codigoDiarioSuap ||
-                        `Oferta #${oferta.id}`}
+                    <option
+                      key={oferta.ofertaDisciplinaId}
+                      value={oferta.ofertaDisciplinaId}
+                    >
+                      {oferta.rotulo}
                     </option>
                   ))
                 )}
@@ -1007,7 +1118,11 @@ export default function CompanheiroEstudosIA() {
               )}
             </div>
 
-            <div className="md:col-span-5">
+            <div
+              className={
+                abaAtiva === "RESUMO" ? "md:col-span-6" : "md:col-span-5"
+              }
+            >
               <label
                 htmlFor="guia-topico"
                 className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
@@ -1025,24 +1140,26 @@ export default function CompanheiroEstudosIA() {
               />
             </div>
 
-            <div className="md:col-span-2">
-              <label
-                htmlFor="guia-questoes"
-                className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                Questões
-              </label>
-              <input
-                id="guia-questoes"
-                name="quantidade_questoes"
-                type="number"
-                min={1}
-                max={15}
-                value={formGuia.quantidade_questoes}
-                onChange={handleFormGuiaChange}
-                className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
-              />
-            </div>
+            {abaAtiva === "SIMULADO" && (
+              <div className="md:col-span-2">
+                <label
+                  htmlFor="guia-questoes"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Questões
+                </label>
+                <input
+                  id="guia-questoes"
+                  name="quantidade_questoes"
+                  type="number"
+                  min={1}
+                  max={15}
+                  value={formGuia.quantidade_questoes}
+                  onChange={handleFormGuiaChange}
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end border-t border-[var(--border-subtle)] pt-4">
@@ -1054,17 +1171,35 @@ export default function CompanheiroEstudosIA() {
               {gerandoGuia ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Consultando materiais da disciplina...</span>
+                  <span>
+                    {abaAtiva === "RESUMO"
+                      ? "Gerando resumo ancorado..."
+                      : "Gerando simulado interativo..."}
+                  </span>
                 </>
               ) : (
                 <>
                   <BookOpen className="h-4 w-4" />
-                  <span>Gerar Resumo & Simulado</span>
+                  <span>
+                    {abaAtiva === "RESUMO"
+                      ? "Gerar Resumo Ancorado"
+                      : "Gerar Simulado Interativo"}
+                  </span>
                 </>
               )}
             </button>
           </div>
         </form>
+      )}
+
+      {abaAtiva === "RESUMO" && !guiaRevisao && (
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]">
+          <p className="rounded-xl border border-dashed border-[var(--border-subtle)] py-10 text-center text-sm text-[var(--text-muted)]">
+            Selecione uma disciplina acima e clique em &ldquo;Gerar Resumo
+            Ancorado&rdquo; para criar uma síntese baseada nos materiais da
+            turma.
+          </p>
+        </div>
       )}
 
       {abaAtiva === "RESUMO" && guiaRevisao && (
@@ -1210,9 +1345,9 @@ export default function CompanheiroEstudosIA() {
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]">
           {!guiaRevisao || questoesSimulado.length === 0 ? (
             <p className="rounded-xl border border-dashed border-[var(--border-subtle)] py-10 text-center text-sm text-[var(--text-muted)]">
-              Selecione uma disciplina acima e clique em &ldquo;Gerar Resumo &
-              Simulado&rdquo; para praticar questões ancoradas nos materiais da
-              turma.
+              Selecione uma disciplina acima e clique em &ldquo;Gerar Simulado
+              Interativo&rdquo; para praticar questões ancoradas nos materiais
+              da turma.
             </p>
           ) : (
             <form onSubmit={handleCorrigirSimuladoSubmit} className="space-y-6">

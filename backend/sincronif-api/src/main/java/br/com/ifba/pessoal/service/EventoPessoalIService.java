@@ -41,6 +41,8 @@ public interface EventoPessoalIService {
 
     void update(EventoPessoal evento, Long usuarioAutenticadoId);
 
+    EventoPessoal alterarConcluido(Long id, Boolean concluido, Long usuarioAutenticadoId);
+
     void delete(Long id, Long usuarioAutenticadoId);
 
     MarcosTccGeradosResultado gerarMarcosTcc(

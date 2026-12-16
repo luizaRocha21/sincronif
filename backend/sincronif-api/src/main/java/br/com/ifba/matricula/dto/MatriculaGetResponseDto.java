@@ -64,4 +64,18 @@ public class MatriculaGetResponseDto {
 
     @JsonProperty("atualizado_em")
     private OffsetDateTime atualizadoEm;
+
+    @JsonProperty("codigoDisciplina")
+    private String codigoDisciplina;
+
+    @JsonProperty("nomeDisciplina")
+    private String nomeDisciplina;
+
+    @JsonProperty("diarioSuap")
+    private String diarioSuap;
+
+    @JsonProperty("ofertaDisciplinaId")
+    public Long getOfertaDisciplinaIdCamel() {
+        return this.ofertaDisciplinaId;
+    }
 }

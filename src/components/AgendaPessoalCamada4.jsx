@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
-  Award,
   CheckCircle2,
   Clock,
   GraduationCap,
@@ -10,18 +9,24 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
-import { sanitizarMensagemErro } from "../services/api.js";
+import {
+  alterarConcluidoEventoPessoal,
+  listarDocentes,
+  listarDocentesAtivos,
+  sanitizarMensagemErro,
+} from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
 ).replace(/\/+$/, "");
+
+const OPCAO_ORIENTADOR_EXTERNO = "__EXTERNO__";
 
 const CATEGORIAS_EVENTO = [
   { value: "GERAL", label: "Compromisso Geral" },
   { value: "ESTUDO", label: "Sessão de Estudo" },
   { value: "PLANO_ESTUDO_IA", label: "Plano de Estudos IA" },
   { value: "MARCO_TCC", label: "Marco de TCC" },
-  { value: "ESTAGIO", label: "Estágio (200h)" },
   { value: "ATIVIDADE_COMPLEMENTAR", label: "Atividade Complementar (100h)" },
 ];
 
@@ -56,21 +61,42 @@ function hojeIso() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function classeLarguraBarra(percentual) {
-  const valor = Math.max(0, Math.min(100, Number(percentual || 0)));
-  if (valor <= 0) return "w-0";
-  if (valor < 10) return "w-1/12";
-  if (valor < 18) return "w-2/12";
-  if (valor < 28) return "w-3/12";
-  if (valor < 38) return "w-4/12";
-  if (valor < 48) return "w-5/12";
-  if (valor < 56) return "w-6/12";
-  if (valor < 65) return "w-7/12";
-  if (valor < 73) return "w-8/12";
-  if (valor < 81) return "w-9/12";
-  if (valor < 89) return "w-10/12";
-  if (valor < 97) return "w-11/12";
-  return "w-full";
+function formatarNomeOrientador(docente) {
+  const nome = String(
+    docente?.nomeCompleto || docente?.nome_completo || docente?.nome || ""
+  ).trim();
+  if (!nome) {
+    return "";
+  }
+  return /^prof\.?\s/i.test(nome) ? nome : `Prof. ${nome}`;
+}
+
+function normalizarListaDocentes(bruto) {
+  const itens = Array.isArray(bruto)
+    ? bruto
+    : Array.isArray(bruto?.content)
+    ? bruto.content
+    : [];
+  const vistos = new Set();
+  const resultado = [];
+
+  itens.forEach((doc, idx) => {
+    const rotulo = formatarNomeOrientador(doc);
+    if (!rotulo) {
+      return;
+    }
+    const chaveNormalizada = rotulo.toLowerCase();
+    if (vistos.has(chaveNormalizada)) {
+      return;
+    }
+    vistos.add(chaveNormalizada);
+    resultado.push({
+      id: doc?.id ?? `doc-${idx}`,
+      rotulo,
+    });
+  });
+
+  return resultado.sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
 }
 
 async function extrairRespostaErro(response) {
@@ -119,9 +145,12 @@ export default function AgendaPessoalCamada4() {
 
   const [periodosLetivos, setPeriodosLetivos] = useState([]);
   const [periodoTccId, setPeriodoTccId] = useState("");
+  const [docentes, setDocentes] = useState([]);
+  const [carregandoDocentes, setCarregandoDocentes] = useState(true);
+  const [orientadorSelecao, setOrientadorSelecao] = useState("");
+  const [orientadorExterno, setOrientadorExterno] = useState("");
   const [formTcc, setFormTcc] = useState({
     titulo_tcc: "",
-    orientador_nome: "",
     data_defesa_prevista: "",
     data_entrega_final: "",
     sobrescrever_existentes: false,
@@ -129,17 +158,12 @@ export default function AgendaPessoalCamada4() {
   const [gerandoTcc, setGerandoTcc] = useState(false);
   const [resultadoTcc, setResultadoTcc] = useState(null);
 
-  const [progresso, setProgresso] = useState(null);
-  const [carregandoProgresso, setCarregandoProgresso] = useState(true);
-  const [formHoras, setFormHoras] = useState({
-    categoria: "ESTAGIO",
+  const [formMarcoManual, setFormMarcoManual] = useState({
     titulo: "",
-    descricao: "",
     data_evento: hojeIso(),
-    carga_horaria_horas: "4",
-    concluido: true,
+    descricao: "",
   });
-  const [salvandoHoras, setSalvandoHoras] = useState(false);
+  const [salvandoMarcoManual, setSalvandoMarcoManual] = useState(false);
 
   function montarHeaders(comJson = false) {
     const headers = { Accept: "application/json" };
@@ -179,33 +203,13 @@ export default function AgendaPessoalCamada4() {
     }
   }
 
-  async function carregarProgressoComplementar() {
-    setCarregandoProgresso(true);
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/eventos-pessoais/progresso-complementar`,
-        { method: "GET", headers: montarHeaders() }
-      );
-      if (!response.ok) {
-        return;
-      }
-      const data = await response.json();
-      setProgresso(data);
-    } catch {
-      // Silencia falha parcial quando ainda não autenticado.
-    } finally {
-      setCarregandoProgresso(false);
-    }
-  }
-
   useEffect(() => {
     let ativo = true;
 
     async function inicializarDados() {
-      await Promise.all([
-        carregarEventos(""),
-        carregarProgressoComplementar(),
-      ]);
+      setCarregandoDocentes(true);
+      await carregarEventos("");
+
       try {
         const respPeriodos = await fetch(
           `${API_BASE_URL}/periodos-letivos/findall?size=30`,
@@ -223,6 +227,33 @@ export default function AgendaPessoalCamada4() {
       } catch {
         // Lista de períodos opcional até seleção na aba de TCC.
       }
+
+      try {
+        let listaDocentes = [];
+        try {
+          const respostaAtivos = await listarDocentesAtivos();
+          listaDocentes = normalizarListaDocentes(respostaAtivos);
+        } catch {
+          listaDocentes = [];
+        }
+
+        if (listaDocentes.length === 0) {
+          try {
+            const respostaFallback = await listarDocentes({ size: 100 });
+            listaDocentes = normalizarListaDocentes(respostaFallback);
+          } catch {
+            listaDocentes = [];
+          }
+        }
+
+        if (ativo) {
+          setDocentes(listaDocentes);
+        }
+      } finally {
+        if (ativo) {
+          setCarregandoDocentes(false);
+        }
+      }
     }
 
     inicializarDados();
@@ -237,6 +268,10 @@ export default function AgendaPessoalCamada4() {
     setErroGeral("");
     setErrosCampos({});
     setMensagemSucesso("");
+    if (novaAba === "TCC" && filtroCategoria && filtroCategoria !== "MARCO_TCC") {
+      setFiltroCategoria("");
+      carregarEventos("");
+    }
   }
 
   function handleFiltroCategoriaChange(event) {
@@ -294,10 +329,7 @@ export default function AgendaPessoalCamada4() {
         carga_horaria_horas: "",
       }));
       setMensagemSucesso("Compromisso salvo na sua agenda pessoal.");
-      await Promise.all([
-        carregarEventos(filtroCategoria),
-        carregarProgressoComplementar(),
-      ]);
+      await carregarEventos(filtroCategoria);
     } catch {
       setErroGeral(
         "Não foi possível salvar o compromisso pessoal agora. Tente novamente em alguns instantes."
@@ -311,38 +343,16 @@ export default function AgendaPessoalCamada4() {
     setErroGeral("");
     setErrosCampos({});
     try {
-      const response = await fetch(`${API_BASE_URL}/eventos-pessoais/update`, {
-        method: "PUT",
-        headers: montarHeaders(true),
-        body: JSON.stringify({
-          id: item.id,
-          periodo_letivo_id: item.periodo_letivo_id || null,
-          oferta_disciplina_id: item.oferta_disciplina_id || null,
-          categoria: item.categoria,
-          titulo: item.titulo,
-          descricao: item.descricao || null,
-          data_evento: item.data_evento,
-          hora_inicio: item.hora_inicio || null,
-          hora_fim: item.hora_fim || null,
-          carga_horaria_horas: item.carga_horaria_horas ?? null,
-          lembrete_minutos_antes: item.lembrete_minutos_antes ?? 30,
-          concluido: !item.concluido,
-        }),
-      });
-      if (!response.ok) {
-        const erro = await extrairRespostaErro(response);
-        setErroGeral(erro.mensagem);
-        setErrosCampos(erro.fields);
-        return;
-      }
-      await Promise.all([
-        carregarEventos(filtroCategoria),
-        carregarProgressoComplementar(),
-      ]);
-    } catch {
+      await alterarConcluidoEventoPessoal(item.id, !item.concluido);
+      await carregarEventos(abaAtiva === "TCC" ? "" : filtroCategoria);
+    } catch (erro) {
       setErroGeral(
-        "Não foi possível atualizar o status do compromisso agora. Tente novamente em alguns instantes."
+        erro?.message ||
+          "Não foi possível atualizar o status do compromisso agora. Tente novamente em alguns instantes."
       );
+      if (erro?.fields) {
+        setErrosCampos(erro.fields);
+      }
     }
   }
 
@@ -359,10 +369,7 @@ export default function AgendaPessoalCamada4() {
         return;
       }
       setMensagemSucesso("Evento removido da agenda pessoal.");
-      await Promise.all([
-        carregarEventos(filtroCategoria),
-        carregarProgressoComplementar(),
-      ]);
+      await carregarEventos(abaAtiva === "TCC" ? "" : filtroCategoria);
     } catch {
       setErroGeral(
         "Não foi possível remover o compromisso pessoal agora. Tente novamente em alguns instantes."
@@ -379,6 +386,20 @@ export default function AgendaPessoalCamada4() {
     setErrosCampos((prev) => ({ ...prev, [name]: "" }));
   }
 
+  function handleOrientadorSelectChange(event) {
+    const valor = event.target.value;
+    setOrientadorSelecao(valor);
+    if (valor !== OPCAO_ORIENTADOR_EXTERNO) {
+      setOrientadorExterno("");
+    }
+    setErrosCampos((prev) => ({ ...prev, orientador_nome: "" }));
+  }
+
+  function handleOrientadorExternoChange(event) {
+    setOrientadorExterno(event.target.value);
+    setErrosCampos((prev) => ({ ...prev, orientador_nome: "" }));
+  }
+
   async function handleGerarMarcosTccSubmit(event) {
     event.preventDefault();
     setErroGeral("");
@@ -392,11 +413,16 @@ export default function AgendaPessoalCamada4() {
       return;
     }
 
+    const orientadorFinal =
+      orientadorSelecao === OPCAO_ORIENTADOR_EXTERNO
+        ? orientadorExterno.trim()
+        : orientadorSelecao.trim();
+
     setGerandoTcc(true);
     try {
       const payload = {
         titulo_tcc: formTcc.titulo_tcc.trim() || null,
-        orientador_nome: formTcc.orientador_nome.trim() || null,
+        orientador_nome: orientadorFinal || null,
         data_defesa_prevista: formTcc.data_defesa_prevista || null,
         data_entrega_final: formTcc.data_entrega_final || null,
         sobrescrever_existentes: Boolean(formTcc.sobrescrever_existentes),
@@ -423,7 +449,8 @@ export default function AgendaPessoalCamada4() {
       setMensagemSucesso(
         `Marcos de TCC sincronizados para ${dados.periodo_letivo_codigo}: ${dados.total_criados} criado(s), ${dados.total_atualizados} atualizado(s).`
       );
-      await carregarEventos(filtroCategoria);
+      setFiltroCategoria("");
+      await carregarEventos("");
     } catch {
       setErroGeral(
         "Não foi possível gerar os marcos de TCC agora. Tente novamente em alguns instantes."
@@ -433,35 +460,41 @@ export default function AgendaPessoalCamada4() {
     }
   }
 
-  function handleFormHorasChange(event) {
-    const { name, value, type, checked } = event.target;
-    setFormHoras((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
+  function handleFormMarcoManualChange(event) {
+    const { name, value } = event.target;
+    setFormMarcoManual((prev) => ({ ...prev, [name]: value }));
     setErrosCampos((prev) => ({ ...prev, [name]: "" }));
   }
 
-  async function handleRegistrarHorasSubmit(event) {
+  async function handleAdicionarMarcoManualSubmit(event) {
     event.preventDefault();
     setErroGeral("");
     setErrosCampos({});
     setMensagemSucesso("");
-    setSalvandoHoras(true);
 
+    if (!formMarcoManual.titulo.trim()) {
+      setErrosCampos({
+        titulo: "Informe o título do marco de TCC.",
+      });
+      return;
+    }
+
+    setSalvandoMarcoManual(true);
     try {
+      const payload = {
+        categoria: "MARCO_TCC",
+        titulo: formMarcoManual.titulo.trim(),
+        descricao: formMarcoManual.descricao.trim() || null,
+        data_evento: formMarcoManual.data_evento,
+        periodo_letivo_id: periodoTccId ? Number(periodoTccId) : null,
+        lembrete_minutos_antes: 0,
+        concluido: false,
+      };
+
       const response = await fetch(`${API_BASE_URL}/eventos-pessoais/save`, {
         method: "POST",
         headers: montarHeaders(true),
-        body: JSON.stringify({
-          categoria: formHoras.categoria,
-          titulo: formHoras.titulo.trim(),
-          descricao: formHoras.descricao.trim() || null,
-          data_evento: formHoras.data_evento,
-          carga_horaria_horas: Number(formHoras.carga_horaria_horas),
-          concluido: Boolean(formHoras.concluido),
-          lembrete_minutos_antes: 0,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (!response.ok) {
@@ -471,48 +504,24 @@ export default function AgendaPessoalCamada4() {
         return;
       }
 
-      setFormHoras((prev) => ({
+      setFormMarcoManual((prev) => ({
         ...prev,
         titulo: "",
         descricao: "",
       }));
-      setMensagemSucesso("Carga horária registrada no seu progresso.");
-      await Promise.all([
-        carregarProgressoComplementar(),
-        carregarEventos(filtroCategoria),
-      ]);
+      setMensagemSucesso("Marco de TCC adicionado ao seu cronograma.");
+      setFiltroCategoria("");
+      await carregarEventos("");
     } catch {
       setErroGeral(
-        "Não foi possível registrar as horas agora. Tente novamente em alguns instantes."
+        "Não foi possível adicionar o marco de TCC agora. Tente novamente em alguns instantes."
       );
     } finally {
-      setSalvandoHoras(false);
+      setSalvandoMarcoManual(false);
     }
   }
 
   const marcosTccLista = eventos.filter((e) => e.categoria === "MARCO_TCC");
-  const registrosHorasLista = eventos.filter(
-    (e) =>
-      e.categoria === "ESTAGIO" || e.categoria === "ATIVIDADE_COMPLEMENTAR"
-  );
-
-  const estagio = progresso?.estagio || {
-    meta_horas: 200,
-    horas_concluidas: 0,
-    horas_planejadas_pendentes: 0,
-    horas_restantes: 200,
-    percentual_concluido: 0,
-    meta_atingida: false,
-  };
-
-  const atividades = progresso?.atividades_complementares || {
-    meta_horas: 100,
-    horas_concluidas: 0,
-    horas_planejadas_pendentes: 0,
-    horas_restantes: 100,
-    percentual_concluido: 0,
-    meta_atingida: false,
-  };
 
   return (
     <section className="space-y-6">
@@ -523,7 +532,7 @@ export default function AgendaPessoalCamada4() {
             <span>Agenda Pessoal</span>
           </div>
           <h2 className="mt-1 text-xl font-bold tracking-tight text-[var(--text-primary)]">
-            Agenda Pessoal, TCC e Horas Complementares
+            Agenda Pessoal e TCC
           </h2>
         </div>
 
@@ -534,7 +543,6 @@ export default function AgendaPessoalCamada4() {
           {[
             { id: "ROTINA", label: "Agenda Pessoal" },
             { id: "TCC", label: "Marcos TCC" },
-            { id: "PROGRESSO", label: "Estágio 200h & AC 100h" },
           ].map((aba) => (
             <button
               key={aba.id}
@@ -830,147 +838,266 @@ export default function AgendaPessoalCamada4() {
 
       {abaAtiva === "TCC" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <form
-            onSubmit={handleGerarMarcosTccSubmit}
-            className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-5"
-          >
-            <div className="flex items-center gap-2 text-[var(--color-primary)]">
-              <GraduationCap className="h-5 w-5" />
-              <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                Gerar Marcos de TCC
-              </h3>
-            </div>
-
-            <div>
-              <label
-                htmlFor="tcc-periodo"
-                className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                Período Letivo de Referência
-              </label>
-              <select
-                id="tcc-periodo"
-                value={periodoTccId}
-                onChange={(e) => setPeriodoTccId(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
-              >
-                {periodosLetivos.length === 0 ? (
-                  <option value="">Nenhum período cadastrado</option>
-                ) : (
-                  periodosLetivos.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.codigo} ({p.dataInicio} a {p.dataFim})
-                    </option>
-                  ))
-                )}
-              </select>
-              {errosCampos.periodoLetivoId && (
-                <p className="mt-1 text-xs text-[var(--color-danger)]">
-                  {errosCampos.periodoLetivoId}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="tcc-titulo"
-                className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                Título do TCC (opcional)
-              </label>
-              <input
-                id="tcc-titulo"
-                name="titulo_tcc"
-                type="text"
-                value={formTcc.titulo_tcc}
-                onChange={handleFormTccChange}
-                placeholder="Ex.: Gestão Acadêmica Inteligente no IFBA"
-                className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="tcc-orientador"
-                className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                Orientador(a) (opcional)
-              </label>
-              <input
-                id="tcc-orientador"
-                name="orientador_nome"
-                type="text"
-                value={formTcc.orientador_nome}
-                onChange={handleFormTccChange}
-                placeholder="Prof. Dr. ..."
-                className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="tcc-defesa"
-                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Data Prevista da Defesa
-                </label>
-                <input
-                  id="tcc-defesa"
-                  name="data_defesa_prevista"
-                  type="date"
-                  value={formTcc.data_defesa_prevista}
-                  onChange={handleFormTccChange}
-                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="tcc-entrega"
-                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Data da Entrega Final
-                </label>
-                <input
-                  id="tcc-entrega"
-                  name="data_entrega_final"
-                  type="date"
-                  value={formTcc.data_entrega_final}
-                  onChange={handleFormTccChange}
-                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-              <input
-                type="checkbox"
-                name="sobrescrever_existentes"
-                checked={formTcc.sobrescrever_existentes}
-                onChange={handleFormTccChange}
-                className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
-              />
-              <span>Recalcular e sobrescrever marcos já existentes no período</span>
-            </label>
-
-            <button
-              type="submit"
-              disabled={gerandoTcc}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
+          <div className="space-y-6 lg:col-span-5">
+            <form
+              onSubmit={handleGerarMarcosTccSubmit}
+              className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)]"
             >
-              {gerandoTcc ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Gerando marcos...</span>
-                </>
-              ) : (
-                <>
-                  <GraduationCap className="h-4 w-4" />
-                  <span>Gerar Cronograma de TCC</span>
-                </>
-              )}
-            </button>
-          </form>
+              <div className="flex items-center gap-2 text-[var(--color-primary)]">
+                <GraduationCap className="h-5 w-5" />
+                <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                  Gerar Marcos de TCC
+                </h3>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="tcc-periodo"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Período Letivo de Referência
+                </label>
+                <select
+                  id="tcc-periodo"
+                  value={periodoTccId}
+                  onChange={(e) => setPeriodoTccId(e.target.value)}
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+                >
+                  {periodosLetivos.length === 0 ? (
+                    <option value="">Nenhum período cadastrado</option>
+                  ) : (
+                    periodosLetivos.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.codigo} ({p.dataInicio} a {p.dataFim})
+                      </option>
+                    ))
+                  )}
+                </select>
+                {errosCampos.periodoLetivoId && (
+                  <p className="mt-1 text-xs text-[var(--color-danger)]">
+                    {errosCampos.periodoLetivoId}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="tcc-titulo"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Título do TCC (opcional)
+                </label>
+                <input
+                  id="tcc-titulo"
+                  name="titulo_tcc"
+                  type="text"
+                  value={formTcc.titulo_tcc}
+                  onChange={handleFormTccChange}
+                  placeholder="Ex.: Gestão Acadêmica Inteligente no IFBA"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-2.5">
+                <div>
+                  <label
+                    htmlFor="tcc-orientador"
+                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    Orientador(a) (opcional)
+                  </label>
+                  <select
+                    id="tcc-orientador"
+                    value={orientadorSelecao}
+                    onChange={handleOrientadorSelectChange}
+                    disabled={carregandoDocentes}
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+                  >
+                    <option value="">
+                      {carregandoDocentes
+                        ? "Carregando docentes..."
+                        : "Selecionar orientador(a)..."}
+                    </option>
+                    {docentes.map((docente) => (
+                      <option key={docente.id} value={docente.rotulo}>
+                        {docente.rotulo}
+                      </option>
+                    ))}
+                    <option value={OPCAO_ORIENTADOR_EXTERNO}>
+                      Outro / Professor externo (digitar nome)
+                    </option>
+                  </select>
+                </div>
+
+                {orientadorSelecao === OPCAO_ORIENTADOR_EXTERNO && (
+                  <div>
+                    <label
+                      htmlFor="tcc-orientador-externo"
+                      className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Nome do(a) orientador(a) externo(a)
+                    </label>
+                    <input
+                      id="tcc-orientador-externo"
+                      type="text"
+                      value={orientadorExterno}
+                      onChange={handleOrientadorExternoChange}
+                      placeholder="Ex.: Prof. Dr. Nome Sobrenome"
+                      className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="tcc-defesa"
+                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    Data Prevista da Defesa
+                  </label>
+                  <input
+                    id="tcc-defesa"
+                    name="data_defesa_prevista"
+                    type="date"
+                    value={formTcc.data_defesa_prevista}
+                    onChange={handleFormTccChange}
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="tcc-entrega"
+                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    Data da Entrega Final
+                  </label>
+                  <input
+                    id="tcc-entrega"
+                    name="data_entrega_final"
+                    type="date"
+                    value={formTcc.data_entrega_final}
+                    onChange={handleFormTccChange}
+                    className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  name="sobrescrever_existentes"
+                  checked={formTcc.sobrescrever_existentes}
+                  onChange={handleFormTccChange}
+                  className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
+                />
+                <span>
+                  Recalcular e sobrescrever marcos já existentes no período
+                </span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={gerandoTcc}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
+              >
+                {gerandoTcc ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Gerando marcos...</span>
+                  </>
+                ) : (
+                  <>
+                    <GraduationCap className="h-4 w-4" />
+                    <span>Gerar Cronograma de TCC</span>
+                  </>
+                )}
+              </button>
+            </form>
+
+            <form
+              onSubmit={handleAdicionarMarcoManualSubmit}
+              className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)]"
+            >
+              <div className="flex items-center gap-2 text-[var(--color-primary)]">
+                <Plus className="h-5 w-5" />
+                <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                  Adicionar Marco Manual de TCC
+                </h3>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="tcc-manual-titulo"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Título do marco
+                </label>
+                <input
+                  id="tcc-manual-titulo"
+                  name="titulo"
+                  type="text"
+                  required
+                  value={formMarcoManual.titulo}
+                  onChange={handleFormMarcoManualChange}
+                  placeholder="Ex.: Reunião de revisão do Capítulo 2"
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="tcc-manual-data"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Data / Prazo
+                </label>
+                <input
+                  id="tcc-manual-data"
+                  name="data_evento"
+                  type="date"
+                  required
+                  value={formMarcoManual.data_evento}
+                  onChange={handleFormMarcoManualChange}
+                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="tcc-manual-obs"
+                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Observação (opcional)
+                </label>
+                <textarea
+                  id="tcc-manual-obs"
+                  name="descricao"
+                  rows={2}
+                  value={formMarcoManual.descricao}
+                  onChange={handleFormMarcoManualChange}
+                  placeholder="Anotações da orientação ou pendências..."
+                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={salvandoMarcoManual}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[var(--color-primary)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--color-primary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-60 cursor-pointer transition-colors"
+              >
+                {salvandoMarcoManual ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Adicionando marco...</span>
+                  </>
+                ) : (
+                  <span>+ Adicionar marco</span>
+                )}
+              </button>
+            </form>
+          </div>
 
           <div className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
@@ -986,8 +1113,8 @@ export default function AgendaPessoalCamada4() {
 
             {marcosTccLista.length === 0 ? (
               <p className="rounded-xl border border-dashed border-[var(--border-subtle)] py-8 text-center text-sm text-[var(--text-muted)]">
-                Nenhum marco de TCC gerado ainda. Selecione o período letivo ao
-                lado para criar os 4 prazos regulamentares.
+                Nenhum marco de TCC cadastrado ainda. Gere os prazos pelo
+                período letivo ou adicione um marco manual ao lado.
               </p>
             ) : (
               <ol className="divide-y divide-[var(--border-subtle)]">
@@ -1041,267 +1168,6 @@ export default function AgendaPessoalCamada4() {
                 ))}
               </ol>
             )}
-          </div>
-        </div>
-      )}
-
-      {abaAtiva === "PROGRESSO" && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {[
-              {
-                titulo: "Estágio Supervisionado",
-                subtitulo: "Meta curricular padrão · 200h",
-                dados: estagio,
-              },
-              {
-                titulo: "Atividades Complementares",
-                subtitulo: "Meta curricular padrão · 100h",
-                dados: atividades,
-              },
-            ].map((bloco) => {
-              const pct = Math.min(
-                100,
-                Math.max(0, Number(bloco.dados.percentual_concluido || 0))
-              );
-              return (
-                <div
-                  key={bloco.titulo}
-                  className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)]"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                        {bloco.titulo}
-                      </h3>
-                      <p className="text-xs text-[var(--text-muted)]">
-                        {bloco.subtitulo}
-                      </p>
-                    </div>
-                    <span className="font-mono text-lg font-bold tabular-nums text-[var(--color-primary)]">
-                      {pct.toFixed(1)}%
-                    </span>
-                  </div>
-
-                  <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface-muted)]">
-                    <div
-                      className={`h-full rounded-full bg-[var(--color-primary)] transition-all ${classeLarguraBarra(
-                        pct
-                      )}`}
-                    />
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs tabular-nums text-[var(--text-secondary)]">
-                    <span>
-                      Concluídas: {bloco.dados.horas_concluidas}h /{" "}
-                      {bloco.dados.meta_horas}h
-                    </span>
-                    <span>
-                      Pendentes: {bloco.dados.horas_planejadas_pendentes}h ·
-                      Restam: {bloco.dados.horas_restantes}h
-                    </span>
-                  </div>
-
-                  <p className="mt-2 text-xs font-medium text-[var(--text-secondary)]">
-                    Status:{" "}
-                    <span className="text-[var(--color-primary)]">
-                      {bloco.dados.meta_atingida
-                        ? "Meta integralizada"
-                        : carregandoProgresso
-                          ? "Atualizando..."
-                          : "Em andamento"}
-                    </span>
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <form
-              onSubmit={handleRegistrarHorasSubmit}
-              className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-5"
-            >
-              <div className="flex items-center gap-2 text-[var(--color-primary)]">
-                <Award className="h-5 w-5" />
-                <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                  Lançar Horas de Estágio ou AC
-                </h3>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="horas-categoria"
-                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Tipo de Carga Horária
-                </label>
-                <select
-                  id="horas-categoria"
-                  name="categoria"
-                  value={formHoras.categoria}
-                  onChange={handleFormHorasChange}
-                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
-                >
-                  <option value="ESTAGIO">Estágio Supervisionado (200h)</option>
-                  <option value="ATIVIDADE_COMPLEMENTAR">
-                    Atividade Complementar (100h)
-                  </option>
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="horas-titulo"
-                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Descrição da Atividade / Relatório
-                </label>
-                <input
-                  id="horas-titulo"
-                  name="titulo"
-                  type="text"
-                  required
-                  value={formHoras.titulo}
-                  onChange={handleFormHorasChange}
-                  placeholder="Ex.: Semana Acadêmica IFBA / Relatório Mensal"
-                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
-                />
-                {errosCampos.titulo && (
-                  <p className="mt-1 text-xs text-[var(--color-danger)]">
-                    {errosCampos.titulo}
-                  </p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="horas-data"
-                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    Data
-                  </label>
-                  <input
-                    id="horas-data"
-                    name="data_evento"
-                    type="date"
-                    required
-                    value={formHoras.data_evento}
-                    onChange={handleFormHorasChange}
-                    className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="horas-qtd"
-                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    Carga Horária (h)
-                  </label>
-                  <input
-                    id="horas-qtd"
-                    name="carga_horaria_horas"
-                    type="number"
-                    step="0.5"
-                    min="0.5"
-                    max="999"
-                    required
-                    value={formHoras.carga_horaria_horas}
-                    onChange={handleFormHorasChange}
-                    className="min-h-[44px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-sm tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
-                  />
-                  {errosCampos.cargaHorariaHoras && (
-                    <p className="mt-1 text-xs text-[var(--color-danger)]">
-                      {errosCampos.cargaHorariaHoras}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  name="concluido"
-                  checked={formHoras.concluido}
-                  onChange={handleFormHorasChange}
-                  className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
-                />
-                <span>Já concluída e comprovada (contabiliza imediatamente)</span>
-              </label>
-
-              <button
-                type="submit"
-                disabled={salvandoHoras}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
-              >
-                {salvandoHoras ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Registrando...</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="h-4 w-4" />
-                    <span>Registrar Horas</span>
-                  </>
-                )}
-              </button>
-            </form>
-
-            <div className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-surface)] lg:col-span-7">
-              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-                <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                  Histórico de Lançamentos
-                </h3>
-                <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-                  {registrosHorasLista.length} registro(s)
-                </span>
-              </div>
-
-              {registrosHorasLista.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-[var(--border-subtle)] py-8 text-center text-sm text-[var(--text-muted)]">
-                  Nenhum registro de Estágio ou Atividade Complementar lançado.
-                </p>
-              ) : (
-                <ul className="divide-y divide-[var(--border-subtle)]">
-                  {registrosHorasLista.map((reg) => (
-                    <li
-                      key={reg.id}
-                      className="flex items-start justify-between gap-3 py-3"
-                    >
-                      <div className="flex items-start gap-3">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(reg.concluido)}
-                          onChange={() => handleAlternarConclusaoEvento(reg)}
-                          aria-label={`Alternar conclusão de ${reg.titulo}`}
-                          className="mt-1 h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
-                        />
-                        <div>
-                          <p className="text-sm font-semibold text-[var(--text-primary)]">
-                            {reg.titulo}
-                          </p>
-                          <p className="mt-0.5 font-mono text-xs tabular-nums text-[var(--text-muted)]">
-                            {reg.data_evento} · {rotuloCategoria(reg.categoria)}{" "}
-                            · {reg.carga_horaria_horas ?? 0}h ·{" "}
-                            {reg.concluido ? "Validada" : "Planejada"}
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleExcluirEvento(reg.id)}
-                        aria-label={`Excluir registro ${reg.titulo}`}
-                        className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-lg px-2 text-[var(--text-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
           </div>
         </div>
       )}

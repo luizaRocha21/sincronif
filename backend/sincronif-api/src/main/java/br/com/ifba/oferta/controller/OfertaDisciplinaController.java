@@ -1,5 +1,6 @@
 package br.com.ifba.oferta.controller;
 
+import br.com.ifba.disciplina.entity.Disciplina;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.oferta.dto.GeracaoSessoesResponseDto;
 import br.com.ifba.oferta.dto.OfertaDisciplinaGetResponseDto;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Controlador REST para gerenciamento de ofertas de disciplina e geração automática
@@ -43,7 +45,8 @@ public class OfertaDisciplinaController {
     private final ObjectMapperUtil objectMapperUtil;
 
     /**
-     * Lista ofertas de disciplina paginadas, permitindo filtragem opcional por cursoId ou periodoLetivoId.
+     * Lista ofertas de disciplina paginadas, permitindo filtragem opcional por cursoId ou periodoLetivoId,
+     * enriquecidas com código e nome real da disciplina.
      *
      * @author Equipe SincronIF
      * @apiNote Criado na versão 1.0
@@ -66,9 +69,30 @@ public class OfertaDisciplinaController {
             ofertasPage = ofertaDisciplinaService.findAll(pageable);
         }
 
+        Map<Long, Disciplina> disciplinasPorId = ofertaDisciplinaService.buscarDisciplinasPorIds(
+                ofertasPage.getContent().stream().map(OfertaDisciplina::getDisciplinaId).toList());
         Page<OfertaDisciplinaGetResponseDto> page = ofertasPage
-                .map(oferta -> objectMapperUtil.map(oferta, OfertaDisciplinaGetResponseDto.class));
+                .map(oferta -> enriquecerDto(oferta, disciplinasPorId));
         return ResponseEntity.status(HttpStatus.OK).body(page);
+    }
+
+    /**
+     * Lista as ofertas de disciplina em que o estudante autenticado possui matrícula ativa,
+     * já enriquecidas com código, nome real da disciplina e diário SUAP.
+     *
+     * @author Equipe SincronIF
+     * @apiNote Criado na versão 1.1 para suportar seletores do módulo Materiais & IA
+     * @return ResponseEntity contendo lista de OfertaDisciplinaGetResponseDto (200 OK).
+     */
+    @GetMapping(path = "/minhas", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<OfertaDisciplinaGetResponseDto>> listarMinhasOfertas() {
+        List<OfertaDisciplina> ofertas = ofertaDisciplinaService.listarMinhasOfertasMatriculadas();
+        Map<Long, Disciplina> disciplinasPorId = ofertaDisciplinaService.buscarDisciplinasPorIds(
+                ofertas.stream().map(OfertaDisciplina::getDisciplinaId).toList());
+        List<OfertaDisciplinaGetResponseDto> dtos = ofertas.stream()
+                .map(oferta -> enriquecerDto(oferta, disciplinasPorId))
+                .toList();
+        return ResponseEntity.status(HttpStatus.OK).body(dtos);
     }
 
     /**
@@ -82,8 +106,11 @@ public class OfertaDisciplinaController {
     @GetMapping(path = "/findbyid/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<OfertaDisciplinaGetResponseDto> findById(@PathVariable Long id) {
         OfertaDisciplina oferta = ofertaDisciplinaService.findById(id);
+        Map<Long, Disciplina> disciplinasPorId = oferta.getDisciplinaId() != null
+                ? ofertaDisciplinaService.buscarDisciplinasPorIds(List.of(oferta.getDisciplinaId()))
+                : Map.of();
         return ResponseEntity.status(HttpStatus.OK)
-                .body(objectMapperUtil.map(oferta, OfertaDisciplinaGetResponseDto.class));
+                .body(enriquecerDto(oferta, disciplinasPorId));
     }
 
     /**
@@ -103,8 +130,25 @@ public class OfertaDisciplinaController {
             @RequestBody @Valid OfertaDisciplinaPostRequestDto dto) {
         OfertaDisciplina salva = ofertaDisciplinaService.save(
                 objectMapperUtil.map(dto, OfertaDisciplina.class));
+        Map<Long, Disciplina> disciplinasPorId = salva.getDisciplinaId() != null
+                ? ofertaDisciplinaService.buscarDisciplinasPorIds(List.of(salva.getDisciplinaId()))
+                : Map.of();
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(objectMapperUtil.map(salva, OfertaDisciplinaGetResponseDto.class));
+                .body(enriquecerDto(salva, disciplinasPorId));
+    }
+
+    private OfertaDisciplinaGetResponseDto enriquecerDto(
+            OfertaDisciplina oferta, Map<Long, Disciplina> disciplinasPorId) {
+        OfertaDisciplinaGetResponseDto dto = objectMapperUtil.map(oferta, OfertaDisciplinaGetResponseDto.class);
+        Disciplina disciplina = oferta.getDisciplinaId() != null
+                ? disciplinasPorId.get(oferta.getDisciplinaId())
+                : null;
+        if (disciplina != null) {
+            dto.setCodigoDisciplina(disciplina.getCodigo());
+            dto.setSiglaDisciplina(disciplina.getSigla());
+            dto.setNomeDisciplina(disciplina.getNome());
+        }
+        return dto;
     }
 
     /**
