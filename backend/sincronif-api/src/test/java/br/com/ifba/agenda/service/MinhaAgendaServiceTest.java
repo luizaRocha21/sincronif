@@ -479,7 +479,7 @@ class MinhaAgendaServiceTest {
         final EventoPessoal pessoalDocente = new EventoPessoal();
         pessoalDocente.setId(701L);
         pessoalDocente.setUsuarioId(usuarioDocenteId);
-        pessoalDocente.setCategoria(CategoriaEventoPessoalEnum.COMPROMISSO_GERAL);
+        pessoalDocente.setCategoria(CategoriaEventoPessoalEnum.GERAL);
         pessoalDocente.setTitulo("Reunião NDE");
         pessoalDocente.setDataEvento(LocalDate.of(2026, 12, 16));
         pessoalDocente.setConcluido(Boolean.FALSE);
@@ -506,8 +506,8 @@ class MinhaAgendaServiceTest {
         final MinhaAgendaMesResponseDto resposta = minhaAgendaService.consultarMinhaAgendaMes(
                 usuarioDocenteId, 2026, 12, null);
 
-        assertEquals(1, resposta.cursosDisponiveis().size(), "Docente de ADS deve ver apenas ADS");
-        assertEquals("ADS", resposta.cursosDisponiveis().get(0).sigla());
+        assertEquals(1, resposta.cursos().size(), "Docente de ADS deve ver apenas ADS");
+        assertEquals("ADS", resposta.cursos().get(0).sigla());
 
         final Set<String> ids = resposta.eventos().stream()
                 .map(MinhaAgendaEventoDto::id)
