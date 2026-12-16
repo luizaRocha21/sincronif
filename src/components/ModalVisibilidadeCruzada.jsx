@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   Clock,
   RefreshCw,
   Search,
@@ -94,16 +95,25 @@ export default function ModalVisibilidadeCruzada({
   const idEventoResolvido = evento?.id ?? eventoId ?? null;
 
   const papelUsuario = String(
-    usuario?.papelPrincipal || usuario?.papel_principal || ""
+    usuario?.papelPrincipal ||
+      usuario?.papel_principal ||
+      usuario?.papel ||
+      usuario?.role ||
+      ""
   )
     .trim()
-    .toUpperCase();
+    .toUpperCase()
+    .replace(/^ROLE_/, "");
   const ehPerfilDocente = papelUsuario === "DOCENTE";
   const podeSelecionarOutrosDocentes =
-    papelUsuario === "ADMIN_CURSO" ||
-    papelUsuario === "SUPER_ADMIN" ||
-    papelUsuario === "COORDENACAO" ||
-    papelUsuario === "ADMIN";
+    !ehPerfilDocente &&
+    (papelUsuario === "COORDENACAO" ||
+      papelUsuario === "ADMIN" ||
+      papelUsuario === "ADMIN_CURSO" ||
+      papelUsuario === "SUPER_ADMIN");
+
+  const usuarioLogadoId =
+    usuario?.usuarioId ?? usuario?.usuario_id ?? usuario?.id ?? null;
 
   const perfilDocenteSessaoId =
     usuario?.perfilDocenteId ??
@@ -193,7 +203,7 @@ export default function ModalVisibilidadeCruzada({
         });
         if (!res.ok) {
           if (ativo && ehPerfilDocente && !docenteSelecionadoId) {
-            setDocenteSelecionadoId(String(usuario?.id || "0"));
+            setDocenteSelecionadoId(String(usuarioLogadoId || "0"));
           }
           return;
         }
@@ -202,22 +212,22 @@ export default function ModalVisibilidadeCruzada({
         if (ativo) {
           setDocentes(lista);
           if (ehPerfilDocente) {
-            const proprioDocente = usuario?.id
+            const proprioDocente = usuarioLogadoId
               ? lista.find(
                   (d) =>
                     String(d.usuario_id ?? d.usuarioId ?? "") ===
-                    String(usuario.id)
+                    String(usuarioLogadoId)
                 )
               : null;
             setDocenteSelecionadoId(
-              String(proprioDocente?.id || usuario?.id || "0")
+              String(proprioDocente?.id || usuarioLogadoId || "0")
             );
           } else if (!docenteSelecionadoId && lista.length > 0) {
-            const proprioDocente = usuario?.id
+            const proprioDocente = usuarioLogadoId
               ? lista.find(
                   (d) =>
                     String(d.usuario_id ?? d.usuarioId ?? "") ===
-                    String(usuario.id)
+                    String(usuarioLogadoId)
                 )
               : null;
             setDocenteSelecionadoId(String((proprioDocente || lista[0]).id));
@@ -225,7 +235,7 @@ export default function ModalVisibilidadeCruzada({
         }
       } catch {
         if (ativo && ehPerfilDocente && !docenteSelecionadoId) {
-          setDocenteSelecionadoId(String(usuario?.id || "0"));
+          setDocenteSelecionadoId(String(usuarioLogadoId || "0"));
         }
       }
     }
@@ -242,7 +252,7 @@ export default function ModalVisibilidadeCruzada({
     perfilDocenteSessaoId,
     podeSelecionarOutrosDocentes,
     token,
-    usuario?.id,
+    usuarioLogadoId,
   ]);
 
   const carregarAlunosImpactados = useCallback(async () => {
@@ -321,54 +331,67 @@ export default function ModalVisibilidadeCruzada({
 
   const alunosFiltrados = useMemo(() => {
     const busca = termoBusca.trim().toLowerCase();
-    return listaBruta.filter((aluno) => {
-      if (
-        filtroSobreposicao === "MESMO_HORARIO" &&
-        !Boolean(aluno.mesmo_horario_evento)
-      ) {
-        return false;
-      }
-      if (
-        filtroSobreposicao === "MESMO_DIA" &&
-        Boolean(aluno.mesmo_horario_evento)
-      ) {
-        return false;
-      }
-      if (
-        filtroOfertaId !== "TODAS" &&
-        String(aluno.oferta_disciplina_docente_id) !== filtroOfertaId
-      ) {
-        return false;
-      }
-      if (!busca) {
-        return true;
-      }
-      const texto = [
-        aluno.nome_completo,
-        aluno.nome_exibicao,
-        aluno.matricula_suap,
-        aluno.faixa_horario_codigo,
-        aluno.disciplina_codigo || aluno.disciplinaCodigo,
-        aluno.disciplina_nome || aluno.disciplinaNome,
-        aluno.turma_nome || aluno.turmaNome,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return texto.includes(busca);
-    });
+    return listaBruta
+      .filter((aluno) => {
+        if (
+          filtroSobreposicao === "MESMO_HORARIO" &&
+          !Boolean(aluno.mesmo_horario_evento)
+        ) {
+          return false;
+        }
+        if (
+          filtroSobreposicao === "MESMO_DIA" &&
+          Boolean(aluno.mesmo_horario_evento)
+        ) {
+          return false;
+        }
+        if (
+          filtroOfertaId !== "TODAS" &&
+          String(aluno.oferta_disciplina_docente_id) !== filtroOfertaId
+        ) {
+          return false;
+        }
+        if (!busca) {
+          return true;
+        }
+        const texto = [
+          aluno.nome_completo,
+          aluno.nome_exibicao,
+          aluno.matricula_suap,
+          aluno.faixa_horario_codigo,
+          aluno.disciplina_codigo || aluno.disciplinaCodigo,
+          aluno.disciplina_nome || aluno.disciplinaNome,
+          aluno.turma_nome || aluno.turmaNome,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return texto.includes(busca);
+      })
+      .sort((a, b) => {
+        const choqueA = Boolean(a.mesmo_horario_evento) ? 0 : 1;
+        const choqueB = Boolean(b.mesmo_horario_evento) ? 0 : 1;
+        if (choqueA !== choqueB) {
+          return choqueA - choqueB;
+        }
+        return String(a.nome_completo || a.nome_exibicao || "").localeCompare(
+          String(b.nome_completo || b.nome_exibicao || ""),
+          "pt-BR"
+        );
+      });
   }, [filtroOfertaId, filtroSobreposicao, listaBruta, termoBusca]);
 
   const proprioDocenteNaLista = useMemo(() => {
-    if (!ehPerfilDocente || !usuario?.id || docentes.length === 0) {
+    if (!ehPerfilDocente || !usuarioLogadoId || docentes.length === 0) {
       return null;
     }
     return (
       docentes.find(
-        (d) => String(d.usuario_id ?? d.usuarioId ?? "") === String(usuario.id)
+        (d) =>
+          String(d.usuario_id ?? d.usuarioId ?? "") === String(usuarioLogadoId)
       ) || null
     );
-  }, [docentes, ehPerfilDocente, usuario?.id]);
+  }, [docentes, ehPerfilDocente, usuarioLogadoId]);
 
   function handleAlterarBusca(event) {
     setTermoBusca(event.target.value);
@@ -408,6 +431,39 @@ export default function ModalVisibilidadeCruzada({
       evento?.todos_alunos_impactados ??
       evento?.todosAlunosImpactados ??
       abrangenciaImpacto === "CAMPUS"
+  );
+
+  const horarioEventoExibicao = (() => {
+    if (evento?.horario_exibicao) {
+      return evento.horario_exibicao;
+    }
+    const hIni =
+      dadosImpacto?.hora_inicio ||
+      dadosImpacto?.horaInicio ||
+      evento?.hora_inicio ||
+      evento?.horaInicio ||
+      "";
+    const hFim =
+      dadosImpacto?.hora_fim ||
+      dadosImpacto?.horaFim ||
+      evento?.hora_fim ||
+      evento?.horaFim ||
+      "";
+    const iniCurto = hIni ? String(hIni).slice(0, 5) : "";
+    const fimCurto = hFim ? String(hFim).slice(0, 5) : "";
+    if (iniCurto && fimCurto) {
+      return `${iniCurto}–${fimCurto}`;
+    }
+    return iniCurto || "";
+  })();
+
+  const haChoqueRealNaLista = listaBruta.some((aluno) =>
+    Boolean(aluno.mesmo_horario_evento)
+  );
+  const eventoCoincideComAula = Boolean(
+    evento?.aula_impactada === true ||
+      evento?.aulaImpactada === true ||
+      haChoqueRealNaLista
   );
 
   const nomeDocenteLogadoExibicao =
@@ -452,12 +508,27 @@ export default function ModalVisibilidadeCruzada({
               <span className="font-mono tabular-nums">
                 {dadosImpacto?.total_alunos_impactados ?? listaBruta.length} estudante(s)
               </span>
-              {todosAlunosCampus && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[11px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
-                  <Users className="w-3 h-3 text-[var(--color-warning)]" aria-hidden="true" />
-                  Impacto: Todos os alunos do campus
-                </span>
-              )}
+              {todosAlunosCampus &&
+                (eventoCoincideComAula ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[11px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                    <AlertTriangle
+                      className="w-3 h-3 text-[var(--color-warning)]"
+                      aria-hidden="true"
+                    />
+                    Impacta sua aula · Todos os alunos
+                    {horarioEventoExibicao ? ` (${horarioEventoExibicao})` : ""}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--agenda-cat-evento)] bg-[var(--agenda-cat-evento-soft)] text-[11px] font-medium text-[var(--agenda-cat-evento-text)] whitespace-nowrap">
+                    <Users
+                      className="w-3 h-3 text-[var(--agenda-cat-evento)]"
+                      aria-hidden="true"
+                    />
+                    Evento aberto ao campus
+                    {horarioEventoExibicao ? ` · ${horarioEventoExibicao}` : ""}{" "}
+                    (sem choque com suas aulas)
+                  </span>
+                ))}
             </div>
             <h2
               id="titulo-modal-visibilidade-cruzada"
@@ -482,9 +553,9 @@ export default function ModalVisibilidadeCruzada({
           {/* Barra de filtros */}
           <div className="flex flex-col md:flex-row md:items-center gap-3">
             {ehPerfilDocente ? (
-              <div
+              <span
                 aria-label={`Turmas do docente autenticado: ${nomeDocenteLogadoExibicao}`}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2 text-xs text-[var(--text-secondary)] whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2 text-xs text-[var(--text-secondary)] whitespace-nowrap shrink-0 select-none"
               >
                 <span className="font-semibold text-[var(--text-primary)]">
                   Suas turmas
@@ -493,10 +564,10 @@ export default function ModalVisibilidadeCruzada({
                 <span className="truncate max-w-[230px]">
                   {nomeDocenteLogadoExibicao}
                 </span>
-              </div>
+              </span>
             ) : (
-              !docenteId &&
               podeSelecionarOutrosDocentes &&
+              !docenteId &&
               docentes.length > 0 && (
                 <select
                   aria-label="Selecionar docente"
@@ -550,8 +621,8 @@ export default function ModalVisibilidadeCruzada({
             >
               {[
                 { id: "TODOS", rotulo: "Todos" },
-                { id: "MESMO_HORARIO", rotulo: "Mesmo horário" },
-                { id: "MESMO_DIA", rotulo: "Outro horário" },
+                { id: "MESMO_HORARIO", rotulo: "Choque de horário" },
+                { id: "MESMO_DIA", rotulo: "Sem choque" },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -670,23 +741,23 @@ export default function ModalVisibilidadeCruzada({
                       </td>
                       <td className="py-2.5 px-4 text-right whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] font-semibold text-[var(--text-primary)] ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] ${
                             aluno.mesmo_horario_evento
-                              ? "bg-[var(--color-danger-soft)] border-[var(--color-danger)]"
-                              : "bg-[var(--color-warning-soft)] border-[var(--color-warning)]"
+                              ? "bg-[var(--color-danger-soft)] border-[var(--color-danger)] font-semibold text-[var(--text-primary)]"
+                              : "bg-[var(--bg-surface-muted)] border-[var(--border-subtle)] font-medium text-[var(--text-secondary)]"
                           }`}
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
                               aluno.mesmo_horario_evento
                                 ? "bg-[var(--color-danger)]"
-                                : "bg-[var(--color-warning)]"
+                                : "bg-[var(--text-muted)]"
                             }`}
                             aria-hidden="true"
                           />
                           {aluno.mesmo_horario_evento
-                            ? "Mesmo horário"
-                            : "Mesmo dia"}
+                            ? "Choque de horário"
+                            : "Sem choque de horário"}
                         </span>
                       </td>
                     </tr>

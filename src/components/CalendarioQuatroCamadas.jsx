@@ -131,6 +131,74 @@ function formatarTituloObjetivoOutroDocente({
   return `${rotuloTipo} · ${disciplinaTexto}${sufixoHorario}`;
 }
 
+function converterHoraParaMinutos(valor) {
+  if (!valor) {
+    return null;
+  }
+  const match = String(valor)
+    .trim()
+    .match(/^(\d{1,2}):(\d{2})/);
+  if (!match) {
+    return null;
+  }
+  const horas = Number(match[1]);
+  const minutos = Number(match[2]);
+  if (Number.isNaN(horas) || Number.isNaN(minutos)) {
+    return null;
+  }
+  return horas * 60 + minutos;
+}
+
+function extrairIntervaloHorarioItem(item) {
+  let inicioMin = converterHoraParaMinutos(
+    item?.horaInicio || item?.hora_inicio
+  );
+  let fimMin = converterHoraParaMinutos(item?.horaFim || item?.hora_fim);
+
+  if ((inicioMin === null || fimMin === null) && item?.horario) {
+    const match = String(item.horario).match(
+      /(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})/
+    );
+    if (match) {
+      inicioMin = converterHoraParaMinutos(match[1]);
+      fimMin = converterHoraParaMinutos(match[2]);
+    }
+  }
+
+  const faixaId = item?.faixaHorarioId ?? item?.faixa_horario_id ?? null;
+  const faixaCodigo = String(
+    item?.faixaHorarioCodigo || item?.faixa_horario_codigo || ""
+  )
+    .trim()
+    .toUpperCase();
+
+  return { inicioMin, fimMin, faixaId, faixaCodigo };
+}
+
+function horariosSobrepoemDocente(eventoItem, aulaItem) {
+  const ev = extrairIntervaloHorarioItem(eventoItem);
+  const aula = extrairIntervaloHorarioItem(aulaItem);
+
+  if (
+    ev.inicioMin !== null &&
+    ev.fimMin !== null &&
+    aula.inicioMin !== null &&
+    aula.fimMin !== null
+  ) {
+    return ev.inicioMin < aula.fimMin && aula.inicioMin < ev.fimMin;
+  }
+
+  if (ev.faixaId !== null && aula.faixaId !== null) {
+    return String(ev.faixaId) === String(aula.faixaId);
+  }
+
+  if (ev.faixaCodigo && aula.faixaCodigo) {
+    return ev.faixaCodigo === aula.faixaCodigo;
+  }
+
+  return false;
+}
+
 const CONFIG_CAMADAS = [
   {
     id: "CAMADA_1",
@@ -596,6 +664,28 @@ export default function CalendarioQuatroCamadas({
 
     if (modoDocente) {
       const vistos = new Set();
+      const minhasAulasPorData = new Map();
+
+      itensDocenteApi.forEach((ev) => {
+        const dataIso = ev?.dataEvento;
+        const idStr = String(ev?.id || "");
+        const ehSessao =
+          ev?.origem === "AULA" ||
+          ev?.tipoEvento === "AULA" ||
+          ev?.camada === "CAMADA_2A" ||
+          idStr.startsWith("sessao-");
+        const statusUpper = String(ev?.status || "").toUpperCase();
+        const cancelada =
+          statusUpper === "NEGADA" ||
+          statusUpper === "CANCELADA_DOCENTE" ||
+          statusUpper === "CANCELADA_INSTITUCIONAL";
+        if (dataIso && Boolean(ev?.ehMinhaDisciplina) && ehSessao && !cancelada) {
+          if (!minhasAulasPorData.has(dataIso)) {
+            minhasAulasPorData.set(dataIso, []);
+          }
+          minhasAulasPorData.get(dataIso).push(ev);
+        }
+      });
 
       itensDocenteApi.forEach((ev, idx) => {
         const dataIso = ev?.dataEvento;
@@ -759,6 +849,31 @@ export default function CalendarioQuatroCamadas({
               }
             : ev);
 
+        const horaInicioEfetiva =
+          ev?.horaInicio || eventoCompleto?.hora_inicio || null;
+        const horaFimEfetiva =
+          ev?.horaFim || eventoCompleto?.hora_fim || null;
+        const aulasDoDiaDocente = minhasAulasPorData.get(dataIso) || [];
+        const coincideComMinhaAula = aulasDoDiaDocente.some((aula) =>
+          horariosSobrepoemDocente(
+            {
+              horaInicio: horaInicioEfetiva,
+              horaFim: horaFimEfetiva,
+              faixaHorarioId:
+                ev?.faixaHorarioId ?? eventoCompleto?.faixa_horario_id ?? null,
+              faixaHorarioCodigo:
+                ev?.faixaHorarioCodigo ||
+                eventoCompleto?.faixa_horario_codigo ||
+                "",
+              horario,
+            },
+            aula
+          )
+        );
+        const eventoImpactaMinhaAula = Boolean(
+          aulaImpactada === true || coincideComMinhaAula
+        );
+
         const origemCompat =
           origemBase && typeof origemBase === "object"
             ? {
@@ -767,6 +882,10 @@ export default function CalendarioQuatroCamadas({
                   origemBase.abrangencia_impacto || abrangenciaImpacto || null,
                 todos_alunos_impactados:
                   origemBase.todos_alunos_impactados ?? todosAlunosImpactados,
+                aula_impactada: eventoImpactaMinhaAula,
+                horario_exibicao: horario || origemBase.horario_exibicao || "",
+                hora_inicio: origemBase.hora_inicio || horaInicioEfetiva,
+                hora_fim: origemBase.hora_fim || horaFimEfetiva,
               }
             : origemBase;
 
@@ -793,6 +912,7 @@ export default function CalendarioQuatroCamadas({
           todosAlunosImpactados,
           qtdAlunosImpactados,
           aulaImpactada,
+          eventoImpactaMinhaAula,
           motivoImpacto,
         });
       });
@@ -1636,12 +1756,28 @@ export default function CalendarioQuatroCamadas({
                       item.minutosExtensao > 0 ||
                       (modoDocente && item.todosAlunosImpactados)) && (
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        {modoDocente && item.todosAlunosImpactados && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--text-primary)] font-semibold">
-                            <Users className="w-3.5 h-3.5 text-[var(--color-warning)]" aria-hidden="true" />
-                            Impacto: Todos os alunos do campus
-                          </span>
-                        )}
+                        {modoDocente &&
+                          item.todosAlunosImpactados &&
+                          (item.eventoImpactaMinhaAula ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--text-primary)] font-semibold">
+                              <AlertTriangle
+                                className="w-3.5 h-3.5 shrink-0 text-[var(--color-warning)]"
+                                aria-hidden="true"
+                              />
+                              Impacta sua aula · Todos os alunos
+                              {item.horario ? ` (${item.horario})` : ""}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--agenda-cat-evento)] bg-[var(--agenda-cat-evento-soft)] text-[var(--agenda-cat-evento-text)] font-medium">
+                              <Users
+                                className="w-3.5 h-3.5 shrink-0 text-[var(--agenda-cat-evento)]"
+                                aria-hidden="true"
+                              />
+                              Evento aberto ao campus
+                              {item.horario ? ` · ${item.horario}` : ""} (sem
+                              choque com suas aulas)
+                            </span>
+                          ))}
                         {item.possuiConflito && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--text-primary)] font-medium">
                             <AlertTriangle className="w-3.5 h-3.5 text-[var(--color-warning)]" aria-hidden="true" />
@@ -1734,12 +1870,28 @@ export default function CalendarioQuatroCamadas({
                             {item.etiquetaDocente.texto}
                           </span>
                         )}
-                        {modoDocente && item.todosAlunosImpactados && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[10.5px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
-                            <Users className="w-3 h-3 text-[var(--color-warning)]" aria-hidden="true" />
-                            Impacto: Todos os alunos do campus
-                          </span>
-                        )}
+                        {modoDocente &&
+                          item.todosAlunosImpactados &&
+                          (item.eventoImpactaMinhaAula ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[10.5px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                              <AlertTriangle
+                                className="w-3 h-3 shrink-0 text-[var(--color-warning)]"
+                                aria-hidden="true"
+                              />
+                              Impacta sua aula · Todos os alunos
+                              {item.horario ? ` (${item.horario})` : ""}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--agenda-cat-evento)] bg-[var(--agenda-cat-evento-soft)] text-[10.5px] font-medium text-[var(--agenda-cat-evento-text)] whitespace-nowrap">
+                              <Users
+                                className="w-3 h-3 shrink-0 text-[var(--agenda-cat-evento)]"
+                                aria-hidden="true"
+                              />
+                              Evento aberto ao campus
+                              {item.horario ? ` · ${item.horario}` : ""} (sem
+                              choque com suas aulas)
+                            </span>
+                          ))}
                         {modoDocente &&
                           item.ehMinhaDisciplina &&
                           item.ehSessaoAula &&

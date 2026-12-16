@@ -672,7 +672,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         m1Sgt.setPerfilEstudanteId(1001L);
         m1Sgt.setStatus(StatusMatriculaEnum.CURSANDO);
 
-        // Dia 16: Evento geral do campus (confraternização DA conjunta) -> impacta aula do Jonatas
+        // Dia 16: Evento geral do campus (confraternização DA conjunta) na mesma faixa N12 -> impacta aula do Jonatas em N12
         EventoAcademico eventoCampus = new EventoAcademico();
         eventoCampus.setId(601L);
         eventoCampus.setCursoId(null);
@@ -681,6 +681,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         eventoCampus.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
         eventoCampus.setTitulo("Confraternização dos Cursos Superiores (DA)");
         eventoCampus.setDataEvento(LocalDate.of(2026, 12, 16));
+        eventoCampus.setFaixaHorarioId(1L);
 
         SessaoAula aulaDiaCampus = new SessaoAula();
         aulaDiaCampus.setId(701L);
@@ -1034,6 +1035,117 @@ class DocenteIsolamentoEDeslocamentoTest {
                 "SabadoReferencia passado deve ser ocultado para o docente");
         assertTrue(calPassado.getEventos().stream().noneMatch(e -> "calendario-302".equals(e.id())),
                 "DiaCalendarioBase SABADO_LETIVO passado deve ser ocultado para o docente");
+    }
+
+    @Test
+    @DisplayName("Regra estrita de sobreposição de horário: evento DA em N12 (17:20-18:50) não impacta aulas em N34 (18:50-20:20) nem N56 (20:30-22:00)")
+    void deveExigirSobreposicaoRealDeHorarioParaMarcarAulaImpactada() {
+        FaixaHorarioCampus n12 = new FaixaHorarioCampus();
+        n12.setId(1L);
+        n12.setCodigo("N12");
+        n12.setTurno(TurnoEnum.NOTURNO);
+        n12.setOrdem(1);
+        n12.setHoraInicio(LocalTime.of(17, 20));
+        n12.setHoraFim(LocalTime.of(18, 50));
+
+        FaixaHorarioCampus n34 = new FaixaHorarioCampus();
+        n34.setId(2L);
+        n34.setCodigo("N34");
+        n34.setTurno(TurnoEnum.NOTURNO);
+        n34.setOrdem(2);
+        n34.setHoraInicio(LocalTime.of(18, 50));
+        n34.setHoraFim(LocalTime.of(20, 20));
+
+        FaixaHorarioCampus n56 = new FaixaHorarioCampus();
+        n56.setId(3L);
+        n56.setCodigo("N56");
+        n56.setTurno(TurnoEnum.NOTURNO);
+        n56.setOrdem(3);
+        n56.setHoraInicio(LocalTime.of(20, 30));
+        n56.setHoraFim(LocalTime.of(22, 0));
+
+        java.util.Map<Long, FaixaHorarioCampus> faixas = java.util.Map.of(1L, n12, 2L, n34, 3L, n56);
+
+        Curso ads = new Curso();
+        ads.setId(1L);
+        ads.setModalidadeId(10L);
+
+        EventoAcademico rodaDeConversa = new EventoAcademico();
+        rodaDeConversa.setId(901L);
+        rodaDeConversa.setCursoId(null);
+        rodaDeConversa.setCamada(CamadaEventoEnum.GERAL_CAMPUS);
+        rodaDeConversa.setTipoEvento(TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL);
+        rodaDeConversa.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
+        rodaDeConversa.setTitulo("Roda de Conversa: Encerramento do Semestre (DA)");
+        rodaDeConversa.setDataEvento(LocalDate.of(2026, 12, 17));
+        rodaDeConversa.setFaixaHorarioId(1L);
+        rodaDeConversa.setImpactaOutrosHorarios(Boolean.FALSE);
+        rodaDeConversa.setMinutosExtensaoProva(0);
+
+        EventoAcademico eventoSemFaixa = new EventoAcademico();
+        eventoSemFaixa.setId(902L);
+        eventoSemFaixa.setCursoId(null);
+        eventoSemFaixa.setCamada(CamadaEventoEnum.GERAL_CAMPUS);
+        eventoSemFaixa.setTipoEvento(TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL);
+        eventoSemFaixa.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
+        eventoSemFaixa.setTitulo("Aviso Sem Horário Definido");
+        eventoSemFaixa.setDataEvento(LocalDate.of(2026, 12, 17));
+        eventoSemFaixa.setFaixaHorarioId(null);
+
+        SessaoAula aulaN12 = new SessaoAula();
+        aulaN12.setId(1L);
+        aulaN12.setCursoId(1L);
+        aulaN12.setOfertaDisciplinaId(10L);
+        aulaN12.setDocenteEfetivoId(100L);
+        aulaN12.setFaixaHorarioId(1L);
+        aulaN12.setDataAula(LocalDate.of(2026, 12, 17));
+        aulaN12.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        SessaoAula aulaN34 = new SessaoAula();
+        aulaN34.setId(2L);
+        aulaN34.setCursoId(1L);
+        aulaN34.setOfertaDisciplinaId(10L);
+        aulaN34.setDocenteEfetivoId(100L);
+        aulaN34.setFaixaHorarioId(2L);
+        aulaN34.setDataAula(LocalDate.of(2026, 12, 17));
+        aulaN34.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        SessaoAula aulaN56 = new SessaoAula();
+        aulaN56.setId(3L);
+        aulaN56.setCursoId(1L);
+        aulaN56.setOfertaDisciplinaId(11L);
+        aulaN56.setDocenteEfetivoId(100L);
+        aulaN56.setFaixaHorarioId(3L);
+        aulaN56.setDataAula(LocalDate.of(2026, 12, 17));
+        aulaN56.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        br.com.ifba.docente.service.DocenteImpactoEnriquecimentoService.ImpactoSessaoResultado resN12 =
+                br.com.ifba.docente.service.DocenteImpactoEnriquecimentoService.avaliarImpactoSessao(
+                        aulaN12, ads, faixas, List.of(rodaDeConversa, eventoSemFaixa), List.of(),
+                        java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(),
+                        java.util.Map.of(), java.util.Map.of(), java.util.Map.of(),
+                        100L, 10L, Set.of(10L, 11L)
+                );
+        br.com.ifba.docente.service.DocenteImpactoEnriquecimentoService.ImpactoSessaoResultado resN34 =
+                br.com.ifba.docente.service.DocenteImpactoEnriquecimentoService.avaliarImpactoSessao(
+                        aulaN34, ads, faixas, List.of(rodaDeConversa, eventoSemFaixa), List.of(),
+                        java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(),
+                        java.util.Map.of(), java.util.Map.of(), java.util.Map.of(),
+                        100L, 10L, Set.of(10L, 11L)
+                );
+        br.com.ifba.docente.service.DocenteImpactoEnriquecimentoService.ImpactoSessaoResultado resN56 =
+                br.com.ifba.docente.service.DocenteImpactoEnriquecimentoService.avaliarImpactoSessao(
+                        aulaN56, ads, faixas, List.of(rodaDeConversa, eventoSemFaixa), List.of(),
+                        java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(),
+                        java.util.Map.of(), java.util.Map.of(), java.util.Map.of(),
+                        100L, 10L, Set.of(10L, 11L)
+                );
+
+        assertTrue(resN12.aulaImpactada(), "Aula em N12 (17:20-18:50) deve ser impactada por evento em N12");
+        assertFalse(resN34.aulaImpactada(), "Aula em N34 (18:50-20:20) NÃO deve ser impactada por evento em N12 (17:20-18:50)");
+        assertNull(resN34.motivoImpacto());
+        assertFalse(resN56.aulaImpactada(), "Aula em N56 (20:30-22:00) NÃO deve ser impactada por evento em N12 (17:20-18:50)");
+        assertNull(resN56.motivoImpacto());
     }
 
     private Usuario criarUsuario(Long id, String nome, PapelUsuarioEnum papel) {

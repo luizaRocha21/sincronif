@@ -597,8 +597,12 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                 FaixaHorarioCampus faixaEvento = evento.getFaixaHorarioId() != null
                         ? faixasPorId.get(evento.getFaixaHorarioId())
                         : null;
-                boolean coincideHorario = (evento.getFaixaHorarioId() == null)
-                        || faixasSobrepoem(faixaEvento, faixaSessao);
+                boolean coincideHorario = horariosSobrepoem(
+                        evento.getFaixaHorarioId(),
+                        faixaEvento,
+                        sessao.getFaixaHorarioId(),
+                        faixaSessao
+                );
 
                 if (coincideHorario) {
                     String titulo = (evento.getTitulo() != null && !evento.getTitulo().isBlank())
@@ -634,17 +638,22 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                         continue;
                     }
 
-                    FaixaHorarioCampus faixaEvento = evento.getFaixaHorarioId() != null
-                            ? faixasPorId.get(evento.getFaixaHorarioId())
-                            : null;
-                    if (faixaEvento == null || faixaSessao == null) {
+                    if (evento.getFaixaHorarioId() == null || sessao.getFaixaHorarioId() == null) {
                         continue;
                     }
+                    FaixaHorarioCampus faixaEvento = faixasPorId.get(evento.getFaixaHorarioId());
 
-                    boolean mesmoHorario = faixasSobrepoem(faixaEvento, faixaSessao);
+                    boolean mesmoHorario = horariosSobrepoem(
+                            evento.getFaixaHorarioId(),
+                            faixaEvento,
+                            sessao.getFaixaHorarioId(),
+                            faixaSessao
+                    );
                     boolean temExtensaoExplicita = Boolean.TRUE.equals(evento.getImpactaOutrosHorarios())
                             || (evento.getMinutosExtensaoProva() != null && evento.getMinutosExtensaoProva() > 0);
                     boolean faixaImediatamenteAnterior = !mesmoHorario
+                            && faixaEvento != null
+                            && faixaSessao != null
                             && ehFaixaImediatamenteAnterior(faixaEvento, faixaSessao);
 
                     // Cenário (c): Prova ou apresentação remarcada/extra de OUTRO docente no mesmo horário, fora da grade regular daquela disciplina
@@ -652,10 +661,10 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                             && ehProvaOuApresentacao(evento)
                             && ehForaDaGradeRegularOuRemarcado(evento, faixaEvento, horariosRegularesPorOferta, faixasPorId);
 
-                    // Cenário (b): Prova, apresentação ou avaliação de OUTRO docente com extensão explícita na faixa imediatamente anterior
+                    // Cenário (b): Prova/avaliação de OUTRO docente com extensão explícita na faixa imediatamente anterior
                     boolean qualificaCenarioB = faixaImediatamenteAnterior
                             && temExtensaoExplicita
-                            && ehEventoAvaliativoOuImpactante(evento);
+                            && ehTipoProvaOuAvaliacao(evento);
 
                     if (!qualificaCenarioC && !qualificaCenarioB) {
                         continue;
@@ -848,17 +857,37 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
         return Set.of();
     }
 
+    public static boolean ehTipoProvaOuAvaliacao(EventoAcademico evento) {
+        return evento != null
+                && evento.getTipoEvento() != null
+                && TIPOS_AVALIATIVOS_IMPACTANTES.contains(evento.getTipoEvento());
+    }
+
     public static boolean ehEventoAvaliativoOuImpactante(EventoAcademico evento) {
         if (evento == null) {
             return false;
         }
-        if (evento.getTipoEvento() != null && TIPOS_AVALIATIVOS_IMPACTANTES.contains(evento.getTipoEvento())) {
+        if (ehTipoProvaOuAvaliacao(evento)) {
             return true;
         }
         if (Boolean.TRUE.equals(evento.getImpactaOutrosHorarios())) {
             return true;
         }
         return evento.getMinutosExtensaoProva() != null && evento.getMinutosExtensaoProva() > 0;
+    }
+
+    public static boolean horariosSobrepoem(
+            Long faixaEventoId,
+            FaixaHorarioCampus faixaEvento,
+            Long faixaSessaoId,
+            FaixaHorarioCampus faixaSessao) {
+        if (faixaEventoId == null || faixaSessaoId == null) {
+            return false;
+        }
+        if (faixaEvento != null && faixaSessao != null) {
+            return faixasSobrepoem(faixaEvento, faixaSessao);
+        }
+        return faixaEventoId.equals(faixaSessaoId);
     }
 
     public static boolean faixasSobrepoem(FaixaHorarioCampus f1, FaixaHorarioCampus f2) {
