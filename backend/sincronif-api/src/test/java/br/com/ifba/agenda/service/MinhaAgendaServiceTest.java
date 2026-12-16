@@ -54,6 +54,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -384,6 +385,95 @@ class MinhaAgendaServiceTest {
         assertEquals(2, resposta.eventos().size());
         verify(perfilEstudanteRepository, never()).findByUsuarioId(any());
         verify(matriculaRepository, never()).findByPerfilEstudanteIdAndStatus(any(), any());
+    }
+
+    @Test
+    @DisplayName("Estudantes de ADS e MIND veem apenas eventos do próprio DA e eventos conjuntos (cursoId=null) com metadados corretos")
+    void deveDiferenciarEventosDaAdsDaMindEDaConjuntoParaEstudantes() {
+        final EventoAcademico eventoDaAds = criarEventoAcademico(
+                101L, "Assembleia DA ADS", LocalDate.of(2026, 12, 10),
+                CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL,
+                cursoAds.getId(), null);
+        final EventoAcademico eventoDaMind = criarEventoAcademico(
+                102L, "Oficina DA MIND", LocalDate.of(2026, 12, 11),
+                CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL,
+                cursoMind.getId(), null);
+        final EventoAcademico eventoDaConjunto = criarEventoAcademico(
+                103L, "Integração DAs ADS + MIND", LocalDate.of(2026, 12, 12),
+                CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL,
+                null, null);
+
+        final Usuario estudanteAds = criarUsuario(80L, PapelUsuarioEnum.ESTUDANTE);
+        final PerfilEstudante perfilAds = new PerfilEstudante();
+        perfilAds.setId(800L);
+        perfilAds.setUsuarioId(80L);
+        perfilAds.setCursoId(cursoAds.getId());
+        perfilAds.setAtivo(Boolean.TRUE);
+
+        final Usuario estudanteMind = criarUsuario(81L, PapelUsuarioEnum.ESTUDANTE);
+        final PerfilEstudante perfilMind = new PerfilEstudante();
+        perfilMind.setId(801L);
+        perfilMind.setUsuarioId(81L);
+        perfilMind.setCursoId(cursoMind.getId());
+        perfilMind.setAtivo(Boolean.TRUE);
+
+        when(usuarioRepository.findById(80L)).thenReturn(Optional.of(estudanteAds));
+        when(usuarioRepository.findById(81L)).thenReturn(Optional.of(estudanteMind));
+        when(perfilEstudanteRepository.findByUsuarioId(80L)).thenReturn(Optional.of(perfilAds));
+        when(perfilEstudanteRepository.findByUsuarioId(81L)).thenReturn(Optional.of(perfilMind));
+        when(matriculaRepository.findByPerfilEstudanteIdAndStatus(800L, StatusMatriculaEnum.CURSANDO))
+                .thenReturn(List.of());
+        when(matriculaRepository.findByPerfilEstudanteIdAndStatus(801L, StatusMatriculaEnum.CURSANDO))
+                .thenReturn(List.of());
+        when(cursoRepository.findAll()).thenReturn(List.of(cursoAds, cursoMind));
+        when(faixaHorarioCampusRepository.findAll()).thenReturn(List.of());
+        when(diaCalendarioBaseRepository.findAll()).thenReturn(List.of());
+        when(eventoAcademicoRepository.findByDataEventoBetweenAndExcluidoEmIsNull(any(), any()))
+                .thenReturn(List.of(eventoDaAds, eventoDaMind, eventoDaConjunto));
+        when(eventoPessoalRepository.findByUsuarioIdAndDataEventoBetweenOrderByDataEventoAscHoraInicioAsc(
+                any(), any(), any())).thenReturn(List.of());
+        when(classroomAtividadeRepository.listarComDataEntregaPorUsuarioNoPeriodo(any(), any(), any()))
+                .thenReturn(List.of());
+
+        final MinhaAgendaMesResponseDto agendaAds = minhaAgendaService.consultarMinhaAgendaMes(80L, 2026, 12, null);
+        assertEquals(2, agendaAds.eventos().size());
+
+        final MinhaAgendaEventoDto dtoDaAds = agendaAds.eventos().stream()
+                .filter(e -> "evento-101".equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals("ADS", dtoDaAds.cursoSigla());
+        assertEquals(Boolean.TRUE, dtoDaAds.origemEstudantilDa());
+        assertEquals(Boolean.FALSE, dtoDaAds.eventoDaConjunto());
+        assertEquals("CURSO", dtoDaAds.escopoDa());
+
+        final MinhaAgendaEventoDto dtoDaConjuntoParaAds = agendaAds.eventos().stream()
+                .filter(e -> "evento-103".equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertNull(dtoDaConjuntoParaAds.cursoSigla());
+        assertEquals(Boolean.TRUE, dtoDaConjuntoParaAds.origemEstudantilDa());
+        assertEquals(Boolean.TRUE, dtoDaConjuntoParaAds.eventoDaConjunto());
+        assertEquals("CONJUNTO", dtoDaConjuntoParaAds.escopoDa());
+
+        final MinhaAgendaMesResponseDto agendaMind = minhaAgendaService.consultarMinhaAgendaMes(81L, 2026, 12, null);
+        assertEquals(2, agendaMind.eventos().size());
+
+        final Set<String> idsMind = agendaMind.eventos().stream()
+                .map(MinhaAgendaEventoDto::id)
+                .collect(java.util.stream.Collectors.toSet());
+        assertTrue(idsMind.contains("evento-102"), "Estudante de MIND deve ver DA MIND");
+        assertTrue(idsMind.contains("evento-103"), "Estudante de MIND deve ver DA Conjunto");
+        assertFalse(idsMind.contains("evento-101"), "Estudante de MIND não deve ver DA ADS");
+
+        final MinhaAgendaEventoDto dtoDaMind = agendaMind.eventos().stream()
+                .filter(e -> "evento-102".equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals("MIND", dtoDaMind.cursoSigla());
+        assertEquals(Boolean.TRUE, dtoDaMind.origemEstudantilDa());
+        assertEquals(Boolean.FALSE, dtoDaMind.eventoDaConjunto());
+        assertEquals("CURSO", dtoDaMind.escopoDa());
     }
 
     private Usuario criarUsuario(final Long id, final PapelUsuarioEnum papel) {

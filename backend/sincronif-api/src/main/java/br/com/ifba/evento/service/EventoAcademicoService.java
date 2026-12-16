@@ -64,7 +64,7 @@ import java.util.stream.Collectors;
  * Regras aplicadas:
  * <ul>
  *     <li>Estudante comum não pode escrever nas Camadas 1 (GERAL_CAMPUS), 2B (GERAL_CURSO) ou 3 (DISCIPLINA).</li>
- *     <li>MandatoDA vigente pode escrever somente eventos estudantis ({@code EVENTO_ESTUDANTIL}) na Camada 2B do seu curso.</li>
+ *     <li>MandatoDA vigente pode escrever somente eventos estudantis ({@code EVENTO_ESTUDANTIL}) na Camada 2B do seu curso ou em formato conjunto (sem curso definido, válido para ADS e MIND).</li>
  *     <li>Provas presenciais ({@code PROVA_PRESENCIAL}) ou eventos com {@code impactaOutrosHorarios = true}
  *         propagam automaticamente nas consultas da Camada 2B.</li>
  *     <li>Soft delete via {@code excluidoEm} em todas as operações de leitura e exclusão.</li>
@@ -257,7 +257,7 @@ public class EventoAcademicoService implements EventoAcademicoIService {
         if (usuario.getPapelPrincipal() != PapelUsuarioEnum.SUPER_ADMIN) {
             if (evento.getCursoId() != null) {
                 scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, evento.getCursoId());
-            } else if (evento.getCamada() != CamadaEventoEnum.GERAL_CAMPUS) {
+            } else if (evento.getCamada() != CamadaEventoEnum.GERAL_CAMPUS && !ehEventoConjuntoDa(evento)) {
                 throw new BusinessException(
                         "Acesso negado: usuário não autorizado a consultar este evento acadêmico.");
             }
@@ -576,10 +576,17 @@ public class EventoAcademicoService implements EventoAcademicoIService {
             }
         } else if (evento.getCamada() == CamadaEventoEnum.GERAL_CURSO) {
             if (evento.getCursoId() == null) {
-                throw new BusinessException(
-                        "O identificador do curso é obrigatório para eventos da Camada 2B (GERAL_CURSO).");
+                if (evento.getTipoEvento() != TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL) {
+                    throw new BusinessException(
+                            "O identificador do curso é obrigatório para eventos da Camada 2B (GERAL_CURSO), exceto eventos conjuntos do Diretório Acadêmico (EVENTO_ESTUDANTIL).");
+                }
+                if (evento.getTurmaBaseId() != null) {
+                    throw new BusinessException(
+                            "Eventos conjuntos do Diretório Acadêmico (sem curso definido) não podem ser vinculados a uma turma base específica.");
+                }
+            } else {
+                validarCursoExistente(evento.getCursoId());
             }
-            validarCursoExistente(evento.getCursoId());
             if (evento.getOfertaDisciplinaId() != null) {
                 throw new BusinessException(
                         "Eventos vinculados a uma oferta de disciplina devem ser registrados na Camada 3 (DISCIPLINA).");
@@ -653,6 +660,25 @@ public class EventoAcademicoService implements EventoAcademicoIService {
         }
 
         if (camada == CamadaEventoEnum.GERAL_CURSO) {
+            if (cursoId == null) {
+                if (evento.getTipoEvento() != TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL) {
+                    throw new BusinessException(
+                            "Acesso negado: apenas eventos estudantis conjuntos (EVENTO_ESTUDANTIL) podem ser cadastrados na Camada 2B sem curso específico.");
+                }
+                boolean ehAdminCursoVigenteEmAlgumCurso = !scopedRbacService
+                        .obterCursosComAdminVigente(usuarioId)
+                        .isEmpty();
+                if (ehAdminCursoVigenteEmAlgumCurso || ehMandatoDaVigenteEmAlgumCurso) {
+                    return;
+                }
+                if (PAPEIS_ESTUDANTIS.contains(usuario.getPapelPrincipal())) {
+                    throw new BusinessException(
+                            "Acesso negado: estudante comum sem mandato vigente do Diretório Acadêmico não pode cadastrar eventos conjuntos.");
+                }
+                throw new BusinessException(
+                        "Acesso negado: apenas mandato vigente do Diretório Acadêmico, coordenação de curso ou SUPER_ADMIN pode cadastrar evento conjunto do DA.");
+            }
+
             if (scopedRbacService.possuiPermissaoAdminCurso(usuarioId, cursoId)
                     || scopedRbacService.possuiPermissaoDocenteNoCurso(usuarioId, cursoId)) {
                 return;
@@ -666,7 +692,7 @@ public class EventoAcademicoService implements EventoAcademicoIService {
             }
             if (ehMandatoDaVigenteEmAlgumCurso) {
                 throw new BusinessException(
-                        "Acesso negado: mandato do Diretório Acadêmico só pode escrever eventos estudantis na Camada 2B do seu próprio curso.");
+                        "Acesso negado: mandato do Diretório Acadêmico só pode escrever eventos estudantis na Camada 2B do seu próprio curso ou em formato conjunto (sem curso específico).");
             }
             if (PAPEIS_ESTUDANTIS.contains(usuario.getPapelPrincipal())) {
                 throw new BusinessException(
@@ -739,6 +765,9 @@ public class EventoAcademicoService implements EventoAcademicoIService {
                     if (evento.getCursoId() != null) {
                         return cursosAutorizados.contains(evento.getCursoId());
                     }
+                    if (ehEventoConjuntoDa(evento)) {
+                        return true;
+                    }
                     return incluirGeralCampus && evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS;
                 })
                 .toList();
@@ -749,6 +778,13 @@ public class EventoAcademicoService implements EventoAcademicoIService {
         int inicio = (int) Math.min(pageable.getOffset(), filtrados.size());
         int fim = Math.min(inicio + pageable.getPageSize(), filtrados.size());
         return new PageImpl<>(filtrados.subList(inicio, fim), pageable, filtrados.size());
+    }
+
+    private boolean ehEventoConjuntoDa(EventoAcademico evento) {
+        return evento != null
+                && evento.getCamada() == CamadaEventoEnum.GERAL_CURSO
+                && evento.getTipoEvento() == TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL
+                && evento.getCursoId() == null;
     }
 
     private void validarCursoExistente(Long cursoId) {

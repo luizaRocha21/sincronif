@@ -123,7 +123,7 @@ const TIPOS_CANCELAMENTO = new Set([
 ]);
 
 const PADRAO_TITULO_EVENTO_DA =
-  /\b(da\b|diret[óo]rio acad[êe]mico|palestra|roda de conversa|confraterniza[çc][ãa]o|encontro estudantil|semana acad[êe]mica|acolhimento|calourada)\b/i;
+  /\b(da\b|diret[óo]rio acad[êe]mico|palestra|roda de conversa|confraterniza[çc][ãa]o|encontro estudantil|acolhimento|calourada)\b/i;
 
 const TIPOS_ESTUDO_PESSOAL = new Set([
   "PESSOAL",
@@ -386,6 +386,138 @@ function filtrarPassadosConcluidosParaEstudante(lista, ehEstudante, hojeIso) {
   });
 }
 
+function ehEventoDaExplicitoAgenda(evento, tipo, tituloNorm) {
+  if (
+    evento?.origemEstudantilDa === true ||
+    evento?.eventoDaConjunto === true ||
+    normalizarTextoAgenda(evento?.escopoDa) === "CONJUNTO" ||
+    normalizarTextoAgenda(evento?.escopoDa) === "CURSO"
+  ) {
+    return true;
+  }
+
+  if (
+    tipo === "EVENTO_ESTUDANTIL" ||
+    tipo === "EVENTO_DA" ||
+    tipo === "CONFRATERNIZACAO"
+  ) {
+    return true;
+  }
+
+  return (
+    tituloNorm.includes("(DA)") ||
+    tituloNorm.includes("DIRETORIO ACADEMICO") ||
+    tituloNorm.includes("EVENTO DO DA") ||
+    tituloNorm.includes("EVENTO ESTUDANTIL") ||
+    tituloNorm.includes("CONFRATERNIZA") ||
+    /\bDA\s+(DE\s+)?(ADS|MIND|CONJUNTO)\b/.test(tituloNorm)
+  );
+}
+
+function ehEventoDaAgenda(evento) {
+  if (!evento) {
+    return false;
+  }
+  const tipo = normalizarTextoAgenda(evento.tipoEvento);
+  const camada = normalizarTextoAgenda(evento.camada);
+  const titulo = String(evento.titulo || "");
+  const tituloNorm = normalizarTextoAgenda(titulo);
+
+  if (
+    evento.ehClassroom ||
+    ehEventoEstudoOuPessoal(evento) ||
+    ehSessaoAulaAgenda(evento) ||
+    TIPOS_INSTITUCIONAIS.has(tipo)
+  ) {
+    return false;
+  }
+
+  if (ehEventoDaExplicitoAgenda(evento, tipo, tituloNorm)) {
+    return true;
+  }
+
+  if (camada === "CAMADA_1") {
+    return false;
+  }
+
+  return (
+    TIPOS_EVENTO_DA.has(tipo) ||
+    (camada === "CAMADA_2B" && PADRAO_TITULO_EVENTO_DA.test(titulo))
+  );
+}
+
+function resolverEscopoDaAgenda(evento) {
+  const escopoApi = normalizarTextoAgenda(evento?.escopoDa);
+  const siglaRaw = normalizarTextoAgenda(
+    evento?.cursoSigla || evento?.cursoCodigo
+  );
+  const nomeNorm = normalizarTextoAgenda(evento?.cursoNome);
+  const tituloNorm = normalizarTextoAgenda(evento?.titulo);
+
+  if (
+    evento?.eventoDaConjunto === true ||
+    escopoApi === "CONJUNTO" ||
+    tituloNorm.includes("CURSOS SUPERIORES") ||
+    tituloNorm.includes("CONJUNTO") ||
+    (tituloNorm.includes("ADS") && tituloNorm.includes("MIND"))
+  ) {
+    return "CONJUNTO";
+  }
+
+  if (
+    siglaRaw === "ADS" ||
+    siglaRaw.includes("ADS") ||
+    nomeNorm.includes("ANALISE E DESENVOLVIMENTO")
+  ) {
+    return "ADS";
+  }
+
+  if (
+    siglaRaw === "MIND" ||
+    siglaRaw.includes("MIND") ||
+    nomeNorm.includes("MANUTENCAO INDUSTRIAL")
+  ) {
+    return "MIND";
+  }
+
+  if (
+    !siglaRaw ||
+    siglaRaw === "CAMPUS" ||
+    siglaRaw === "TODOS" ||
+    siglaRaw === "GERAL"
+  ) {
+    return "CONJUNTO";
+  }
+
+  return siglaRaw;
+}
+
+function obterMetadadosVisuaisDaAgenda(evento) {
+  const escopoDa = resolverEscopoDaAgenda(evento);
+  if (escopoDa === "ADS") {
+    return {
+      escopoDa: "ADS",
+      rotulo: "Evento · DA de ADS",
+      rotuloBloquinho: "DA ADS",
+      subtituloPrefixo: "DA de ADS",
+    };
+  }
+  if (escopoDa === "MIND") {
+    return {
+      escopoDa: "MIND",
+      rotulo: "Evento · DA de MIND",
+      rotuloBloquinho: "DA MIND",
+      subtituloPrefixo: "DA de MIND",
+    };
+  }
+  return {
+    escopoDa: "CONJUNTO",
+    rotulo: "Evento · DA Conjunto (ADS + MIND)",
+    rotuloBloquinho: "DA ADS+MIND",
+    subtituloPrefixo: "Chapas DA ADS & MIND · Evento Integrado",
+  };
+}
+
 function classificarEventoAgenda(evento) {
   const tipo = normalizarTextoAgenda(evento?.tipoEvento);
   const status = normalizarTextoAgenda(evento?.status);
@@ -431,13 +563,14 @@ function classificarEventoAgenda(evento) {
     };
   }
 
-  if (
-    TIPOS_EVENTO_DA.has(tipo) ||
-    (evento?.camada === "CAMADA_2B" && PADRAO_TITULO_EVENTO_DA.test(titulo))
-  ) {
+  if (ehEventoDaAgenda(evento)) {
+    const metaDa = obterMetadadosVisuaisDaAgenda(evento);
     return {
       chave: "evento_da",
-      rotulo: "Evento / DA",
+      rotulo: metaDa.rotulo,
+      rotuloBloquinho: metaDa.rotuloBloquinho,
+      escopoDa: metaDa.escopoDa,
+      subtituloPrefixo: metaDa.subtituloPrefixo,
       classeMarcador: "bg-[var(--agenda-cat-evento)]",
       classeFundo: "bg-[var(--agenda-cat-evento-soft)]",
       classeTexto: "text-[var(--agenda-cat-evento-text)]",
@@ -501,13 +634,13 @@ function filtrarEventosSeguroParaEstudante(
     return lista;
   }
 
-  const siglaEsperada = String(siglaCursoEstudante).trim().toUpperCase();
+  const siglaEsperada = normalizarTextoAgenda(siglaCursoEstudante);
   return lista.filter((evento) => {
     if (!evento) {
       return false;
     }
-    const origem = String(evento.origem || "").toUpperCase();
-    const camada = String(evento.camada || "").toUpperCase();
+    const origem = normalizarTextoAgenda(evento.origem);
+    const camada = normalizarTextoAgenda(evento.camada);
     if (
       evento.ehClassroom ||
       origem === "CLASSROOM" ||
@@ -518,10 +651,24 @@ function filtrarEventosSeguroParaEstudante(
       return true;
     }
 
-    const codigoEvento = String(evento.cursoCodigo || "")
-      .trim()
-      .toUpperCase();
-    if (!codigoEvento || codigoEvento === "CAMPUS" || codigoEvento === "PESSOAL") {
+    // Reforço explícito para eventos do DA: estudante vê apenas o próprio DA + DA Conjunto
+    if (ehEventoDaAgenda(evento)) {
+      const escopoDa = resolverEscopoDaAgenda(evento);
+      if (escopoDa === "CONJUNTO") {
+        return true;
+      }
+      return escopoDa === siglaEsperada;
+    }
+
+    const codigoEvento = normalizarTextoAgenda(
+      evento.cursoSigla || evento.cursoCodigo
+    );
+    if (
+      !codigoEvento ||
+      codigoEvento === "CAMPUS" ||
+      codigoEvento === "PESSOAL" ||
+      codigoEvento === "TODOS"
+    ) {
       return true;
     }
     if (codigoEvento === siglaEsperada) {
@@ -1344,16 +1491,31 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                   </span>
                                 );
                               }
+                              const ehDaConjunto =
+                                cat.chave === "evento_da" &&
+                                cat.escopoDa === "CONJUNTO";
                               return (
                                 <span
                                   key={evento.id}
-                                  title={`${atrasada ? "[Atrasada] " : ""}${evento.titulo}`}
-                                  className={`flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] font-medium text-[var(--text-primary)] ${cat.classeFundo}`}
+                                  title={`${atrasada ? "[Atrasada] " : ""}${cat.rotulo} — ${evento.titulo}`}
+                                  className={`flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] font-medium text-[var(--text-primary)] ${cat.classeFundo} ${
+                                    ehDaConjunto
+                                      ? "border-[1.5px] border-[var(--da-conjunto-borda-grade)]"
+                                      : ""
+                                  }`}
                                 >
                                   <span
                                     aria-hidden="true"
                                     className={`h-2 w-2 shrink-0 rounded-xs ${cat.classeMarcador}`}
                                   />
+                                  {cat.chave === "evento_da" &&
+                                    cat.rotuloBloquinho && (
+                                      <span
+                                        className={`shrink-0 text-[9.5px] font-bold ${cat.classeTexto}`}
+                                      >
+                                        {cat.rotuloBloquinho}
+                                      </span>
+                                    )}
                                   <span className="truncate">
                                     {evento.titulo}
                                   </span>
@@ -1449,16 +1611,31 @@ export default function MinhaAgendaPage({ onNavegar }) {
                               </span>
                             );
                           }
+                          const ehDaConjunto =
+                            cat.chave === "evento_da" &&
+                            cat.escopoDa === "CONJUNTO";
                           return (
                             <span
                               key={evento.id}
-                              title={`${atrasada ? "[Atrasada] " : ""}${evento.titulo}`}
-                              className={`flex items-center gap-1.5 truncate rounded px-1.5 py-1 text-[11px] font-medium text-[var(--text-primary)] ${cat.classeFundo}`}
+                              title={`${atrasada ? "[Atrasada] " : ""}${cat.rotulo} — ${evento.titulo}`}
+                              className={`flex items-center gap-1.5 truncate rounded px-1.5 py-1 text-[11px] font-medium text-[var(--text-primary)] ${cat.classeFundo} ${
+                                ehDaConjunto
+                                  ? "border-[1.5px] border-[var(--da-conjunto-borda-grade)]"
+                                  : ""
+                              }`}
                             >
                               <span
                                 aria-hidden="true"
                                 className={`h-2 w-2 shrink-0 rounded-xs ${cat.classeMarcador}`}
                               />
+                              {cat.chave === "evento_da" &&
+                                cat.rotuloBloquinho && (
+                                  <span
+                                    className={`shrink-0 text-[9.5px] font-bold ${cat.classeTexto}`}
+                                  >
+                                    {cat.rotuloBloquinho}
+                                  </span>
+                                )}
                               <span className="truncate">{evento.titulo}</span>
                               {atrasada && (
                                 <span
@@ -1604,10 +1781,17 @@ export default function MinhaAgendaPage({ onNavegar }) {
                   );
                 }
 
+                const ehEventoDa = cat.chave === "evento_da";
+                const ehDaConjunto = ehEventoDa && cat.escopoDa === "CONJUNTO";
+
                 return (
                   <li
                     key={evento.id}
-                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 transition-colors duration-150"
+                    className={`rounded-xl bg-[var(--bg-surface)] p-3.5 transition-colors duration-150 ${
+                      ehDaConjunto
+                        ? "border-[1.5px] border-[var(--da-conjunto-borda-suave)] border-l-4 border-l-[var(--da-conjunto-borda-forte)]"
+                        : "border border-[var(--border-subtle)]"
+                    }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -1642,13 +1826,26 @@ export default function MinhaAgendaPage({ onNavegar }) {
                     </h3>
 
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
-                      <span>{rotuloOrigem}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        {evento.materiaNome || evento.cursoCodigo || "Campus"}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{rotuloStatus}</span>
+                      {ehEventoDa ? (
+                        <>
+                          <span>{cat.subtituloPrefixo}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{rotuloStatus}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>{rotuloOrigem}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {evento.materiaNome ||
+                              evento.cursoSigla ||
+                              evento.cursoCodigo ||
+                              "Campus"}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{rotuloStatus}</span>
+                        </>
+                      )}
                     </div>
                   </li>
                 );

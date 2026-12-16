@@ -24,6 +24,7 @@ import br.com.ifba.infrastructure.enums.StatusEventoAcademicoEnum;
 import br.com.ifba.infrastructure.enums.StatusMatriculaEnum;
 import br.com.ifba.infrastructure.enums.StatusSessaoAulaEnum;
 import br.com.ifba.infrastructure.enums.TipoDiaCalendarioEnum;
+import br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.matricula.entity.Matricula;
 import br.com.ifba.matricula.repository.MatriculaRepository;
@@ -378,6 +379,12 @@ public class MinhaAgendaService implements MinhaAgendaIService {
             final EventoAcademico evento,
             final Long cursoEstudanteId,
             final Set<Long> ofertasMatriculadasIds) {
+        if (evento.getTipoEvento() == TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL) {
+            if (evento.getCursoId() == null) {
+                return true;
+            }
+            return cursoEstudanteId != null && cursoEstudanteId.equals(evento.getCursoId());
+        }
         if (evento.getOfertaDisciplinaId() != null) {
             return ofertasMatriculadasIds.contains(evento.getOfertaDisciplinaId());
         }
@@ -462,6 +469,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                     Boolean.TRUE.equals(evento.getConcluido()) ? "CONCLUIDO" : "PENDENTE",
                     null,
                     null,
+                    null,
                     formatarIntervaloHora(evento.getHoraInicio(), evento.getHoraFim()),
                     ORIGEM_PESSOAL,
                     categoria,
@@ -473,7 +481,10 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                     null,
                     Boolean.TRUE.equals(evento.getConcluido()),
                     Boolean.FALSE,
-                    !Boolean.FALSE.equals(evento.getEditavel())
+                    !Boolean.FALSE.equals(evento.getEditavel()),
+                    Boolean.FALSE,
+                    Boolean.FALSE,
+                    null
             ));
         }
 
@@ -508,6 +519,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                         atividade.getStatusEntrega(),
                         null,
                         null,
+                        null,
                         formatarIntervaloHora(horaEntrega, null),
                         ORIGEM_CLASSROOM,
                         ORIGEM_CLASSROOM,
@@ -519,7 +531,10 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                         atividade.getLinkClassroom(),
                         entregue,
                         Boolean.TRUE,
-                        Boolean.FALSE
+                        Boolean.FALSE,
+                        Boolean.FALSE,
+                        Boolean.FALSE,
+                        null
                 ));
             }
         }
@@ -545,6 +560,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 null,
                 null,
                 null,
+                null,
                 ORIGEM_INSTITUCIONAL,
                 tipoDia,
                 null,
@@ -555,7 +571,10 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 null,
                 Boolean.FALSE,
                 Boolean.FALSE,
-                Boolean.FALSE
+                Boolean.FALSE,
+                Boolean.FALSE,
+                Boolean.FALSE,
+                null
         );
     }
 
@@ -564,6 +583,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
             final Map<Long, Curso> cursosPorId,
             final Map<Long, FaixaHorarioCampus> faixasPorId) {
         final Curso curso = (evento.getCursoId() != null) ? cursosPorId.get(evento.getCursoId()) : null;
+        final String cursoSigla = extrairCodigoPublicoCurso(curso);
         final String camadaAgenda;
         if (evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS) {
             camadaAgenda = "CAMADA_1";
@@ -576,6 +596,9 @@ public class MinhaAgendaService implements MinhaAgendaIService {
         final FaixaHorarioCampus faixa = (evento.getFaixaHorarioId() != null)
                 ? faixasPorId.get(evento.getFaixaHorarioId())
                 : null;
+        final boolean ehEventoDa = evento.getTipoEvento() == TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL;
+        final boolean ehDaConjunto = ehEventoDa && evento.getCursoId() == null;
+        final String escopoDa = ehEventoDa ? (ehDaConjunto ? "CONJUNTO" : "CURSO") : null;
 
         return new MinhaAgendaEventoDto(
                 "evento-" + evento.getId(),
@@ -584,7 +607,8 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 evento.getTipoEvento() != null ? evento.getTipoEvento().name() : null,
                 camadaAgenda,
                 evento.getStatus() != null ? evento.getStatus().name() : null,
-                extrairCodigoPublicoCurso(curso),
+                cursoSigla,
+                cursoSigla,
                 curso != null ? curso.getNome() : null,
                 faixa != null ? faixa.getCodigo() : null,
                 ORIGEM_ACADEMICO,
@@ -597,7 +621,10 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 null,
                 Boolean.FALSE,
                 Boolean.FALSE,
-                Boolean.FALSE
+                Boolean.FALSE,
+                ehEventoDa,
+                ehDaConjunto,
+                escopoDa
         );
     }
 
@@ -608,6 +635,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
             final Map<Long, OfertaDisciplina> ofertasPorId,
             final Map<Long, Disciplina> disciplinasPorId) {
         final Curso curso = (sessao.getCursoId() != null) ? cursosPorId.get(sessao.getCursoId()) : null;
+        final String cursoSigla = extrairCodigoPublicoCurso(curso);
         final OfertaDisciplina oferta = (sessao.getOfertaDisciplinaId() != null)
                 ? ofertasPorId.get(sessao.getOfertaDisciplinaId())
                 : null;
@@ -627,7 +655,8 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 "AULA",
                 "CAMADA_2A",
                 sessao.getStatus() != null ? sessao.getStatus().name() : null,
-                extrairCodigoPublicoCurso(curso),
+                cursoSigla,
+                cursoSigla,
                 curso != null ? curso.getNome() : null,
                 faixa != null ? faixa.getCodigo() : null,
                 ORIGEM_AULA,
@@ -640,7 +669,10 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 null,
                 Boolean.FALSE,
                 Boolean.FALSE,
-                Boolean.FALSE
+                Boolean.FALSE,
+                Boolean.FALSE,
+                Boolean.FALSE,
+                null
         );
     }
 
@@ -705,7 +737,9 @@ public class MinhaAgendaService implements MinhaAgendaIService {
         if (cursoFiltradoId == null) {
             return true;
         }
-        if (evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS && evento.getCursoId() == null) {
+        if (evento.getCursoId() == null
+                && (evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS
+                        || evento.getTipoEvento() == TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL)) {
             return true;
         }
         return cursoFiltradoId.equals(evento.getCursoId());

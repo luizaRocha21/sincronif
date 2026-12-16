@@ -277,6 +277,51 @@ export default function FormEventoAcademico({
     };
   }, [token]);
 
+  const ehEventoDa = formulario.tipo_evento === "EVENTO_ESTUDANTIL";
+  const ehEventoDaConjunto = ehEventoDa && !formulario.curso_id;
+
+  const opcoesPublicoAlvoDa = useMemo(() => {
+    const cursosAtivos = cursos.filter((c) => c?.ativo !== false);
+    const encontrarPorSigla = (siglaAlvo) =>
+      cursosAtivos.find(
+        (c) =>
+          String(c?.sigla || c?.codigo || "")
+            .trim()
+            .toUpperCase() === siglaAlvo
+      );
+
+    const lista = [];
+    const idsAdicionados = new Set();
+
+    const cursoAds = encontrarPorSigla("ADS");
+    if (cursoAds?.id != null) {
+      lista.push({ valor: String(cursoAds.id), rotulo: "DA de ADS" });
+      idsAdicionados.add(String(cursoAds.id));
+    }
+
+    const cursoMind = encontrarPorSigla("MIND");
+    if (cursoMind?.id != null) {
+      lista.push({ valor: String(cursoMind.id), rotulo: "DA de MIND" });
+      idsAdicionados.add(String(cursoMind.id));
+    }
+
+    cursosAtivos.forEach((c) => {
+      if (c?.id == null || idsAdicionados.has(String(c.id))) {
+        return;
+      }
+      const sigla = String(c.sigla || c.codigo || c.nome || `Curso #${c.id}`).trim();
+      lista.push({ valor: String(c.id), rotulo: `DA de ${sigla}` });
+      idsAdicionados.add(String(c.id));
+    });
+
+    lista.push({
+      valor: "",
+      rotulo: "Evento Conjunto · DA ADS + MIND",
+    });
+
+    return lista;
+  }, [cursos]);
+
   const ofertasFiltradas = useMemo(() => {
     if (!formulario.curso_id) {
       return ofertas;
@@ -383,10 +428,33 @@ export default function FormEventoAcademico({
     const { name, value, type, checked } = event.target;
     const novoValor = type === "checkbox" ? checked : value;
 
-    setFormulario((anterior) => ({
-      ...anterior,
-      [name]: novoValor,
-    }));
+    setFormulario((anterior) => {
+      const proximo = {
+        ...anterior,
+        [name]: novoValor,
+      };
+
+      if (name === "tipo_evento" && novoValor === "EVENTO_ESTUDANTIL") {
+        if (anterior.camada === "DISCIPLINA") {
+          proximo.camada = "GERAL_CURSO";
+        }
+        proximo.oferta_disciplina_id = "";
+        if (!proximo.curso_id) {
+          proximo.turma_base_id = "";
+        }
+      }
+
+      if (
+        name === "curso_id" &&
+        anterior.tipo_evento === "EVENTO_ESTUDANTIL" &&
+        !novoValor
+      ) {
+        proximo.turma_base_id = "";
+        proximo.oferta_disciplina_id = "";
+      }
+
+      return proximo;
+    });
 
     if (errosCampos[name]) {
       setErrosCampos((anterior) => {
@@ -404,13 +472,19 @@ export default function FormEventoAcademico({
   }
 
   function montarPayloadEvento(statusOverride = null) {
+    const conjuntoDa =
+      formulario.tipo_evento === "EVENTO_ESTUDANTIL" && !formulario.curso_id;
     return {
       ...(formulario.id ? { id: formulario.id } : {}),
       curso_id: formulario.curso_id ? Number(formulario.curso_id) : null,
-      oferta_disciplina_id: formulario.oferta_disciplina_id
-        ? Number(formulario.oferta_disciplina_id)
-        : null,
-      turma_base_id: formulario.turma_base_id ? Number(formulario.turma_base_id) : null,
+      oferta_disciplina_id:
+        !conjuntoDa && formulario.oferta_disciplina_id
+          ? Number(formulario.oferta_disciplina_id)
+          : null,
+      turma_base_id:
+        !conjuntoDa && formulario.turma_base_id
+          ? Number(formulario.turma_base_id)
+          : null,
       camada: formulario.camada,
       tipo_evento: formulario.tipo_evento,
       status: statusOverride || formulario.status,
@@ -837,13 +911,13 @@ export default function FormEventoAcademico({
             )}
           </div>
 
-          {/* Curso */}
+          {/* Curso / Público-alvo do DA */}
           <div>
             <label
               htmlFor="evento-curso"
               className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
             >
-              Curso
+              {ehEventoDa ? "Público-alvo do evento (DA)" : "Curso"}
             </label>
             <select
               id="evento-curso"
@@ -855,12 +929,22 @@ export default function FormEventoAcademico({
               aria-describedby={errosCampos.curso_id ? "erro-curso_id" : undefined}
               className={obterClasseInput("curso_id")}
             >
-              <option value="">Selecione um curso (se aplicável)</option>
-              {cursos.map((curso) => (
-                <option key={curso.id} value={curso.id}>
-                  {curso.sigla} — {curso.nome}
-                </option>
-              ))}
+              {ehEventoDa ? (
+                opcoesPublicoAlvoDa.map((opcao) => (
+                  <option key={opcao.valor || "CONJUNTO"} value={opcao.valor}>
+                    {opcao.rotulo}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="">Selecione um curso (se aplicável)</option>
+                  {cursos.map((curso) => (
+                    <option key={curso.id} value={curso.id}>
+                      {curso.sigla} — {curso.nome}
+                    </option>
+                  ))}
+                </>
+              )}
             </select>
             {errosCampos.curso_id && (
               <p id="erro-curso_id" className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
@@ -882,14 +966,18 @@ export default function FormEventoAcademico({
               name="oferta_disciplina_id"
               value={formulario.oferta_disciplina_id}
               onChange={handleChange}
-              disabled={enviando}
+              disabled={enviando || ehEventoDa}
               aria-invalid={Boolean(errosCampos.oferta_disciplina_id)}
               aria-describedby={
                 errosCampos.oferta_disciplina_id ? "erro-oferta_disciplina_id" : undefined
               }
               className={obterClasseInput("oferta_disciplina_id")}
             >
-              <option value="">Selecione uma oferta de disciplina</option>
+              <option value="">
+                {ehEventoDa
+                  ? "Não aplicável a eventos do DA"
+                  : "Selecione uma oferta de disciplina"}
+              </option>
               {ofertasFiltradas.map((oferta) => (
                 <option key={oferta.id} value={oferta.id}>
                   {oferta.codigo_oferta || `Oferta #${oferta.id}`}
@@ -920,12 +1008,16 @@ export default function FormEventoAcademico({
               name="turma_base_id"
               value={formulario.turma_base_id}
               onChange={handleChange}
-              disabled={enviando}
+              disabled={enviando || ehEventoDaConjunto}
               aria-invalid={Boolean(errosCampos.turma_base_id)}
               aria-describedby={errosCampos.turma_base_id ? "erro-turma_base_id" : undefined}
               className={obterClasseInput("turma_base_id")}
             >
-              <option value="">Todas / opcional</option>
+              <option value="">
+                {ehEventoDaConjunto
+                  ? "Não aplicável (evento conjunto ADS + MIND)"
+                  : "Todas / opcional"}
+              </option>
               {turmasFiltradas.map((turma) => (
                 <option key={turma.id} value={turma.id}>
                   {turma.codigo || turma.nome || `Turma #${turma.id}`}

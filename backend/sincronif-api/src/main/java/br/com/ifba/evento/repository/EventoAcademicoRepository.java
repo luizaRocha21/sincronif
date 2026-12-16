@@ -54,21 +54,31 @@ public interface EventoAcademicoRepository extends JpaRepository<EventoAcademico
 
     /**
      * Consulta da Camada 2B de um curso específico incluindo automaticamente eventos
-     * nativos de {@code GERAL_CURSO} e eventos da Camada 3 ({@code DISCIPLINA}) que
-     * sejam {@code PROVA_PRESENCIAL} ou possuam {@code impactaOutrosHorarios = true}.
+     * nativos de {@code GERAL_CURSO}, eventos conjuntos do DA ({@code EVENTO_ESTUDANTIL} sem curso)
+     * e eventos da Camada 3 ({@code DISCIPLINA}) que sejam {@code PROVA_PRESENCIAL}
+     * ou possuam {@code impactaOutrosHorarios = true}.
      */
     @Query("""
             SELECT e FROM EventoAcademico e
             WHERE e.excluidoEm IS NULL
-              AND e.cursoId = :cursoId
               AND (
-                  e.camada = br.com.ifba.infrastructure.enums.CamadaEventoEnum.GERAL_CURSO
-                  OR (
-                      e.camada = br.com.ifba.infrastructure.enums.CamadaEventoEnum.DISCIPLINA
+                  (
+                      e.cursoId = :cursoId
                       AND (
-                          e.tipoEvento = br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum.PROVA_PRESENCIAL
-                          OR e.impactaOutrosHorarios = true
+                          e.camada = br.com.ifba.infrastructure.enums.CamadaEventoEnum.GERAL_CURSO
+                          OR (
+                              e.camada = br.com.ifba.infrastructure.enums.CamadaEventoEnum.DISCIPLINA
+                              AND (
+                                  e.tipoEvento = br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum.PROVA_PRESENCIAL
+                                  OR e.impactaOutrosHorarios = true
+                              )
+                          )
                       )
+                  )
+                  OR (
+                      e.cursoId IS NULL
+                      AND e.camada = br.com.ifba.infrastructure.enums.CamadaEventoEnum.GERAL_CURSO
+                      AND e.tipoEvento = br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL
                   )
               )
             """)
@@ -77,23 +87,33 @@ public interface EventoAcademicoRepository extends JpaRepository<EventoAcademico
             Pageable pageable);
 
     /**
-     * Consulta da Camada 2B de um curso em um intervalo de datas, com propagação automática
-     * de provas presenciais e eventos com {@code impactaOutrosHorarios = true}.
+     * Consulta da Camada 2B de um curso em um intervalo de datas, incluindo eventos conjuntos do DA
+     * ({@code EVENTO_ESTUDANTIL} sem curso) e propagação automática de provas presenciais e eventos
+     * com {@code impactaOutrosHorarios = true}.
      */
     @Query("""
             SELECT e FROM EventoAcademico e
             WHERE e.excluidoEm IS NULL
-              AND e.cursoId = :cursoId
               AND e.dataEvento >= :dataInicio
               AND e.dataEvento <= :dataFim
               AND (
-                  e.camada = br.com.ifba.infrastructure.enums.CamadaEventoEnum.GERAL_CURSO
-                  OR (
-                      e.camada = br.com.ifba.infrastructure.enums.CamadaEventoEnum.DISCIPLINA
+                  (
+                      e.cursoId = :cursoId
                       AND (
-                          e.tipoEvento = br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum.PROVA_PRESENCIAL
-                          OR e.impactaOutrosHorarios = true
+                          e.camada = br.com.ifba.infrastructure.enums.CamadaEventoEnum.GERAL_CURSO
+                          OR (
+                              e.camada = br.com.ifba.infrastructure.enums.CamadaEventoEnum.DISCIPLINA
+                              AND (
+                                  e.tipoEvento = br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum.PROVA_PRESENCIAL
+                                  OR e.impactaOutrosHorarios = true
+                              )
+                          )
                       )
+                  )
+                  OR (
+                      e.cursoId IS NULL
+                      AND e.camada = br.com.ifba.infrastructure.enums.CamadaEventoEnum.GERAL_CURSO
+                      AND e.tipoEvento = br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL
                   )
               )
             """)

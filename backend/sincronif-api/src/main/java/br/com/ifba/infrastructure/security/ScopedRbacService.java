@@ -276,6 +276,30 @@ public class ScopedRbacService {
                 .orElse(Collections.emptySet());
     }
 
+    /**
+     * Retorna os IDs de cursos em que o usuário possui vínculo administrativo (coordenação) vigente.
+     *
+     * @param usuarioId Identificador do usuário.
+     * @return Conjunto imutável de IDs de cursos com vínculo administrativo vigente.
+     */
+    public Set<Long> obterCursosComAdminVigente(Long usuarioId) {
+        if (usuarioId == null) {
+            return Collections.emptySet();
+        }
+
+        Optional<Usuario> optUsuario = usuarioRepository.findById(usuarioId);
+        if (optUsuario.isEmpty() || !Boolean.TRUE.equals(optUsuario.get().getAtivo())) {
+            return Collections.emptySet();
+        }
+
+        Set<Long> cursos = new LinkedHashSet<>();
+        vinculoAdminCursoRepository.findByUsuarioIdAndAtivoTrue(usuarioId).stream()
+                .filter(VinculoAdminCurso::estaVigente)
+                .map(VinculoAdminCurso::getCursoId)
+                .forEach(cursos::add);
+        return Collections.unmodifiableSet(cursos);
+    }
+
     private boolean possuiVinculoEstudanteNoCurso(Long usuarioId, Long cursoId) {
         return perfilEstudanteRepository.findByUsuarioId(usuarioId)
                 .filter(perfil -> Boolean.TRUE.equals(perfil.getAtivo()))

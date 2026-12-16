@@ -23,6 +23,7 @@ const API_BASE_URL = (
 
 const ESTADO_FORM_INICIAL = {
   id: null,
+  publico_alvo_da: "",
   titulo: "",
   descricao: "",
   data_evento: "",
@@ -245,6 +246,55 @@ export default function ModuloGestaoDA({
     );
   }, [cursoSelecionadoId, mandatosVigentes]);
 
+  const opcoesPublicoAlvoDa = useMemo(() => {
+    const cursosAtivos = cursos.filter((c) => c?.ativo !== false);
+    const encontrarPorSigla = (siglaAlvo) =>
+      cursosAtivos.find(
+        (c) =>
+          String(c?.sigla || c?.codigo || "")
+            .trim()
+            .toUpperCase() === siglaAlvo
+      );
+
+    const lista = [];
+    const idsAdicionados = new Set();
+
+    const cursoAds = encontrarPorSigla("ADS");
+    if (cursoAds?.id != null) {
+      lista.push({ valor: String(cursoAds.id), rotulo: "DA de ADS" });
+      idsAdicionados.add(String(cursoAds.id));
+    }
+
+    const cursoMind = encontrarPorSigla("MIND");
+    if (cursoMind?.id != null) {
+      lista.push({ valor: String(cursoMind.id), rotulo: "DA de MIND" });
+      idsAdicionados.add(String(cursoMind.id));
+    }
+
+    cursosAtivos.forEach((c) => {
+      if (c?.id == null || idsAdicionados.has(String(c.id))) {
+        return;
+      }
+      const sigla = String(c.sigla || c.codigo || c.nome || `Curso #${c.id}`).trim();
+      lista.push({ valor: String(c.id), rotulo: `DA de ${sigla}` });
+      idsAdicionados.add(String(c.id));
+    });
+
+    if (cursoSelecionadoId && !idsAdicionados.has(String(cursoSelecionadoId))) {
+      lista.push({
+        valor: String(cursoSelecionadoId),
+        rotulo: `DA do Curso #${cursoSelecionadoId}`,
+      });
+    }
+
+    lista.push({
+      valor: "CONJUNTO",
+      rotulo: "Evento Conjunto · DA ADS + MIND",
+    });
+
+    return lista;
+  }, [cursos, cursoSelecionadoId]);
+
   const carregarEventosCamada2B = useCallback(async () => {
     if (!possuiMandatoAtivo || !cursoSelecionadoId) {
       return;
@@ -313,7 +363,10 @@ export default function ModuloGestaoDA({
   }
 
   function handleNovoEventoDa() {
-    setFormulario(ESTADO_FORM_INICIAL);
+    setFormulario({
+      ...ESTADO_FORM_INICIAL,
+      publico_alvo_da: cursoSelecionadoId ? String(cursoSelecionadoId) : "CONJUNTO",
+    });
     setErrosCampos({});
     setErro("");
     setAvisoSucesso("");
@@ -323,6 +376,10 @@ export default function ModuloGestaoDA({
   function handleEditarEventoDa(evento) {
     setFormulario({
       id: evento.id,
+      publico_alvo_da:
+        evento.curso_id === null || evento.curso_id === undefined
+          ? "CONJUNTO"
+          : String(evento.curso_id),
       titulo: evento.titulo || "",
       descricao: evento.descricao || "",
       data_evento: evento.data_evento || "",
@@ -357,10 +414,14 @@ export default function ModuloGestaoDA({
       ? "/eventos-academicos/update"
       : "/eventos-academicos/save";
     const metodo = editando ? "PUT" : "POST";
+    const ehEventoConjunto = formulario.publico_alvo_da === "CONJUNTO";
+    const cursoIdDestino = ehEventoConjunto
+      ? null
+      : Number(formulario.publico_alvo_da || cursoSelecionadoId);
 
     const payload = {
       ...(editando ? { id: formulario.id } : {}),
-      curso_id: Number(cursoSelecionadoId),
+      curso_id: cursoIdDestino,
       camada: "GERAL_CURSO",
       tipo_evento: "EVENTO_ESTUDANTIL",
       status: formulario.status || "PREVISTO",
@@ -463,10 +524,31 @@ export default function ModuloGestaoDA({
   }
 
   function obterNomeCurso(cursoId) {
+    if (cursoId === null || cursoId === undefined || cursoId === "") {
+      return "DA Conjunto (ADS + MIND)";
+    }
     const encontrado = cursos.find((c) => Number(c.id) === Number(cursoId));
     return encontrado
       ? `${encontrado.sigla} — ${encontrado.nome}`
       : `Curso #${cursoId}`;
+  }
+
+  function obterRotuloOrigemEventoDa(evento) {
+    if (evento.propagado_camada_2b) {
+      return "Avaliação / Disciplina";
+    }
+    if (
+      evento.camada === "GERAL_CURSO" &&
+      evento.tipo_evento === "EVENTO_ESTUDANTIL"
+    ) {
+      if (evento.curso_id === null || evento.curso_id === undefined) {
+        return "DA Conjunto (ADS + MIND)";
+      }
+      const curso = cursos.find((c) => Number(c.id) === Number(evento.curso_id));
+      const sigla = curso?.sigla || curso?.codigo;
+      return sigla ? `DA de ${sigla}` : "Evento estudantil";
+    }
+    return ROTULOS_TIPO_EVENTO[evento.tipo_evento] || "Evento do curso";
   }
 
   return (
@@ -595,7 +677,7 @@ export default function ModuloGestaoDA({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="md:col-span-2 lg:col-span-3">
+            <div className="md:col-span-2">
               <label
                 htmlFor="da-titulo"
                 className="block text-xs font-medium text-[var(--text-primary)] mb-1"
@@ -619,6 +701,36 @@ export default function ModuloGestaoDA({
               {errosCampos.titulo && (
                 <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
                   {errosCampos.titulo}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="da-publico-alvo"
+                className="block text-xs font-medium text-[var(--text-primary)] mb-1"
+              >
+                Público-alvo do evento (DA) <span className="text-[var(--color-danger)]">*</span>
+              </label>
+              <select
+                id="da-publico-alvo"
+                name="publico_alvo_da"
+                value={formulario.publico_alvo_da}
+                onChange={handleChange}
+                aria-invalid={Boolean(errosCampos.curso_id)}
+                className={`w-full min-h-[42px] px-3 py-2 rounded-lg border bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--color-primary)] ${
+                  errosCampos.curso_id ? "border-[var(--color-danger)]" : "border-[var(--border-subtle)]"
+                }`}
+              >
+                {opcoesPublicoAlvoDa.map((opcao) => (
+                  <option key={opcao.valor} value={opcao.valor}>
+                    {opcao.rotulo}
+                  </option>
+                ))}
+              </select>
+              {errosCampos.curso_id && (
+                <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
+                  {errosCampos.curso_id}
                 </p>
               )}
             </div>
@@ -835,9 +947,7 @@ export default function ModuloGestaoDA({
                         )}
                       </td>
                       <td className="py-3 px-4 text-xs text-[var(--text-secondary)] whitespace-nowrap">
-                        {evento.propagado_camada_2b
-                          ? "Avaliação / Disciplina"
-                          : ROTULOS_TIPO_EVENTO[evento.tipo_evento] || "Evento do curso"}
+                        {obterRotuloOrigemEventoDa(evento)}
                       </td>
                       <td className="py-3 px-4 text-xs whitespace-nowrap">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] font-medium">

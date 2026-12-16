@@ -13,6 +13,7 @@ import br.com.ifba.infrastructure.enums.CamadaEventoEnum;
 import br.com.ifba.infrastructure.enums.StatusEventoAcademicoEnum;
 import br.com.ifba.infrastructure.enums.StatusSessaoAulaEnum;
 import br.com.ifba.infrastructure.enums.TipoDiaCalendarioEnum;
+import br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.oferta.entity.OfertaDisciplina;
 import br.com.ifba.oferta.repository.OfertaDisciplinaRepository;
@@ -296,7 +297,9 @@ public class PublicAgendaController {
         if (cursoFiltradoId == null) {
             return true;
         }
-        if (evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS && evento.getCursoId() == null) {
+        if (evento.getCursoId() == null
+                && (evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS
+                        || evento.getTipoEvento() == TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL)) {
             return true;
         }
         return cursoFiltradoId.equals(evento.getCursoId());
@@ -319,6 +322,10 @@ public class PublicAgendaController {
                 "CONFIRMADO",
                 null,
                 null,
+                null,
+                null,
+                Boolean.FALSE,
+                Boolean.FALSE,
                 null
         );
     }
@@ -328,12 +335,16 @@ public class PublicAgendaController {
             final Map<Long, Curso> cursosAtivosPorId,
             final Map<Long, String> faixasCodigoPorId) {
         final Curso curso = (evento.getCursoId() != null) ? cursosAtivosPorId.get(evento.getCursoId()) : null;
+        final String cursoSigla = extrairCodigoPublicoCurso(curso);
         final String camadaPublica = (evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS)
                 ? "CAMADA_1"
                 : "CAMADA_2B";
         final String faixaCodigo = (evento.getFaixaHorarioId() != null)
                 ? faixasCodigoPorId.get(evento.getFaixaHorarioId())
                 : null;
+        final boolean ehEventoDa = evento.getTipoEvento() == TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL;
+        final boolean ehDaConjunto = ehEventoDa && evento.getCursoId() == null;
+        final String escopoDa = ehEventoDa ? (ehDaConjunto ? "CONJUNTO" : "CURSO") : null;
 
         return new PublicAgendaEventoDto(
                 "evento-" + evento.getId(),
@@ -342,9 +353,13 @@ public class PublicAgendaController {
                 evento.getTipoEvento() != null ? evento.getTipoEvento().name() : null,
                 camadaPublica,
                 evento.getStatus() != null ? evento.getStatus().name() : null,
-                extrairCodigoPublicoCurso(curso),
+                cursoSigla,
+                cursoSigla,
                 curso != null ? curso.getNome() : null,
-                faixaCodigo
+                faixaCodigo,
+                ehEventoDa,
+                ehDaConjunto,
+                escopoDa
         );
     }
 
@@ -355,6 +370,7 @@ public class PublicAgendaController {
             final Map<Long, OfertaDisciplina> ofertasPorId,
             final Map<Long, Disciplina> disciplinasPorId) {
         final Curso curso = cursosAtivosPorId.get(sessao.getCursoId());
+        final String cursoSigla = extrairCodigoPublicoCurso(curso);
         final OfertaDisciplina oferta = (sessao.getOfertaDisciplinaId() != null)
                 ? ofertasPorId.get(sessao.getOfertaDisciplinaId())
                 : null;
@@ -374,9 +390,13 @@ public class PublicAgendaController {
                 "AULA",
                 "CAMADA_2A",
                 sessao.getStatus() != null ? sessao.getStatus().name() : null,
-                extrairCodigoPublicoCurso(curso),
+                cursoSigla,
+                cursoSigla,
                 curso != null ? curso.getNome() : null,
-                faixaCodigo
+                faixaCodigo,
+                Boolean.FALSE,
+                Boolean.FALSE,
+                null
         );
     }
 

@@ -33,6 +33,9 @@ public record MinhaAgendaEventoDto(
         @JsonProperty("cursoCodigo")
         String cursoCodigo,
 
+        @JsonProperty("cursoSigla")
+        String cursoSigla,
+
         @JsonProperty("cursoNome")
         String cursoNome,
 
@@ -70,6 +73,15 @@ public record MinhaAgendaEventoDto(
         Boolean ehClassroom,
 
         @JsonProperty("editavel")
-        Boolean editavel
+        Boolean editavel,
+
+        @JsonProperty("origemEstudantilDa")
+        Boolean origemEstudantilDa,
+
+        @JsonProperty("eventoDaConjunto")
+        Boolean eventoDaConjunto,
+
+        @JsonProperty("escopoDa")
+        String escopoDa
 ) {
 }

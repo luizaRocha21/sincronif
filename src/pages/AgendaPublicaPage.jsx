@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CalendarDays,
@@ -124,7 +124,39 @@ function ehSessaoAulaIndividual(evento) {
   );
 }
 
-function ehEventoDaOuEstudantil(tipo, tituloNorm) {
+function ehEventoDaExplicito(evento, tipo, tituloNorm) {
+  if (
+    evento?.origemEstudantilDa === true ||
+    evento?.eventoDaConjunto === true ||
+    normalizarTexto(evento?.escopoDa) === "CONJUNTO" ||
+    normalizarTexto(evento?.escopoDa) === "CURSO"
+  ) {
+    return true;
+  }
+
+  if (
+    tipo === "EVENTO_ESTUDANTIL" ||
+    tipo === "EVENTO_DA" ||
+    tipo === "CONFRATERNIZACAO"
+  ) {
+    return true;
+  }
+
+  return (
+    tituloNorm.includes("(DA)") ||
+    tituloNorm.includes("DIRETORIO ACADEMICO") ||
+    tituloNorm.includes("EVENTO DO DA") ||
+    tituloNorm.includes("EVENTO ESTUDANTIL") ||
+    tituloNorm.includes("CONFRATERNIZA") ||
+    /\bDA\s+(DE\s+)?(ADS|MIND|CONJUNTO)\b/.test(tituloNorm)
+  );
+}
+
+function ehEventoDaOuEstudantil(evento, tipo, tituloNorm) {
+  if (ehEventoDaExplicito(evento, tipo, tituloNorm)) {
+    return true;
+  }
+
   if (TIPOS_EVENTOS_DA.has(tipo)) {
     return true;
   }
@@ -132,11 +164,111 @@ function ehEventoDaOuEstudantil(tipo, tituloNorm) {
   return (
     tituloNorm.includes("PALESTRA") ||
     tituloNorm.includes("RODA DE CONVERSA") ||
-    tituloNorm.includes("CONFRATERNIZA") ||
-    tituloNorm.includes("DIRETORIO ACADEMICO") ||
-    tituloNorm.includes("EVENTO DO DA") ||
-    tituloNorm.includes("EVENTO ESTUDANTIL")
+    tituloNorm.includes("ENCONTRO ESTUDANTIL") ||
+    tituloNorm.includes("ACOLHIMENTO") ||
+    tituloNorm.includes("CALOURADA")
   );
+}
+
+function resolverEscopoDa(evento) {
+  const escopoApi = normalizarTexto(evento?.escopoDa);
+  const siglaRaw = normalizarTexto(evento?.cursoSigla || evento?.cursoCodigo);
+  const nomeNorm = normalizarTexto(evento?.cursoNome);
+  const tituloNorm = normalizarTexto(evento?.titulo);
+
+  if (
+    evento?.eventoDaConjunto === true ||
+    escopoApi === "CONJUNTO" ||
+    tituloNorm.includes("CURSOS SUPERIORES") ||
+    tituloNorm.includes("CONJUNTO") ||
+    (tituloNorm.includes("ADS") && tituloNorm.includes("MIND"))
+  ) {
+    return "CONJUNTO";
+  }
+
+  if (
+    siglaRaw === "ADS" ||
+    siglaRaw.includes("ADS") ||
+    nomeNorm.includes("ANALISE E DESENVOLVIMENTO")
+  ) {
+    return "ADS";
+  }
+
+  if (
+    siglaRaw === "MIND" ||
+    siglaRaw.includes("MIND") ||
+    nomeNorm.includes("MANUTENCAO INDUSTRIAL")
+  ) {
+    return "MIND";
+  }
+
+  if (
+    !siglaRaw ||
+    siglaRaw === "CAMPUS" ||
+    siglaRaw === "TODOS" ||
+    siglaRaw === "GERAL"
+  ) {
+    return "CONJUNTO";
+  }
+
+  return siglaRaw;
+}
+
+function obterMetadadosVisuaisDa(evento) {
+  const escopoDa = resolverEscopoDa(evento);
+  if (escopoDa === "ADS") {
+    return {
+      escopoDa: "ADS",
+      rotulo: "Evento · DA de ADS",
+      rotuloBloquinho: "DA ADS",
+      subtituloPrefixo: "DA de ADS",
+    };
+  }
+  if (escopoDa === "MIND") {
+    return {
+      escopoDa: "MIND",
+      rotulo: "Evento · DA de MIND",
+      rotuloBloquinho: "DA MIND",
+      subtituloPrefixo: "DA de MIND",
+    };
+  }
+  return {
+    escopoDa: "CONJUNTO",
+    rotulo: "Evento · DA Conjunto (ADS + MIND)",
+    rotuloBloquinho: "DA ADS+MIND",
+    subtituloPrefixo: "Chapas DA ADS & MIND · Evento Integrado",
+  };
+}
+
+function filtrarEventosPorCursoPublico(lista, cursoSelecionado) {
+  const filtroNorm = normalizarTexto(cursoSelecionado);
+  if (!filtroNorm) {
+    return lista;
+  }
+
+  return lista.filter((evento) => {
+    if (!evento) {
+      return false;
+    }
+    const categoria = classificarCategoriaVisual(evento);
+    if (categoria.chave === "evento_da") {
+      return (
+        categoria.escopoDa === "CONJUNTO" || categoria.escopoDa === filtroNorm
+      );
+    }
+
+    const siglaEvento = normalizarTexto(
+      evento?.cursoSigla || evento?.cursoCodigo
+    );
+    if (
+      !siglaEvento ||
+      siglaEvento === "CAMPUS" ||
+      siglaEvento === "TODOS"
+    ) {
+      return true;
+    }
+    return siglaEvento === filtroNorm;
+  });
 }
 
 function resolverRotuloAlertaAcademico(tipo, tituloNorm) {
@@ -177,8 +309,19 @@ function resolverRotuloAlertaAcademico(tipo, tituloNorm) {
   return "Alerta · Avaliação";
 }
 
-function classificarBordaCurso(evento) {
-  const codigo = normalizarTexto(evento?.cursoCodigo);
+function classificarBordaCurso(evento, categoria = null) {
+  const cat = categoria || classificarCategoriaVisual(evento);
+  if (cat?.chave === "evento_da" && cat.escopoDa === "CONJUNTO") {
+    return {
+      chave: "DA_CONJUNTO",
+      classeCard:
+        "border-[1.5px] border-[var(--da-conjunto-borda-suave)] border-l-4 border-l-[var(--da-conjunto-borda-forte)] bg-[var(--bg-surface)]",
+      classeBloquinho:
+        "border-[1.5px] border-[var(--da-conjunto-borda-grade)]",
+    };
+  }
+
+  const codigo = normalizarTexto(evento?.cursoSigla || evento?.cursoCodigo);
   const nome = normalizarTexto(evento?.cursoNome);
 
   if (
@@ -251,7 +394,25 @@ function classificarCategoriaVisual(evento) {
     };
   }
 
-  // 3. Sábado Letivo, Feriados, Recessos e Marcos Institucionais (cinza-azulado / grafite)
+  // 3. Eventos explícitos do DA / estudantis (fúcsia — inclusive quando conjuntos / sem curso)
+  if (
+    !TIPOS_INSTITUCIONAIS.has(tipo) &&
+    ehEventoDaExplicito(evento, tipo, tituloNorm)
+  ) {
+    const metaDa = obterMetadadosVisuaisDa(evento);
+    return {
+      chave: "evento_da",
+      rotulo: metaDa.rotulo,
+      rotuloBloquinho: metaDa.rotuloBloquinho,
+      escopoDa: metaDa.escopoDa,
+      subtituloPrefixo: metaDa.subtituloPrefixo,
+      classeMarcador: "bg-[var(--agenda-cat-evento)]",
+      classeFundo: "bg-[var(--agenda-cat-evento-soft)]",
+      classeTexto: "text-[var(--agenda-cat-evento-text)]",
+    };
+  }
+
+  // 4. Sábado Letivo, Feriados, Recessos e Marcos Institucionais (cinza-azulado / grafite)
   if (tipo === "SABADO_LETIVO" || tituloNorm.includes("SABADO LETIVO")) {
     return {
       chave: "institucional",
@@ -278,7 +439,7 @@ function classificarCategoriaVisual(evento) {
     };
   }
 
-  // 4. Alertas Acadêmicos (âmbar / alaranjado)
+  // 5. Alertas Acadêmicos (âmbar / alaranjado)
   if (TIPOS_ALERTA_PROVA.has(tipo) || STATUS_ALERTA.has(status)) {
     return {
       chave: "alerta",
@@ -289,18 +450,22 @@ function classificarCategoriaVisual(evento) {
     };
   }
 
-  // 5. Eventos do DA, estudantis, palestras, rodas de conversa e confraternizações (fúcsia)
-  if (ehEventoDaOuEstudantil(tipo, tituloNorm)) {
+  // 6. Eventos do DA, estudantis, palestras, rodas de conversa e confraternizações (fúcsia)
+  if (ehEventoDaOuEstudantil(evento, tipo, tituloNorm)) {
+    const metaDa = obterMetadadosVisuaisDa(evento);
     return {
       chave: "evento_da",
-      rotulo: "Evento / DA",
+      rotulo: metaDa.rotulo,
+      rotuloBloquinho: metaDa.rotuloBloquinho,
+      escopoDa: metaDa.escopoDa,
+      subtituloPrefixo: metaDa.subtituloPrefixo,
       classeMarcador: "bg-[var(--agenda-cat-evento)]",
       classeFundo: "bg-[var(--agenda-cat-evento-soft)]",
       classeTexto: "text-[var(--agenda-cat-evento-text)]",
     };
   }
 
-  // 6. Padrão institucional (cinza-azulado / grafite)
+  // 7. Padrão institucional (cinza-azulado / grafite)
   return {
     chave: "institucional",
     rotulo: "Institucional",
@@ -364,6 +529,7 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
   const [diaSelecionado, setDiaSelecionado] = useState(() => obterHojeIso());
 
   const [eventos, setEventos] = useState([]);
+  const eventosDaConjuntoCacheRef = useRef({});
   const [cursosApi, setCursosApi] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
@@ -371,19 +537,43 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
   const carregarAgenda = useCallback(async () => {
     setCarregando(true);
     setErro("");
+    const chaveMes = `${ano}-${mes}`;
     try {
       const resposta = await listarAgendaPublicaMes(
         ano,
         mes,
         cursoCodigo || undefined
       );
-      if (Array.isArray(resposta)) {
-        setEventos(resposta);
+      const listaBruta = Array.isArray(resposta)
+        ? resposta
+        : Array.isArray(resposta?.eventos)
+        ? resposta.eventos
+        : [];
+
+      if (!Array.isArray(resposta) && Array.isArray(resposta?.cursos)) {
+        setCursosApi(resposta.cursos);
+      }
+
+      const conjuntosDaResposta = listaBruta.filter((ev) => {
+        const cat = classificarCategoriaVisual(ev);
+        return cat.chave === "evento_da" && cat.escopoDa === "CONJUNTO";
+      });
+
+      if (!cursoCodigo) {
+        eventosDaConjuntoCacheRef.current = {
+          ...eventosDaConjuntoCacheRef.current,
+          [chaveMes]: conjuntosDaResposta,
+        };
+        setEventos(listaBruta);
       } else {
-        setEventos(Array.isArray(resposta?.eventos) ? resposta.eventos : []);
-        if (Array.isArray(resposta?.cursos)) {
-          setCursosApi(resposta.cursos);
-        }
+        const conjuntosEmCache =
+          eventosDaConjuntoCacheRef.current[chaveMes] || [];
+        const idsPresentes = new Set(listaBruta.map((ev) => ev?.id));
+        const combinados = [
+          ...listaBruta,
+          ...conjuntosEmCache.filter((ev) => ev?.id && !idsPresentes.has(ev.id)),
+        ];
+        setEventos(filtrarEventosPorCursoPublico(combinados, cursoCodigo));
       }
     } catch (err) {
       setEventos([]);
@@ -779,16 +969,28 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                         <div className="hidden sm:flex sm:flex-col sm:gap-1">
                           {listaDiaGrade.slice(0, 2).map((evento) => {
                             const categoria = classificarCategoriaVisual(evento);
-                            const bordaCurso = classificarBordaCurso(evento);
+                            const bordaCurso = classificarBordaCurso(
+                              evento,
+                              categoria
+                            );
                             return (
                               <span
                                 key={evento.id}
+                                title={`${categoria.rotulo} — ${evento.titulo}`}
                                 className={`flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] font-medium text-[var(--text-primary)] ${categoria.classeFundo} ${bordaCurso.classeBloquinho}`}
                               >
                                 <span
                                   aria-hidden="true"
                                   className={`h-2 w-2 shrink-0 rounded-xs ${categoria.classeMarcador}`}
                                 />
+                                {categoria.chave === "evento_da" &&
+                                  categoria.rotuloBloquinho && (
+                                    <span
+                                      className={`shrink-0 text-[9.5px] font-bold ${categoria.classeTexto}`}
+                                    >
+                                      {categoria.rotuloBloquinho}
+                                    </span>
+                                  )}
                                 <span className="truncate">{evento.titulo}</span>
                               </span>
                             );
@@ -873,11 +1075,15 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
               <ul className="mt-4 space-y-3">
                 {eventosDoDia.map((evento) => {
                   const categoria = classificarCategoriaVisual(evento);
-                  const bordaCurso = classificarBordaCurso(evento);
+                  const bordaCurso = classificarBordaCurso(evento, categoria);
                   const rotuloOrigem =
                     ROTULOS_ORIGEM[evento.camada] || "Calendário do Campus";
                   const rotuloStatus =
                     ROTULOS_STATUS[evento.status] || "Confirmado";
+                  const ehEventoDa = categoria.chave === "evento_da";
+                  const exibirCursoNome =
+                    Boolean(evento.cursoNome) &&
+                    (!ehEventoDa || categoria.escopoDa !== "CONJUNTO");
 
                   return (
                     <li
@@ -890,7 +1096,7 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                         >
                           <span
                             aria-hidden="true"
-                            className={`h-2.5 w-2.5 rounded-xs ${categoria.classeMarcador}`}
+                            className={`h-2.5 w-2.5 shrink-0 rounded-xs ${categoria.classeMarcador}`}
                           />
                           <span>{categoria.rotulo}</span>
                         </span>
@@ -908,14 +1114,28 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                       </h4>
 
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
-                        <span>{rotuloOrigem}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{evento.cursoCodigo || "Campus"}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{rotuloStatus}</span>
+                        {ehEventoDa ? (
+                          <>
+                            <span>{categoria.subtituloPrefixo}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{rotuloStatus}</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>{rotuloOrigem}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {evento.cursoSigla ||
+                                evento.cursoCodigo ||
+                                "Campus"}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>{rotuloStatus}</span>
+                          </>
+                        )}
                       </div>
 
-                      {evento.cursoNome && (
+                      {exibirCursoNome && (
                         <p className="mt-1 text-xs text-[var(--text-secondary)]">
                           {evento.cursoNome}
                         </p>
