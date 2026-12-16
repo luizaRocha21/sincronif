@@ -461,6 +461,160 @@ function formatarDataHoraCurtaPtBr(dataIso) {
   }).format(data);
 }
 
+function obterChaveQuestaoSimulado(questao, index) {
+  return String(questao?.numero ?? index + 1);
+}
+
+function extrairListaTexto(valor) {
+  if (!Array.isArray(valor)) {
+    return [];
+  }
+  return valor
+    .map((item) => {
+      if (typeof item === "string") {
+        return item.trim();
+      }
+      if (item && typeof item === "object") {
+        return String(
+          item.texto ||
+            item.descricao ||
+            item.titulo ||
+            item.nome ||
+            item.conteudo ||
+            ""
+        ).trim();
+      }
+      return String(item ?? "").trim();
+    })
+    .filter(Boolean);
+}
+
+const TAGS_SEMANTICAS_PDF = new Set([
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "P",
+  "UL",
+  "OL",
+  "LI",
+  "STRONG",
+  "B",
+  "EM",
+  "I",
+  "BR",
+  "DIV",
+  "SECTION",
+  "ARTICLE",
+  "SPAN",
+]);
+
+function serializarNoSeguroParaPdf(no) {
+  if (!no) {
+    return "";
+  }
+  if (no.nodeType === 3) {
+    return escaparHtml(no.textContent || "");
+  }
+  if (no.nodeType !== 1) {
+    return "";
+  }
+
+  const tag = String(no.tagName || "").toUpperCase();
+  if (
+    tag === "BUTTON" ||
+    tag === "SCRIPT" ||
+    tag === "STYLE" ||
+    tag === "NOSCRIPT" ||
+    tag === "SVG" ||
+    tag === "INPUT" ||
+    tag === "SELECT" ||
+    tag === "TEXTAREA" ||
+    tag === "IFRAME" ||
+    tag === "OBJECT" ||
+    tag === "EMBED" ||
+    no.getAttribute?.("data-no-print") === "true"
+  ) {
+    return "";
+  }
+
+  if (tag === "BR") {
+    return "<br />";
+  }
+
+  const filhosHtml = Array.from(no.childNodes || [])
+    .map((filho) => serializarNoSeguroParaPdf(filho))
+    .join("");
+
+  if (!filhosHtml.trim()) {
+    return "";
+  }
+
+  if (!TAGS_SEMANTICAS_PDF.has(tag)) {
+    return filhosHtml;
+  }
+
+  const mapaTags = {
+    H1: "h2",
+    H2: "h2",
+    H3: "h3",
+    H4: "h3",
+    H5: "h4",
+    H6: "h4",
+    B: "strong",
+    I: "em",
+    SECTION: "section",
+    ARTICLE: "article",
+    DIV: "div",
+    P: "p",
+    UL: "ul",
+    OL: "ol",
+    LI: "li",
+    STRONG: "strong",
+    EM: "em",
+    SPAN: "span",
+  };
+
+  const tagFinal = mapaTags[tag] || "div";
+  return `<${tagFinal}>${filhosHtml}</${tagFinal}>`;
+}
+
+function extrairHtmlFallbackDoDom(containerElement) {
+  if (!containerElement || typeof containerElement.cloneNode !== "function") {
+    return "";
+  }
+  try {
+    const clone = containerElement.cloneNode(true);
+    clone
+      .querySelectorAll(
+        '[data-no-print="true"], button, script, style, noscript, svg, input, select, textarea, iframe'
+      )
+      .forEach((el) => el.remove());
+
+    const textoLimpo = String(clone.textContent || "").trim();
+    if (!textoLimpo) {
+      return "";
+    }
+    return serializarNoSeguroParaPdf(clone);
+  } catch {
+    return "";
+  }
+}
+
+function formatarAlternativaPdf(alternativa, idx) {
+  const texto = String(alternativa ?? "").trim();
+  if (!texto) {
+    return "";
+  }
+  if (/^[A-E]\s*[\)\.\-:]/i.test(texto)) {
+    return texto;
+  }
+  const letra = String.fromCharCode(65 + idx);
+  return `${letra}) ${texto}`;
+}
+
 function montarHtmlExportacaoEstudo({
   tipo,
   titulo,
@@ -470,158 +624,398 @@ function montarHtmlExportacaoEstudo({
   topicoFoco,
   criadoEm,
   guia,
+  fallbackDomHtml,
 }) {
   const tipoNorm = String(tipo || "RESUMO").toUpperCase();
   const ehSimulado = tipoNorm === "SIMULADO";
   const rotuloTipo = ehSimulado ? "Simulado Interativo" : "Resumo Ancorado";
-  const dataFormatada = formatarDataHoraCurtaPtBr(criadoEm || new Date().toISOString());
-  const nomeDisciplinaCompleto = [disciplinaCodigo, disciplinaNome]
-    .filter(Boolean)
-    .join(" · ") || "Disciplina";
+  const dataFormatada = formatarDataHoraCurtaPtBr(
+    criadoEm || new Date().toISOString()
+  );
+  const nomeDisciplinaCompleto =
+    [disciplinaCodigo, disciplinaNome].filter(Boolean).join(" · ") ||
+    "Disciplina";
+
+  const materiaisBrutos = Array.isArray(guia?.materiais_referenciados)
+    ? guia.materiais_referenciados
+    : Array.isArray(guia?.materiaisReferenciados)
+    ? guia.materiaisReferenciados
+    : Array.isArray(guia?.referencias)
+    ? guia.referencias
+    : [];
+
+  const totalMateriaisInformado =
+    guia?.total_materiais_rag_utilizados ??
+    guia?.totalMateriaisRagUtilizados ??
+    (materiaisBrutos.length > 0 ? materiaisBrutos.length : 0);
 
   let corpoHtml = "";
 
   if (!ehSimulado) {
-    const topicos = Array.isArray(guia?.topicos_chave) ? guia.topicos_chave : [];
-    const dicas = Array.isArray(guia?.dicas_estudo) ? guia.dicas_estudo : [];
-    const materiais = Array.isArray(guia?.materiais_referenciados)
-      ? guia.materiais_referenciados
-      : [];
-    const estilo = guia?.estilo_docente || null;
+    const sinteseGeral = String(
+      guia?.resumo_geral ||
+        guia?.resumoGeral ||
+        guia?.introducao ||
+        guia?.resumo ||
+        guia?.sintese_geral ||
+        ""
+    ).trim();
 
-    corpoHtml = `
-      <section class="section">
-        <h2>Síntese Geral</h2>
-        <p class="lead">${escaparHtml(guia?.resumo_geral || "Sem síntese registrada.")}</p>
-      </section>
-      ${
-        topicos.length > 0
-          ? `<section class="section">
-              <h2>Tópicos-Chave Ancorados</h2>
-              ${topicos
-                .map(
-                  (t, idx) => `
-                  <article class="card">
-                    <div class="card-head">
-                      <h3>${idx + 1}. ${escaparHtml(t.titulo || "Tópico")}</h3>
-                      ${
-                        t.referencia_material
-                          ? `<span class="meta-tag">Fonte: ${escaparHtml(t.referencia_material)}</span>`
-                          : ""
-                      }
-                    </div>
-                    <p>${escaparHtml(t.sintese || "")}</p>
+    const topicosBrutos = Array.isArray(guia?.topicos_chave)
+      ? guia.topicos_chave
+      : Array.isArray(guia?.topicosChave)
+      ? guia.topicosChave
+      : Array.isArray(guia?.secoes)
+      ? guia.secoes
+      : Array.isArray(guia?.topicos)
+      ? guia.topicos
+      : [];
+
+    const conceitosRaiz = extrairListaTexto(
+      guia?.conceitos_chave || guia?.conceitosChave
+    );
+    const exemplosRaiz = extrairListaTexto(guia?.exemplos);
+    const conclusaoRaiz = String(
+      guia?.conclusao || guia?.conclusoes || ""
+    ).trim();
+    const dicas = extrairListaTexto(guia?.dicas_estudo || guia?.dicasEstudo);
+    const avisos = extrairListaTexto(guia?.avisos);
+    const estilo = guia?.estilo_docente || guia?.estiloDocente || null;
+
+    const secoesResumo = [];
+
+    if (sinteseGeral) {
+      secoesResumo.push(`
+        <section class="section">
+          <h2>Síntese Geral</h2>
+          <p class="lead">${escaparHtml(sinteseGeral)}</p>
+        </section>
+      `);
+    }
+
+    if (topicosBrutos.length > 0) {
+      secoesResumo.push(`
+        <section class="section">
+          <h2>Tópicos-Chave Ancorados</h2>
+          ${topicosBrutos
+            .map((t, idx) => {
+              const tituloTopico =
+                t?.titulo || t?.nome || t?.topico || `Tópico ${idx + 1}`;
+              const refMaterial =
+                t?.referencia_material ||
+                t?.referenciaMaterial ||
+                t?.fonte ||
+                "";
+              const sinteseTopico =
+                t?.sintese || t?.conteudo || t?.descricao || t?.explicacao || "";
+              const pontos = extrairListaTexto(
+                t?.pontos_criticos ||
+                  t?.pontosCriticos ||
+                  t?.conceitos_chave ||
+                  t?.conceitosChave ||
+                  t?.pontos
+              );
+              const exemplosTopico = extrairListaTexto(t?.exemplos);
+
+              return `
+                <article class="card">
+                  <div class="card-head">
+                    <h3>${idx + 1}. ${escaparHtml(tituloTopico)}</h3>
                     ${
-                      Array.isArray(t.pontos_criticos) && t.pontos_criticos.length > 0
-                        ? `<ul>${t.pontos_criticos
-                            .map((p) => `<li>${escaparHtml(p)}</li>`)
-                            .join("")}</ul>`
+                      refMaterial
+                        ? `<span class="meta-tag">Fonte: ${escaparHtml(refMaterial)}</span>`
                         : ""
                     }
-                  </article>`
-                )
-                .join("")}
-            </section>`
-          : ""
+                  </div>
+                  ${
+                    sinteseTopico
+                      ? `<p class="lead">${escaparHtml(sinteseTopico)}</p>`
+                      : ""
+                  }
+                  ${
+                    pontos.length > 0
+                      ? `<ul>${pontos
+                          .map((p) => `<li>${escaparHtml(p)}</li>`)
+                          .join("")}</ul>`
+                      : ""
+                  }
+                  ${
+                    exemplosTopico.length > 0
+                      ? `<div class="subblock"><strong>Exemplos:</strong><ul>${exemplosTopico
+                          .map((ex) => `<li>${escaparHtml(ex)}</li>`)
+                          .join("")}</ul></div>`
+                      : ""
+                  }
+                </article>`;
+            })
+            .join("")}
+        </section>
+      `);
+    }
+
+    if (conceitosRaiz.length > 0) {
+      secoesResumo.push(`
+        <section class="section">
+          <h2>Conceitos-Chave</h2>
+          <ul>${conceitosRaiz
+            .map((item) => `<li>${escaparHtml(item)}</li>`)
+            .join("")}</ul>
+        </section>
+      `);
+    }
+
+    if (exemplosRaiz.length > 0) {
+      secoesResumo.push(`
+        <section class="section">
+          <h2>Exemplos Aplicados</h2>
+          <ul>${exemplosRaiz
+            .map((item) => `<li>${escaparHtml(item)}</li>`)
+            .join("")}</ul>
+        </section>
+      `);
+    }
+
+    if (estilo) {
+      const perfilAvaliativo =
+        estilo.perfil_avaliativo || estilo.perfilAvaliativo || "";
+      const enfase =
+        estilo.enfase_teoria_vs_pratica || estilo.enfaseTeoriaVsPratica || "";
+      const padroes = extrairListaTexto(
+        estilo.padroes_cobranca || estilo.padroesCobranca
+      );
+      if (perfilAvaliativo || enfase || padroes.length > 0) {
+        secoesResumo.push(`
+          <section class="section">
+            <h2>Perfil Avaliativo e Estilo Docente</h2>
+            ${
+              perfilAvaliativo
+                ? `<p class="lead">${escaparHtml(perfilAvaliativo)}</p>`
+                : ""
+            }
+            ${
+              enfase
+                ? `<p><strong>Ênfase:</strong> ${escaparHtml(enfase)}</p>`
+                : ""
+            }
+            ${
+              padroes.length > 0
+                ? `<p class="sublabel"><strong>Padrões de cobrança observados:</strong></p><ul>${padroes
+                    .map((p) => `<li>${escaparHtml(p)}</li>`)
+                    .join("")}</ul>`
+                : ""
+            }
+          </section>
+        `);
       }
-      ${
-        estilo
-          ? `<section class="section">
-              <h2>Perfil Avaliativo e Estilo Docente</h2>
-              <p>${escaparHtml(estilo.perfil_avaliativo || "")}</p>
-              ${
-                estilo.enfase_teoria_vs_pratica
-                  ? `<p><strong>Ênfase:</strong> ${escaparHtml(estilo.enfase_teoria_vs_pratica)}</p>`
-                  : ""
+    }
+
+    if (dicas.length > 0) {
+      secoesResumo.push(`
+        <section class="section">
+          <h2>Dicas Práticas de Estudo</h2>
+          <ul>${dicas.map((d) => `<li>${escaparHtml(d)}</li>`).join("")}</ul>
+        </section>
+      `);
+    }
+
+    if (conclusaoRaiz) {
+      secoesResumo.push(`
+        <section class="section">
+          <h2>Conclusão</h2>
+          <p class="lead">${escaparHtml(conclusaoRaiz)}</p>
+        </section>
+      `);
+    }
+
+    if (avisos.length > 0) {
+      secoesResumo.push(`
+        <section class="section">
+          <h2>Observações e Avisos</h2>
+          <ul>${avisos.map((a) => `<li>${escaparHtml(a)}</li>`).join("")}</ul>
+        </section>
+      `);
+    }
+
+    if (materiaisBrutos.length > 0) {
+      secoesResumo.push(`
+        <section class="section">
+          <h2>Materiais Consultados (${materiaisBrutos.length})</h2>
+          <ul>${materiaisBrutos
+            .map((m) => {
+              if (typeof m === "string") {
+                return `<li>${escaparHtml(m)}</li>`;
               }
-              ${
-                Array.isArray(estilo.padroes_cobranca) && estilo.padroes_cobranca.length > 0
-                  ? `<ul>${estilo.padroes_cobranca
-                      .map((p) => `<li>${escaparHtml(p)}</li>`)
-                      .join("")}</ul>`
-                  : ""
-              }
-            </section>`
-          : ""
-      }
-      ${
-        dicas.length > 0
-          ? `<section class="section">
-              <h2>Dicas Práticas de Estudo</h2>
-              <ul>${dicas.map((d) => `<li>${escaparHtml(d)}</li>`).join("")}</ul>
-            </section>`
-          : ""
-      }
-      ${
-        materiais.length > 0
-          ? `<section class="section">
-              <h2>Materiais Consultados</h2>
-              <ul>${materiais
-                .map(
-                  (m) =>
-                    `<li><strong>${escaparHtml(m.titulo || "Material")}</strong> — ${escaparHtml(
-                      formatarTipoMaterial(m.tipo_material)
-                    )}</li>`
-                )
-                .join("")}</ul>
-            </section>`
-          : ""
-      }
-    `;
+              const tituloMat = m?.titulo || m?.nome || "Material";
+              const tipoMat = formatarTipoMaterial(
+                m?.tipo_material || m?.tipoMaterial || m?.tipo
+              );
+              return `<li><strong>${escaparHtml(tituloMat)}</strong> — ${escaparHtml(tipoMat)}</li>`;
+            })
+            .join("")}</ul>
+        </section>
+      `);
+    }
+
+    const temCorpoPrincipalResumo = Boolean(
+      sinteseGeral ||
+        topicosBrutos.length > 0 ||
+        conceitosRaiz.length > 0 ||
+        exemplosRaiz.length > 0 ||
+        conclusaoRaiz ||
+        dicas.length > 0 ||
+        (estilo &&
+          (estilo.perfil_avaliativo ||
+            estilo.perfilAvaliativo ||
+            estilo.enfase_teoria_vs_pratica ||
+            estilo.enfaseTeoriaVsPratica))
+    );
+
+    if (!temCorpoPrincipalResumo && fallbackDomHtml) {
+      secoesResumo.unshift(`
+        <section class="section fallback-dom">
+          <h2>Conteúdo do Resumo</h2>
+          ${fallbackDomHtml}
+        </section>
+      `);
+    }
+
+    if (secoesResumo.length > 0) {
+      corpoHtml = secoesResumo.join("");
+    } else if (guia && typeof guia === "object") {
+      const chavesIgnoradas = new Set([
+        "oferta_disciplina_id",
+        "ofertaDisciplinaId",
+        "disciplina_codigo",
+        "disciplinaCodigo",
+        "disciplina_nome",
+        "disciplinaNome",
+        "docente_nome",
+        "docenteNome",
+        "topico_foco",
+        "topicoFoco",
+        "consulta_semantica_utilizada",
+        "total_materiais_rag_utilizados",
+        "totalMateriaisRagUtilizados",
+        "simulado",
+        "questoes",
+      ]);
+      const blocosExtras = Object.entries(guia)
+        .filter(([chave, valor]) => !chavesIgnoradas.has(chave) && valor != null)
+        .map(([chave, valor]) => {
+          const rotulo = chave.replace(/_/g, " ");
+          if (typeof valor === "string" && valor.trim()) {
+            return `<section class="section"><h2>${escaparHtml(rotulo)}</h2><p class="lead">${escaparHtml(valor.trim())}</p></section>`;
+          }
+          if (Array.isArray(valor)) {
+            const lista = extrairListaTexto(valor);
+            if (lista.length > 0) {
+              return `<section class="section"><h2>${escaparHtml(rotulo)}</h2><ul>${lista
+                .map((item) => `<li>${escaparHtml(item)}</li>`)
+                .join("")}</ul></section>`;
+            }
+          }
+          return "";
+        })
+        .filter(Boolean);
+
+      corpoHtml =
+        blocosExtras.length > 0
+          ? blocosExtras.join("")
+          : `<section class="section">
+              <h2>Conteúdo do Resumo</h2>
+              <p class="lead">Nenhum conteúdo detalhado foi encontrado para este resumo.</p>
+            </section>`;
+    } else {
+      corpoHtml = `
+        <section class="section">
+          <h2>Conteúdo do Resumo</h2>
+          <p class="lead">Nenhum conteúdo detalhado foi encontrado para este resumo.</p>
+        </section>
+      `;
+    }
   } else {
-    const questoes = Array.isArray(guia?.simulado) ? guia.simulado : [];
+    const questoes = Array.isArray(guia?.simulado)
+      ? guia.simulado
+      : Array.isArray(guia?.questoes)
+      ? guia.questoes
+      : [];
 
     corpoHtml = `
       <section class="section">
         <h2>Questões do Simulado (${questoes.length})</h2>
-        ${questoes
-          .map((q, idx) => {
-            const numero = q.numero ?? idx + 1;
-            const alts = Array.isArray(q.alternativas) ? q.alternativas : [];
-            return `
-              <article class="card">
-                <div class="card-head">
-                  <h3>Questão ${escaparHtml(numero)}</h3>
-                  <span class="meta-tag">${escaparHtml(
-                    formatarTipoQuestao(q.tipo)
-                  )} · ${escaparHtml(formatarDificuldade(q.nivel_dificuldade))}${
-                    q.topico_relacionado
-                      ? ` · ${escaparHtml(q.topico_relacionado)}`
-                      : ""
-                  }</span>
-                </div>
-                <p class="enunciado">${escaparHtml(q.enunciado || "")}</p>
-                ${
-                  alts.length > 0
-                    ? `<ol class="alts">${alts
-                        .map((alt) => `<li>${escaparHtml(alt)}</li>`)
-                        .join("")}</ol>`
-                    : `<div class="answer-lines"><div></div><div></div><div></div></div>`
-                }
-              </article>`;
-          })
-          .join("")}
+        ${
+          questoes.length > 0
+            ? questoes
+                .map((q, idx) => {
+                  const numero = q?.numero ?? idx + 1;
+                  const alts = Array.isArray(q?.alternativas)
+                    ? q.alternativas
+                    : [];
+                  const nivel =
+                    q?.nivel_dificuldade || q?.nivelDificuldade || "";
+                  const topicoRel =
+                    q?.topico_relacionado || q?.topicoRelacionado || "";
+                  return `
+                    <article class="card">
+                      <div class="card-head">
+                        <h3>Questão ${escaparHtml(numero)}</h3>
+                        <span class="meta-tag">${escaparHtml(
+                          formatarTipoQuestao(q?.tipo)
+                        )} · ${escaparHtml(formatarDificuldade(nivel))}${
+                          topicoRel ? ` · ${escaparHtml(topicoRel)}` : ""
+                        }</span>
+                      </div>
+                      <p class="enunciado">${escaparHtml(q?.enunciado || "")}</p>
+                      ${
+                        alts.length > 0
+                          ? `<ol class="alts">${alts
+                              .map(
+                                (alt, altIdx) =>
+                                  `<li>${escaparHtml(
+                                    formatarAlternativaPdf(alt, altIdx)
+                                  )}</li>`
+                              )
+                              .join("")}</ol>`
+                          : `<div class="answer-lines"><div></div><div></div><div></div><div></div></div>`
+                      }
+                    </article>`;
+                })
+                .join("")
+            : `<p class="lead">Nenhuma questão encontrada neste simulado.</p>`
+        }
       </section>
 
-      <section class="section page-break">
-        <h2>Gabarito Comentado</h2>
-        ${questoes
-          .map((q, idx) => {
-            const numero = q.numero ?? idx + 1;
-            return `
-              <article class="card gabarito-card">
-                <p><strong>Questão ${escaparHtml(numero)} — Gabarito:</strong> <span class="gabarito-resp">${escaparHtml(
-                  q.gabarito || "Autoavaliação"
-                )}</span></p>
-                ${
-                  q.justificativa
-                    ? `<p class="justificativa">${escaparHtml(q.justificativa)}</p>`
-                    : ""
-                }
-              </article>`;
-          })
-          .join("")}
-      </section>
+      ${
+        questoes.length > 0
+          ? `<section class="section page-break">
+              <h2>Gabarito Comentado</h2>
+              ${questoes
+                .map((q, idx) => {
+                  const numero = q?.numero ?? idx + 1;
+                  const gabarito =
+                    q?.gabarito || q?.resposta_correta || "Autoavaliação";
+                  const justificativa =
+                    q?.justificativa || q?.comentario || q?.explicacao || "";
+                  return `
+                    <article class="card gabarito-card">
+                      <p class="gabarito-head"><strong>Questão ${escaparHtml(
+                        numero
+                      )} — Gabarito:</strong> <span class="gabarito-resp">${escaparHtml(
+                        gabarito
+                      )}</span></p>
+                      ${
+                        justificativa
+                          ? `<p class="justificativa">${escaparHtml(
+                              justificativa
+                            )}</p>`
+                          : ""
+                      }
+                    </article>`;
+                })
+                .join("")}
+            </section>`
+          : ""
+      }
     `;
   }
 
@@ -629,18 +1023,28 @@ function montarHtmlExportacaoEstudo({
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <title>${escaparHtml(titulo || `${rotuloTipo} — ${nomeDisciplinaCompleto}`)} · SincronIF</title>
+  <title>${escaparHtml(
+    titulo || `${rotuloTipo} — ${nomeDisciplinaCompleto}`
+  )} · SincronIF</title>
   <style>
     @page { margin: 16mm; }
     * { box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #18201C;
+    html, body {
+      color: #111827 !important;
+      background: #ffffff !important;
+      font-family: Arial, sans-serif;
       line-height: 1.55;
       font-size: 12.5px;
       margin: 0;
       padding: 0;
-      background: #FFFFFF;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    @media print {
+      html, body {
+        color: #111827 !important;
+        background: #ffffff !important;
+      }
     }
     .header {
       border-bottom: 2px solid #2F7D32;
@@ -671,22 +1075,22 @@ function montarHtmlExportacaoEstudo({
       font-size: 11px;
       font-weight: 700;
       background: #E6F0E5;
-      color: #2F7D32;
+      color: #1F5C24;
       border: 1px solid #B4BE98;
       white-space: nowrap;
     }
     .meta {
       font-size: 11.5px;
-      color: #4B5563;
+      color: #374151;
       margin: 0;
     }
     .section {
       margin-bottom: 18px;
     }
     h2 {
-      font-size: 14px;
-      color: #1F2937;
-      border-bottom: 1px solid #E5E7EB;
+      font-size: 14.5px;
+      color: #111827;
+      border-bottom: 1px solid #D1D5DB;
       padding-bottom: 4px;
       margin: 0 0 10px 0;
     }
@@ -695,17 +1099,34 @@ function montarHtmlExportacaoEstudo({
       color: #111827;
       margin: 0;
     }
+    h4 {
+      font-size: 12.5px;
+      color: #1F2937;
+      margin: 8px 0 4px 0;
+    }
+    p {
+      margin: 0 0 8px 0;
+      color: #111827;
+    }
     .lead {
-      margin: 0;
+      margin: 0 0 8px 0;
       white-space: pre-line;
+      color: #111827;
+    }
+    .sublabel {
+      margin: 8px 0 4px 0;
+    }
+    .subblock {
+      margin-top: 8px;
     }
     .card {
-      border: 1px solid #E5E7EB;
+      border: 1px solid #D1D5DB;
       border-radius: 8px;
       padding: 10px 12px;
       margin-bottom: 10px;
+      break-inside: avoid;
       page-break-inside: avoid;
-      background: #FAFAFA;
+      background: #F9FAFB;
     }
     .card-head {
       display: flex;
@@ -716,56 +1137,71 @@ function montarHtmlExportacaoEstudo({
     }
     .meta-tag {
       font-size: 10.5px;
-      color: #6B7280;
+      color: #4B5563;
     }
     .enunciado {
       margin: 0 0 8px 0;
-      font-weight: 500;
+      font-weight: 600;
       white-space: pre-line;
+      color: #111827;
     }
     ul, ol {
-      margin: 6px 0 0 0;
+      margin: 6px 0 6px 0;
       padding-left: 18px;
+      color: #111827;
     }
     li {
       margin-bottom: 4px;
+      color: #111827;
     }
     .alts {
       list-style: none;
-      padding-left: 4px;
+      padding-left: 0;
+      margin-top: 6px;
     }
     .alts li {
-      padding: 4px 8px;
-      border: 1px solid #E5E7EB;
+      padding: 5px 8px;
+      border: 1px solid #D1D5DB;
       border-radius: 5px;
       background: #FFFFFF;
       margin-bottom: 5px;
+      color: #111827;
     }
     .answer-lines div {
-      border-bottom: 1px dashed #CBD5E1;
+      border-bottom: 1px dashed #9CA3AF;
       height: 22px;
     }
     .page-break {
+      break-before: page;
       page-break-before: always;
     }
     .gabarito-card {
       background: #F4F7F2;
-      border-color: #CFDDC9;
+      border-color: #B7CEB2;
+    }
+    .gabarito-head {
+      margin: 0 0 4px 0;
     }
     .gabarito-resp {
-      color: #2F7D32;
+      color: #1F5C24;
       font-weight: 700;
     }
     .justificativa {
       margin: 4px 0 0 0;
-      color: #374151;
+      color: #1F2937;
+      white-space: pre-line;
+    }
+    .fallback-dom article,
+    .fallback-dom section,
+    .fallback-dom > div > div {
+      margin-bottom: 12px;
     }
     .footer {
       margin-top: 22px;
       padding-top: 8px;
-      border-top: 1px solid #E5E7EB;
+      border-top: 1px solid #D1D5DB;
       font-size: 10px;
-      color: #6B7280;
+      color: #4B5563;
       display: flex;
       justify-content: space-between;
     }
@@ -778,9 +1214,16 @@ function montarHtmlExportacaoEstudo({
       <h1>${escaparHtml(titulo || nomeDisciplinaCompleto)}</h1>
       <p class="meta">
         <strong>Disciplina:</strong> ${escaparHtml(nomeDisciplinaCompleto)}
-        ${docenteNome ? ` · <strong>Docente:</strong> ${escaparHtml(docenteNome)}` : ""}
+        ${
+          docenteNome
+            ? ` · <strong>Docente:</strong> ${escaparHtml(docenteNome)}`
+            : ""
+        }
         · <strong>Foco:</strong> ${escaparHtml(topicoFoco || "Ementa completa")}
         · <strong>Data:</strong> ${escaparHtml(dataFormatada)}
+        · <strong>Materiais utilizados:</strong> ${escaparHtml(
+          totalMateriaisInformado
+        )}
       </p>
     </div>
     <span class="badge">${escaparHtml(rotuloTipo)}</span>
@@ -790,17 +1233,30 @@ function montarHtmlExportacaoEstudo({
 
   <footer class="footer">
     <span>SincronIF — Companheiro de Estudos</span>
-    <span>Exportado em ${escaparHtml(formatarDataHoraCurtaPtBr(new Date().toISOString()))}</span>
+    <span>Exportado em ${escaparHtml(
+      formatarDataHoraCurtaPtBr(new Date().toISOString())
+    )}</span>
   </footer>
 </body>
 </html>`;
 }
 
 function exportarEstudoParaPdf(opcoes) {
-  if (typeof document === "undefined") {
+  if (typeof document === "undefined" || typeof window === "undefined") {
     return false;
   }
-  const html = montarHtmlExportacaoEstudo(opcoes);
+
+  const fallbackDomHtml =
+    opcoes?.fallbackDomHtml ||
+    (opcoes?.fallbackContainerEl
+      ? extrairHtmlFallbackDoDom(opcoes.fallbackContainerEl)
+      : "");
+
+  const html = montarHtmlExportacaoEstudo({
+    ...opcoes,
+    fallbackDomHtml,
+  });
+
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.position = "fixed";
@@ -809,32 +1265,60 @@ function exportarEstudoParaPdf(opcoes) {
   iframe.style.width = "0";
   iframe.style.height = "0";
   iframe.style.border = "0";
-  iframe.style.opacity = "0";
-  iframe.style.pointerEvents = "none";
 
   let removido = false;
+  let timerLimpeza = null;
+
   const limpar = () => {
+    if (timerLimpeza !== null) {
+      window.clearTimeout(timerLimpeza);
+      timerLimpeza = null;
+    }
     if (!removido && iframe.parentNode) {
       removido = true;
       iframe.parentNode.removeChild(iframe);
     }
   };
 
-  iframe.onload = () => {
+  document.body.appendChild(iframe);
+
+  const win = iframe.contentWindow;
+  const doc = iframe.contentDocument || win?.document;
+
+  if (!win || !doc) {
+    limpar();
+    return false;
+  }
+
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  win.addEventListener("afterprint", limpar, { once: true });
+  timerLimpeza = window.setTimeout(limpar, 60000);
+
+  const dispararImpressao = () => {
+    if (removido) {
+      return;
+    }
     try {
-      const win = iframe.contentWindow;
-      if (win) {
-        win.addEventListener("afterprint", limpar, { once: true });
-        win.focus();
-        win.print();
-      }
-    } finally {
-      window.setTimeout(limpar, 60000);
+      win.focus();
+      win.print();
+    } catch {
+      limpar();
     }
   };
 
-  document.body.appendChild(iframe);
-  iframe.srcdoc = html;
+  window.setTimeout(() => {
+    if (typeof win.requestAnimationFrame === "function") {
+      win.requestAnimationFrame(() => {
+        window.requestAnimationFrame(dispararImpressao);
+      });
+    } else {
+      window.requestAnimationFrame(dispararImpressao);
+    }
+  }, 300);
+
   return true;
 }
 
@@ -938,9 +1422,12 @@ export default function CompanheiroEstudosIA() {
   const [ultimoEstudoSalvoTipo, setUltimoEstudoSalvoTipo] = useState("");
   const [excluindoEstudoId, setExcluindoEstudoId] = useState(null);
 
-  // Estado: Simulado Interativo
+  // Estado: Simulado Interativo & Refs de exibição/exportação
   const [respostasSimulado, setRespostasSimulado] = useState({});
   const [simuladoCorrigido, setSimuladoCorrigido] = useState(false);
+  const [tentativaSimulado, setTentativaSimulado] = useState(0);
+  const resumoConteudoRef = useRef(null);
+  const simuladoInicioRef = useRef(null);
 
   function montarHeaders(comJson = false) {
     const headers = { Accept: "application/json" };
@@ -1431,6 +1918,8 @@ export default function CompanheiroEstudosIA() {
       topicoFoco,
       criadoEm: new Date().toISOString(),
       guia: guiaRevisao,
+      fallbackContainerEl:
+        tipoEstudo === "RESUMO" ? resumoConteudoRef.current : null,
     });
   }
 
@@ -1438,13 +1927,15 @@ export default function CompanheiroEstudosIA() {
     setErroGeral("");
     setMensagemSucesso("");
     try {
-      const conteudo = JSON.parse(estudo.conteudo_json);
+      const bruto = estudo.conteudo_json ?? estudo.conteudoJson;
+      const conteudo = typeof bruto === "string" ? JSON.parse(bruto) : bruto;
       if (!conteudo || typeof conteudo !== "object") {
         throw new Error("Conteúdo inválido");
       }
       setGuiaRevisao(conteudo);
       setRespostasSimulado({});
       setSimuladoCorrigido(false);
+      setTentativaSimulado((prev) => prev + 1);
       setUltimoEstudoSalvoTipo("");
       if (estudo.oferta_disciplina_id) {
         setOfertaId(String(estudo.oferta_disciplina_id));
@@ -1467,16 +1958,25 @@ export default function CompanheiroEstudosIA() {
   function handleExportarEstudoSalvoPdf(estudo) {
     setErroGeral("");
     try {
-      const conteudo = JSON.parse(estudo.conteudo_json);
+      const bruto = estudo.conteudo_json ?? estudo.conteudoJson;
+      const conteudo = typeof bruto === "string" ? JSON.parse(bruto) : bruto;
       exportarEstudoParaPdf({
         tipo: estudo.tipo,
         titulo: estudo.titulo,
         disciplinaNome:
-          estudo.disciplina_nome || conteudo?.disciplina_nome || "Disciplina",
-        disciplinaCodigo: conteudo?.disciplina_codigo || "",
-        docenteNome: conteudo?.docente_nome || "",
-        topicoFoco: estudo.topico_foco || conteudo?.topico_foco || "",
-        criadoEm: estudo.criado_em,
+          estudo.disciplina_nome ||
+          conteudo?.disciplina_nome ||
+          conteudo?.disciplinaNome ||
+          "Disciplina",
+        disciplinaCodigo:
+          conteudo?.disciplina_codigo || conteudo?.disciplinaCodigo || "",
+        docenteNome: conteudo?.docente_nome || conteudo?.docenteNome || "",
+        topicoFoco:
+          estudo.topico_foco ||
+          conteudo?.topico_foco ||
+          conteudo?.topicoFoco ||
+          "",
+        criadoEm: estudo.criado_em || estudo.criadoEm,
         guia: conteudo,
       });
     } catch {
@@ -1600,6 +2100,7 @@ export default function CompanheiroEstudosIA() {
       setGuiaRevisao(dados);
       setRespostasSimulado({});
       setSimuladoCorrigido(false);
+      setTentativaSimulado((prev) => prev + 1);
       setUltimoEstudoSalvoTipo("");
       setMensagemSucesso(
         abaAtiva === "RESUMO"
@@ -1620,13 +2121,14 @@ export default function CompanheiroEstudosIA() {
     }
   }
 
-  function handleSelecionarRespostaSimulado(numeroQuestao, valor) {
+  function handleSelecionarRespostaSimulado(chaveQuestao, valor) {
     if (simuladoCorrigido) {
       return;
     }
+    const chave = String(chaveQuestao);
     setRespostasSimulado((prev) => ({
       ...prev,
-      [numeroQuestao]: valor,
+      [chave]: valor,
     }));
   }
 
@@ -1635,9 +2137,24 @@ export default function CompanheiroEstudosIA() {
     setSimuladoCorrigido(true);
   }
 
-  function handleReiniciarSimulado() {
+  function handleReiniciarSimulado(event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
     setRespostasSimulado({});
     setSimuladoCorrigido(false);
+    setTentativaSimulado((prev) => prev + 1);
+    if (typeof window !== "undefined") {
+      window.requestAnimationFrame(() => {
+        if (simuladoInicioRef.current) {
+          simuladoInicioRef.current.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        }
+      });
+    }
   }
 
   const ofertasPorId = useMemo(() => {
@@ -1670,12 +2187,17 @@ export default function CompanheiroEstudosIA() {
     (q) => Array.isArray(q.alternativas) && q.alternativas.length > 0
   );
   const acertosObjetivas = simuladoCorrigido
-    ? questoesObjetivas.filter((q) =>
-        alternativaCorrespondeGabarito(
-          respostasSimulado[q.numero],
+    ? questoesSimulado.filter((q, idx) => {
+        const temAlts = Array.isArray(q.alternativas) && q.alternativas.length > 0;
+        if (!temAlts) {
+          return false;
+        }
+        const chave = obterChaveQuestaoSimulado(q, idx);
+        return alternativaCorrespondeGabarito(
+          respostasSimulado[chave],
           q.gabarito
-        )
-      ).length
+        );
+      }).length
     : 0;
 
   return (
@@ -2422,7 +2944,7 @@ export default function CompanheiroEstudosIA() {
       )}
 
       {abaAtiva === "RESUMO" && guiaRevisao && (
-        <div className="space-y-6">
+        <div ref={resumoConteudoRef} className="space-y-6">
           <article className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
               <div>
@@ -2441,7 +2963,7 @@ export default function CompanheiroEstudosIA() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div data-no-print="true" className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => handleSalvarEstudoAtual("RESUMO")}
@@ -2651,13 +3173,19 @@ export default function CompanheiroEstudosIA() {
                 </div>
               </div>
 
-              <div className="space-y-6">
-                {questoesSimulado.map((questao) => {
+              <div
+                ref={simuladoInicioRef}
+                key={`simulado-tentativa-${tentativaSimulado}`}
+                className="space-y-6 scroll-mt-6"
+              >
+                {questoesSimulado.map((questao, qIdx) => {
+                  const chaveQuestao = obterChaveQuestaoSimulado(questao, qIdx);
+                  const numeroExibicao = questao.numero ?? qIdx + 1;
                   const temAlternativas =
                     Array.isArray(questao.alternativas) &&
                     questao.alternativas.length > 0;
                   const respostaUsuario =
-                    respostasSimulado[questao.numero] || "";
+                    respostasSimulado[chaveQuestao] || "";
                   const acertou =
                     simuladoCorrigido &&
                     temAlternativas &&
@@ -2668,12 +3196,12 @@ export default function CompanheiroEstudosIA() {
 
                   return (
                     <div
-                      key={questao.numero}
+                      key={`t-${tentativaSimulado}-q-${chaveQuestao}`}
                       className="space-y-3 border-b border-[var(--border-subtle)] pb-6 last:border-b-0 last:pb-0"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                         <span className="font-mono font-semibold text-[var(--color-primary)]">
-                          Questão {questao.numero}
+                          Questão {numeroExibicao}
                         </span>
                         <span className="font-mono">
                           {formatarTipoQuestao(questao.tipo)} ·{" "}
@@ -2716,11 +3244,12 @@ export default function CompanheiroEstudosIA() {
 
                             return (
                               <button
-                                key={`q-${questao.numero}-alt-${idx}`}
+                                key={`t-${tentativaSimulado}-q-${chaveQuestao}-alt-${idx}`}
                                 type="button"
+                                aria-pressed={selecionada}
                                 onClick={() =>
                                   handleSelecionarRespostaSimulado(
-                                    questao.numero,
+                                    chaveQuestao,
                                     alt
                                   )
                                 }
@@ -2743,12 +3272,13 @@ export default function CompanheiroEstudosIA() {
                         </div>
                       ) : (
                         <textarea
+                          key={`t-${tentativaSimulado}-q-${chaveQuestao}-txt`}
                           rows={3}
                           value={respostaUsuario}
                           disabled={simuladoCorrigido}
                           onChange={(e) =>
                             handleSelecionarRespostaSimulado(
-                              questao.numero,
+                              chaveQuestao,
                               e.target.value
                             )
                           }
@@ -2785,6 +3315,7 @@ export default function CompanheiroEstudosIA() {
               <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-subtle)] pt-4">
                 {simuladoCorrigido ? (
                   <button
+                    key="btn-refazer-simulado"
                     type="button"
                     onClick={handleReiniciarSimulado}
                     className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer transition-colors"
@@ -2794,6 +3325,7 @@ export default function CompanheiroEstudosIA() {
                   </button>
                 ) : (
                   <button
+                    key="btn-corrigir-simulado"
                     type="submit"
                     className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-5 text-sm font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] cursor-pointer transition-colors"
                   >
