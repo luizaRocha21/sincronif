@@ -296,6 +296,33 @@ function obterHojeIso() {
   return formatarDataIso(agora.getFullYear(), agora.getMonth(), agora.getDate());
 }
 
+function ehSabadoLetivoPassado(ev, hojeIso) {
+  if (!ev || !hojeIso) {
+    return false;
+  }
+  const dataIso = String(ev.dataEvento || ev.data || "").slice(0, 10);
+  if (!dataIso || dataIso >= hojeIso) {
+    return false;
+  }
+  const tipo = String(ev.tipoEvento || ev.tipoDia || ev.status || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toUpperCase();
+  const tituloNorm = String(ev.titulo || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toUpperCase();
+  const idStr = String(ev.id || "").toLowerCase();
+  return (
+    tipo === "SABADO_LETIVO" ||
+    tipo === "SABADO_REFERENCIA" ||
+    tituloNorm.includes("SABADO LETIVO") ||
+    idStr.startsWith("sabado-")
+  );
+}
+
 function formatarDataBr(dataIso) {
   if (!dataIso) {
     return "--/--/----";
@@ -574,6 +601,9 @@ export default function CalendarioQuatroCamadas({
         const dataIso = ev?.dataEvento;
         const camadaId = ev?.camada || "CAMADA_1";
         if (!dataIso || camadaId === "CAMADA_4" || !camadasAtivas[camadaId]) {
+          return;
+        }
+        if (ehSabadoLetivoPassado(ev, hojeIso)) {
           return;
         }
 
@@ -985,6 +1015,7 @@ export default function CalendarioQuatroCamadas({
     eventosCamada3,
     eventosCampus,
     filtroStatus,
+    hojeIso,
     itensDocenteApi,
     mapaEventosAcademicosDocente,
     mapaFaixas,

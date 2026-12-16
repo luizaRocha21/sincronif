@@ -14,13 +14,16 @@ import br.com.ifba.evento.repository.EventoAcademicoRepository;
 import br.com.ifba.faixahorario.entity.FaixaHorarioCampus;
 import br.com.ifba.faixahorario.repository.FaixaHorarioCampusRepository;
 import br.com.ifba.infrastructure.enums.CamadaEventoEnum;
+import br.com.ifba.infrastructure.enums.DiaSemanaEnum;
 import br.com.ifba.infrastructure.enums.StatusEventoAcademicoEnum;
 import br.com.ifba.infrastructure.enums.StatusMatriculaEnum;
 import br.com.ifba.infrastructure.enums.TipoDiaCalendarioEnum;
 import br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum;
 import br.com.ifba.matricula.entity.Matricula;
 import br.com.ifba.matricula.repository.MatriculaRepository;
+import br.com.ifba.oferta.entity.HorarioOferta;
 import br.com.ifba.oferta.entity.OfertaDisciplina;
+import br.com.ifba.oferta.repository.HorarioOfertaRepository;
 import br.com.ifba.oferta.repository.OfertaDisciplinaRepository;
 import br.com.ifba.periodoletivo.entity.DiaCalendarioBase;
 import br.com.ifba.periodoletivo.repository.DiaCalendarioBaseRepository;
@@ -35,9 +38,11 @@ import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -84,7 +89,14 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
             TipoDiaCalendarioEnum.EVENTO_INSTITUCIONAL
     );
 
+    private static final EnumSet<TipoEventoAcademicoEnum> TIPOS_PROVA_OU_APRESENTACAO = EnumSet.of(
+            TipoEventoAcademicoEnum.PROVA_PRESENCIAL,
+            TipoEventoAcademicoEnum.SEMINARIO,
+            TipoEventoAcademicoEnum.DEFESA_TCC
+    );
+
     private final OfertaDisciplinaRepository ofertaDisciplinaRepository;
+    private final HorarioOfertaRepository horarioOfertaRepository;
     private final DisciplinaRepository disciplinaRepository;
     private final TurmaBaseRepository turmaBaseRepository;
     private final PerfilDocenteRepository perfilDocenteRepository;
@@ -198,6 +210,7 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
 
         Map<Long, Set<Long>> estudantesPorOferta = mapearEstudantesPorOferta(ofertaIds);
         Map<Long, Set<Long>> estudantesPorCurso = mapearEstudantesAtivosPorCurso();
+        Map<Long, List<HorarioOferta>> horariosRegularesPorOferta = mapearHorariosRegularesPorOferta(ofertaIds);
 
         PerfilDocente perfilDocenteLogado = usuarioAutenticadoId != null
                 ? perfilDocenteRepository.findByUsuarioId(usuarioAutenticadoId)
@@ -253,6 +266,7 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                     usuariosPorId,
                     estudantesPorOferta,
                     estudantesPorCurso,
+                    horariosRegularesPorOferta,
                     perfilDocenteLogadoId,
                     usuarioAutenticadoId,
                     minhasOfertasIds
@@ -404,6 +418,28 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
         return mapa;
     }
 
+    private Map<Long, List<HorarioOferta>> mapearHorariosRegularesPorOferta(Collection<Long> ofertaIds) {
+        if (horarioOfertaRepository == null || ofertaIds == null || ofertaIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return agruparHorariosPorOferta(horarioOfertaRepository.findByOfertaDisciplinaIdInAndAtivoTrue(ofertaIds));
+    }
+
+    public static Map<Long, List<HorarioOferta>> agruparHorariosPorOferta(Collection<HorarioOferta> horarios) {
+        if (horarios == null || horarios.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, List<HorarioOferta>> mapa = new HashMap<>();
+        for (HorarioOferta horario : horarios) {
+            if (horario != null
+                    && horario.getOfertaDisciplinaId() != null
+                    && !Boolean.FALSE.equals(horario.getAtivo())) {
+                mapa.computeIfAbsent(horario.getOfertaDisciplinaId(), k -> new ArrayList<>()).add(horario);
+            }
+        }
+        return mapa;
+    }
+
     // ==================== Métodos utilitários puros (reutilizáveis) ====================
 
     public static String classificarAbrangencia(EventoAcademico evento) {
@@ -461,6 +497,50 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
             Long perfilDocenteLogadoId,
             Long usuarioLogadoId,
             Set<Long> minhasOfertasIds) {
+        return avaliarImpactoSessao(
+                sessao,
+                cursoSessao,
+                faixasPorId,
+                eventosAtivos,
+                diasCalendarioBase,
+                ofertasPorId,
+                disciplinasPorId,
+                perfisDocentesPorId,
+                usuariosPorId,
+                estudantesPorOferta,
+                estudantesPorCurso,
+                Map.of(),
+                perfilDocenteLogadoId,
+                usuarioLogadoId,
+                minhasOfertasIds
+        );
+    }
+
+    /**
+     * Avalia se uma sessão de aula do docente possui impacto real coerente com a grade do SUAP,
+     * considerando exclusivamente os 3 cenários reais:
+     * <ol>
+     *     <li>(a) Evento geral do campus ou do curso/DA (sem ofertaDisciplinaId) coincidindo com o horário ou dia institucional bloqueador.</li>
+     *     <li>(b) Prova, apresentação ou avaliação de outro docente com extensão explícita na faixa imediatamente anterior com alunos em comum.</li>
+     *     <li>(c) Prova ou apresentação remarcada/extra de outro docente na mesma faixa horária, fora da grade regular daquela disciplina, com alunos em comum.</li>
+     * </ol>
+     */
+    public static ImpactoSessaoResultado avaliarImpactoSessao(
+            SessaoAula sessao,
+            Curso cursoSessao,
+            Map<Long, FaixaHorarioCampus> faixasPorId,
+            List<EventoAcademico> eventosAtivos,
+            List<DiaCalendarioBase> diasCalendarioBase,
+            Map<Long, OfertaDisciplina> ofertasPorId,
+            Map<Long, Disciplina> disciplinasPorId,
+            Map<Long, PerfilDocente> perfisDocentesPorId,
+            Map<Long, Usuario> usuariosPorId,
+            Map<Long, Set<Long>> estudantesPorOferta,
+            Map<Long, Set<Long>> estudantesPorCurso,
+            Map<Long, List<HorarioOferta>> horariosRegularesPorOferta,
+            Long perfilDocenteLogadoId,
+            Long usuarioLogadoId,
+            Set<Long> minhasOfertasIds) {
         if (sessao == null || sessao.getDataAula() == null) {
             return ImpactoSessaoResultado.SEM_IMPACTO;
         }
@@ -471,7 +551,7 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                 : null;
         Long modalidadeCurso = cursoSessao != null ? cursoSessao.getModalidadeId() : null;
 
-        // (a1) Dia institucional / feriado / recesso que impede ou impacta a aula do campus
+        // Cenário (a1): Dia institucional / feriado / recesso que impede a aula
         if (diasCalendarioBase != null) {
             for (DiaCalendarioBase dia : diasCalendarioBase) {
                 if (!dataAula.equals(dia.getDataReferencia())) {
@@ -489,13 +569,13 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                             : formatarRotuloTipoDia(dia.getTipoDia());
                     return new ImpactoSessaoResultado(
                             true,
-                            "Impactada por evento do campus: " + tituloDia + " (todos os alunos)"
+                            "Evento do campus/curso no horário: " + tituloDia
                     );
                 }
             }
         }
 
-        // (a2) Evento geral do campus / institucional / DA conjunto ou evento do curso no dia/horário da aula
+        // Cenário (a2): Evento geral do campus ou do curso/DA (abrangenciaImpacto == CAMPUS ou sem ofertaDisciplinaId)
         if (eventosAtivos != null) {
             for (EventoAcademico evento : eventosAtivos) {
                 if (!dataAula.equals(evento.getDataEvento())) {
@@ -504,15 +584,13 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                 if (evento.getStatus() == StatusEventoAcademicoEnum.CANCELADO) {
                     continue;
                 }
-                boolean ehEventoCampus = evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS
-                        || evento.getCursoId() == null;
-                boolean ehEventoDaDoCurso = evento.getTipoEvento() == TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL
-                        && (evento.getCursoId() == null || evento.getCursoId().equals(sessao.getCursoId()));
-                boolean ehEventoGeralCurso = evento.getOfertaDisciplinaId() == null
-                        && evento.getTipoEvento() == TipoEventoAcademicoEnum.EVENTO_CURSO
+                String abrangencia = classificarAbrangencia(evento);
+                boolean ehCampus = ABRANGENCIA_CAMPUS.equals(abrangencia);
+                boolean ehCursoOuDaSemOferta = evento.getOfertaDisciplinaId() == null
+                        && evento.getTipoEvento() != TipoEventoAcademicoEnum.REUNIAO_COLEGIADO
                         && (evento.getCursoId() == null || evento.getCursoId().equals(sessao.getCursoId()));
 
-                if (!ehEventoCampus && !ehEventoDaDoCurso && !ehEventoGeralCurso) {
+                if (!ehCampus && !ehCursoOuDaSemOferta) {
                     continue;
                 }
 
@@ -526,25 +604,21 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                     String titulo = (evento.getTitulo() != null && !evento.getTitulo().isBlank())
                             ? evento.getTitulo().trim()
                             : "Evento do Campus";
-                    if (ehEventoCampus) {
-                        return new ImpactoSessaoResultado(
-                                true,
-                                "Impactada por evento do campus: " + titulo + " (todos os alunos)"
-                        );
-                    }
                     return new ImpactoSessaoResultado(
                             true,
-                            "Impactada por evento do curso: " + titulo + " (todos os alunos do curso)"
+                            "Evento do campus/curso no horário: " + titulo
                     );
                 }
             }
 
-            // (b) Prova / avaliação / seminário / entrega de OUTRO docente no mesmo horário ou no horário imediatamente anterior (com extensão/impacto) e com alunos em comum
+            // Cenários (b) e (c): Somente eventos de OUTRO docente com alunos em comum
             Set<Long> estudantesDaSessao = sessao.getOfertaDisciplinaId() != null
                     ? estudantesPorOferta.getOrDefault(sessao.getOfertaDisciplinaId(), Set.of())
                     : Set.of();
 
             if (!estudantesDaSessao.isEmpty()) {
+                ImpactoSessaoResultado impactoExtensaoAnterior = null;
+
                 for (EventoAcademico evento : eventosAtivos) {
                     if (!dataAula.equals(evento.getDataEvento())) {
                         continue;
@@ -552,7 +626,7 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                     if (evento.getStatus() == StatusEventoAcademicoEnum.CANCELADO) {
                         continue;
                     }
-                    if (!ehEventoAvaliativoOuImpactante(evento)) {
+                    if (evento.getOfertaDisciplinaId() == null) {
                         continue;
                     }
                     if (pertenceAoMesmoDocenteOuOferta(
@@ -563,15 +637,27 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                     FaixaHorarioCampus faixaEvento = evento.getFaixaHorarioId() != null
                             ? faixasPorId.get(evento.getFaixaHorarioId())
                             : null;
-                    boolean mesmoHorario = faixaEvento != null && faixaSessao != null
-                            && faixasSobrepoem(faixaEvento, faixaSessao);
-                    boolean estendeOuImpacta = Boolean.TRUE.equals(evento.getImpactaOutrosHorarios())
+                    if (faixaEvento == null || faixaSessao == null) {
+                        continue;
+                    }
+
+                    boolean mesmoHorario = faixasSobrepoem(faixaEvento, faixaSessao);
+                    boolean temExtensaoExplicita = Boolean.TRUE.equals(evento.getImpactaOutrosHorarios())
                             || (evento.getMinutosExtensaoProva() != null && evento.getMinutosExtensaoProva() > 0);
-                    boolean horarioAnteriorComExtensao = !mesmoHorario
-                            && estendeOuImpacta
+                    boolean faixaImediatamenteAnterior = !mesmoHorario
                             && ehFaixaImediatamenteAnterior(faixaEvento, faixaSessao);
 
-                    if (!mesmoHorario && !horarioAnteriorComExtensao) {
+                    // Cenário (c): Prova ou apresentação remarcada/extra de OUTRO docente no mesmo horário, fora da grade regular daquela disciplina
+                    boolean qualificaCenarioC = mesmoHorario
+                            && ehProvaOuApresentacao(evento)
+                            && ehForaDaGradeRegularOuRemarcado(evento, faixaEvento, horariosRegularesPorOferta, faixasPorId);
+
+                    // Cenário (b): Prova, apresentação ou avaliação de OUTRO docente com extensão explícita na faixa imediatamente anterior
+                    boolean qualificaCenarioB = faixaImediatamenteAnterior
+                            && temExtensaoExplicita
+                            && ehEventoAvaliativoOuImpactante(evento);
+
+                    if (!qualificaCenarioC && !qualificaCenarioB) {
                         continue;
                     }
 
@@ -582,38 +668,143 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                         continue;
                     }
 
-                    OfertaDisciplina ofertaEvento = evento.getOfertaDisciplinaId() != null
-                            ? ofertasPorId.get(evento.getOfertaDisciplinaId())
-                            : null;
+                    OfertaDisciplina ofertaEvento = ofertasPorId.get(evento.getOfertaDisciplinaId());
                     Disciplina discEvento = (ofertaEvento != null && ofertaEvento.getDisciplinaId() != null)
                             ? disciplinasPorId.get(ofertaEvento.getDisciplinaId())
                             : null;
 
-                    String tipoFmt = formatarTipoEvento(evento.getTipoEvento());
+                    String tipoFmt = formatarTipoEventoParaMotivo(evento);
                     String disciplinaFmt = formatarRotuloDisciplinaEvento(discEvento, ofertaEvento, evento);
                     String docenteNomeFmt = resolverNomeDocenteEvento(
                             evento, ofertaEvento, perfisDocentesPorId, usuariosPorId);
                     if (docenteNomeFmt == null || docenteNomeFmt.isBlank()) {
                         docenteNomeFmt = "outro docente";
                     }
-                    String horarioFmt = formatarHorarioFaixa(faixaEvento);
-                    String detalheParenteses = horarioFmt != null
-                            ? docenteNomeFmt + ", " + horarioFmt
-                            : docenteNomeFmt;
 
-                    String motivo = String.format(
-                            "Possível impacto: %s de %s (%s) com %d aluno(s) em comum",
-                            tipoFmt,
-                            disciplinaFmt,
-                            detalheParenteses,
-                            qtdEmComum
-                    );
-                    return new ImpactoSessaoResultado(true, motivo);
+                    if (qualificaCenarioC) {
+                        String motivo = String.format(
+                                "%s remarcada de %s (%s) no mesmo horário · %d aluno(s) em comum",
+                                tipoFmt,
+                                disciplinaFmt,
+                                docenteNomeFmt,
+                                qtdEmComum
+                        );
+                        return new ImpactoSessaoResultado(true, motivo);
+                    }
+
+                    if (qualificaCenarioB && impactoExtensaoAnterior == null) {
+                        String motivo = String.format(
+                                "Extensão de %s em %s (%s) pode atrasar o início · %d aluno(s) em comum",
+                                tipoFmt,
+                                disciplinaFmt,
+                                docenteNomeFmt,
+                                qtdEmComum
+                        );
+                        impactoExtensaoAnterior = new ImpactoSessaoResultado(true, motivo);
+                    }
+                }
+
+                if (impactoExtensaoAnterior != null) {
+                    return impactoExtensaoAnterior;
                 }
             }
         }
 
         return ImpactoSessaoResultado.SEM_IMPACTO;
+    }
+
+    private static boolean ehProvaOuApresentacao(EventoAcademico evento) {
+        if (evento == null || evento.getTipoEvento() == null) {
+            return false;
+        }
+        if (TIPOS_PROVA_OU_APRESENTACAO.contains(evento.getTipoEvento())) {
+            return true;
+        }
+        if (evento.getTipoEvento() == TipoEventoAcademicoEnum.ENTREGA_TRABALHO) {
+            String titulo = evento.getTitulo() != null ? evento.getTitulo().toLowerCase() : "";
+            return titulo.contains("apresenta")
+                    || titulo.contains("semin")
+                    || titulo.contains("defesa")
+                    || titulo.contains("banca");
+        }
+        return false;
+    }
+
+    private static boolean ehForaDaGradeRegularOuRemarcado(
+            EventoAcademico evento,
+            FaixaHorarioCampus faixaEvento,
+            Map<Long, List<HorarioOferta>> horariosRegularesPorOferta,
+            Map<Long, FaixaHorarioCampus> faixasPorId) {
+        if (evento == null) {
+            return false;
+        }
+        if (evento.getStatus() == StatusEventoAcademicoEnum.REMARCADO) {
+            return true;
+        }
+        Long ofertaId = evento.getOfertaDisciplinaId();
+        List<HorarioOferta> horariosDaOferta = (ofertaId != null && horariosRegularesPorOferta != null)
+                ? horariosRegularesPorOferta.getOrDefault(ofertaId, List.of())
+                : List.of();
+
+        if (horariosDaOferta.isEmpty()) {
+            // Sem grade cadastrada, não gera falso positivo em atividade regular: exige marcação explícita de impacto
+            return Boolean.TRUE.equals(evento.getImpactaOutrosHorarios());
+        }
+
+        DiaSemanaEnum diaEvento = converterDiaSemana(evento.getDataEvento() != null
+                ? evento.getDataEvento().getDayOfWeek()
+                : null);
+        if (diaEvento == null) {
+            return true;
+        }
+
+        for (HorarioOferta horario : horariosDaOferta) {
+            if (horario == null || Boolean.FALSE.equals(horario.getAtivo())) {
+                continue;
+            }
+            if (horario.getDiaSemana() != diaEvento) {
+                continue;
+            }
+            if (Objects.equals(horario.getFaixaHorarioId(), evento.getFaixaHorarioId())) {
+                return false;
+            }
+            FaixaHorarioCampus faixaRegular = (horario.getFaixaHorarioId() != null && faixasPorId != null)
+                    ? faixasPorId.get(horario.getFaixaHorarioId())
+                    : null;
+            if (faixasSobrepoem(faixaRegular, faixaEvento)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static DiaSemanaEnum converterDiaSemana(DayOfWeek dayOfWeek) {
+        if (dayOfWeek == null) {
+            return null;
+        }
+        return switch (dayOfWeek) {
+            case MONDAY -> DiaSemanaEnum.SEGUNDA;
+            case TUESDAY -> DiaSemanaEnum.TERCA;
+            case WEDNESDAY -> DiaSemanaEnum.QUARTA;
+            case THURSDAY -> DiaSemanaEnum.QUINTA;
+            case FRIDAY -> DiaSemanaEnum.SEXTA;
+            case SATURDAY -> DiaSemanaEnum.SABADO;
+            case SUNDAY -> null;
+        };
+    }
+
+    private static String formatarTipoEventoParaMotivo(EventoAcademico evento) {
+        if (evento == null || evento.getTipoEvento() == null) {
+            return "Avaliação";
+        }
+        String tituloLower = evento.getTitulo() != null ? evento.getTitulo().toLowerCase() : "";
+        return switch (evento.getTipoEvento()) {
+            case PROVA_PRESENCIAL -> "Prova";
+            case SEMINARIO -> tituloLower.contains("apresenta") ? "Apresentação" : "Seminário";
+            case DEFESA_TCC -> "Apresentação";
+            case ENTREGA_TRABALHO -> tituloLower.contains("apresenta") ? "Apresentação" : "Avaliação";
+            default -> formatarTipoEvento(evento.getTipoEvento());
+        };
     }
 
     private static boolean pertenceAoMesmoDocenteOuOferta(

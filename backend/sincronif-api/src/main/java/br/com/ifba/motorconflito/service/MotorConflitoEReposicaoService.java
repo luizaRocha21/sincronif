@@ -441,8 +441,9 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
         EventoAcademico evento = eventoAcademicoRepository.findByIdAndExcluidoEmIsNull(eventoId)
                 .orElseThrow(() -> new BusinessException(
                         "Evento acadêmico não encontrado para o id: " + eventoId));
-        validarPermissaoRf14(usuarioAutenticadoId, evento.getCursoId(), docenteId);
-        return listarAlunosImpactadosPorDocente(eventoId, docenteId);
+        Long docenteAutorizadoId = resolverDocenteAutorizadoRf14(
+                usuarioAutenticadoId, evento.getCursoId(), docenteId);
+        return listarAlunosImpactadosPorDocente(eventoId, docenteAutorizadoId);
     }
 
     /**
@@ -472,7 +473,7 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
         Set<Long> estudantesDoEvento = obterEstudantesDoEvento(evento);
         int qtdImpactoGlobal = todosAlunosImpactados ? estudantesDoEvento.size() : 0;
 
-        if (estudantesDoEvento.isEmpty()) {
+        if (!todosAlunosImpactados && estudantesDoEvento.isEmpty()) {
             return new AlunosImpactadosPorDocenteResponseDto(
                     evento.getId(),
                     evento.getTitulo(),
@@ -502,6 +503,7 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                 .toList();
 
         List<VinculoDocenteAvaliacao> vinculosDocente = new ArrayList<>();
+        Set<Long> ofertasJaVinculadas = new HashSet<>();
         if (!sessoesDocenteNoDia.isEmpty()) {
             for (SessaoAula sessao : sessoesDocenteNoDia) {
                 FaixaHorarioCampus faixaSessao = faixasPorId.get(sessao.getFaixaHorarioId());
@@ -513,17 +515,30 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                         faixaSessao != null ? faixaSessao.getCodigo() : null,
                         mesmoHorario
                 ));
+                if (sessao.getOfertaDisciplinaId() != null) {
+                    ofertasJaVinculadas.add(sessao.getOfertaDisciplinaId());
+                }
             }
-        } else {
+        }
+        // Em eventos de CAMPUS (todosAlunosImpactados) ou quando não há sessões geradas no dia,
+        // garante a inclusão de TODAS as ofertas ativas do docente autenticado
+        if (todosAlunosImpactados || vinculosDocente.isEmpty()) {
             List<OfertaDisciplina> ofertasDocente = ofertaDisciplinaRepository
                     .findByDocenteResponsavelIdOrDocenteApoioId(docenteId, docenteId)
                     .stream()
-                    .filter(o -> Boolean.TRUE.equals(o.getAtiva()))
+                    .filter(o -> o.getId() != null && Boolean.TRUE.equals(o.getAtiva()))
+                    .filter(o -> !ofertasJaVinculadas.contains(o.getId()))
                     .filter(o -> evento.getOfertaDisciplinaId() == null
                             || !evento.getOfertaDisciplinaId().equals(o.getId()))
                     .toList();
+            String faixaEventoCodigo = faixaEvento != null ? faixaEvento.getCodigo() : null;
             for (OfertaDisciplina oferta : ofertasDocente) {
-                vinculosDocente.add(new VinculoDocenteAvaliacao(oferta.getId(), null, null, todosAlunosImpactados));
+                vinculosDocente.add(new VinculoDocenteAvaliacao(
+                        oferta.getId(),
+                        null,
+                        todosAlunosImpactados ? faixaEventoCodigo : null,
+                        todosAlunosImpactados
+                ));
             }
         }
 
@@ -544,13 +559,14 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
 
         Set<Long> ofertasDocenteIds = vinculosDocente.stream()
                 .map(VinculoDocenteAvaliacao::ofertaDisciplinaId)
+                .filter(id -> id != null)
                 .collect(Collectors.toSet());
         Map<Long, Set<Long>> estudantesPorOfertaDocente = mapearEstudantesCursandoPorOferta(ofertasDocenteIds);
 
         Set<Long> estudantesImpactadosIds = new LinkedHashSet<>();
         for (VinculoDocenteAvaliacao vinculo : vinculosDocente) {
             for (Long estudanteId : estudantesPorOfertaDocente.getOrDefault(vinculo.ofertaDisciplinaId(), Set.of())) {
-                if (estudantesDoEvento.contains(estudanteId)) {
+                if (todosAlunosImpactados || estudantesDoEvento.contains(estudanteId)) {
                     estudantesImpactadosIds.add(estudanteId);
                 }
             }
@@ -641,7 +657,7 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
             String disciplinaNome = disciplina != null ? disciplina.getNome() : null;
 
             for (Long estudanteId : inscritos) {
-                if (!estudantesDoEvento.contains(estudanteId)) {
+                if (!todosAlunosImpactados && !estudantesDoEvento.contains(estudanteId)) {
                     continue;
                 }
                 PerfilEstudante perfil = perfisPorId.get(estudanteId);
@@ -691,7 +707,9 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                 Comparator.nullsLast(String::compareToIgnoreCase)
         ));
 
-        int qtdImpactadosEfetiva = todosAlunosImpactados ? estudantesDoEvento.size() : resultado.size();
+        int qtdImpactadosEfetiva = todosAlunosImpactados
+                ? Math.max(estudantesDoEvento.size(), resultado.size())
+                : resultado.size();
 
         log.info("RF14 apurado para eventoId={} docenteId={} ({}): {} registro(s) de estudante(s) impactado(s), abrangencia={}.",
                 eventoId, docenteId, docenteNome, resultado.size(), abrangenciaImpacto);
@@ -1541,22 +1559,33 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
         }
     }
 
-    private void validarPermissaoRf14(Long usuarioAutenticadoId, Long cursoId, Long docenteId) {
+    private Long resolverDocenteAutorizadoRf14(Long usuarioAutenticadoId, Long cursoId, Long docenteIdSolicitado) {
         Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
         if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
-            return;
+            return docenteIdSolicitado;
+        }
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.DOCENTE) {
+            PerfilDocente perfilProprio = perfilDocenteRepository.findByUsuarioId(usuario.getId())
+                    .filter(p -> Boolean.TRUE.equals(p.getAtivo()))
+                    .orElseThrow(() -> new BusinessException(
+                            "Perfil docente ativo não encontrado para o usuário autenticado."));
+            if (docenteIdSolicitado != null && !perfilProprio.getId().equals(docenteIdSolicitado)) {
+                log.info("RF14: docente autenticado (usuarioId={}, perfilDocenteId={}) informou docenteId={}; consultando automaticamente as turmas do próprio docente.",
+                        usuario.getId(), perfilProprio.getId(), docenteIdSolicitado);
+            }
+            return perfilProprio.getId();
         }
         if (cursoId != null && scopedRbacService.possuiPermissaoAdminCurso(usuario.getId(), cursoId)) {
-            return;
+            return docenteIdSolicitado;
         }
         PerfilDocente perfilProprio = perfilDocenteRepository.findByUsuarioId(usuario.getId())
                 .filter(p -> Boolean.TRUE.equals(p.getAtivo()))
                 .orElse(null);
-        if (perfilProprio != null && perfilProprio.getId().equals(docenteId)) {
-            return;
+        if (perfilProprio != null && perfilProprio.getId() != null) {
+            return perfilProprio.getId();
         }
         throw new BusinessException(
-                "Acesso negado: docente só pode consultar alunos impactados (RF14) vinculados ao seu próprio perfil docente.");
+                "Acesso negado: a consulta de alunos impactados (RF14) é restrita a docentes ativos, coordenadores do curso ou SUPER_ADMIN.");
     }
 
     private record CargaHorariaDiaResumo(int horasAulaMaximo, int qtdEstudantesExcedendoLimite) {

@@ -28,6 +28,17 @@ function formatarDataBr(dataIso) {
   return `${partes[2]}/${partes[1]}/${partes[0]}`;
 }
 
+function formatarNomeDocenteExibicao(nomeBruto) {
+  const limpo = String(nomeBruto || "").trim();
+  if (!limpo) {
+    return "";
+  }
+  if (/^prof\.?\s/i.test(limpo)) {
+    return limpo;
+  }
+  return `Prof. ${limpo}`;
+}
+
 function formatarRotuloDocente(doc) {
   const nome =
     doc?.docenteNome ||
@@ -82,9 +93,31 @@ export default function ModalVisibilidadeCruzada({
   const { usuario } = useAuth();
   const idEventoResolvido = evento?.id ?? eventoId ?? null;
 
-  const [docenteSelecionadoId, setDocenteSelecionadoId] = useState(
-    docenteId ? String(docenteId) : ""
-  );
+  const papelUsuario = String(
+    usuario?.papelPrincipal || usuario?.papel_principal || ""
+  )
+    .trim()
+    .toUpperCase();
+  const ehPerfilDocente = papelUsuario === "DOCENTE";
+  const podeSelecionarOutrosDocentes =
+    papelUsuario === "ADMIN_CURSO" ||
+    papelUsuario === "SUPER_ADMIN" ||
+    papelUsuario === "COORDENACAO" ||
+    papelUsuario === "ADMIN";
+
+  const perfilDocenteSessaoId =
+    usuario?.perfilDocenteId ??
+    usuario?.perfil_docente_id ??
+    usuario?.docenteId ??
+    usuario?.docente_id ??
+    null;
+
+  const [docenteSelecionadoId, setDocenteSelecionadoId] = useState(() => {
+    if (ehPerfilDocente) {
+      return perfilDocenteSessaoId ? String(perfilDocenteSessaoId) : "";
+    }
+    return docenteId ? String(docenteId) : "";
+  });
   const [docentes, setDocentes] = useState([]);
   const [dadosImpacto, setDadosImpacto] = useState(null);
   const [carregando, setCarregando] = useState(false);
@@ -96,10 +129,23 @@ export default function ModalVisibilidadeCruzada({
   const [filtroOfertaId, setFiltroOfertaId] = useState("TODAS");
 
   useEffect(() => {
+    if (ehPerfilDocente) {
+      if (perfilDocenteSessaoId) {
+        setDocenteSelecionadoId(String(perfilDocenteSessaoId));
+      }
+      return;
+    }
     if (docenteId) {
       setDocenteSelecionadoId(String(docenteId));
     }
-  }, [docenteId]);
+  }, [docenteId, ehPerfilDocente, perfilDocenteSessaoId]);
+
+  useEffect(() => {
+    if (!aberto) {
+      setErro("");
+      setFiltroOfertaId("TODAS");
+    }
+  }, [aberto, idEventoResolvido]);
 
   // Fechamento acessível via tecla Escape
   useEffect(() => {
@@ -115,10 +161,22 @@ export default function ModalVisibilidadeCruzada({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [aberto, onFechar]);
 
-  // Carrega lista de docentes caso docenteId não tenha sido informado via prop
+  // Resolve o docente autenticado (para DOCENTE) ou carrega o seletor de docentes (para COORDENACAO/ADMIN)
   useEffect(() => {
-    if (!aberto || docenteId) {
+    if (!aberto) {
       return;
+    }
+    if (!ehPerfilDocente && (docenteId || !podeSelecionarOutrosDocentes)) {
+      return;
+    }
+    if (ehPerfilDocente) {
+      if (perfilDocenteSessaoId) {
+        setDocenteSelecionadoId(String(perfilDocenteSessaoId));
+        return;
+      }
+      if (docenteSelecionadoId) {
+        return;
+      }
     }
     let ativo = true;
 
@@ -134,13 +192,27 @@ export default function ModalVisibilidadeCruzada({
           headers,
         });
         if (!res.ok) {
+          if (ativo && ehPerfilDocente && !docenteSelecionadoId) {
+            setDocenteSelecionadoId(String(usuario?.id || "0"));
+          }
           return;
         }
         const data = await res.json();
         const lista = Array.isArray(data?.content) ? data.content : [];
         if (ativo) {
           setDocentes(lista);
-          if (!docenteSelecionadoId && lista.length > 0) {
+          if (ehPerfilDocente) {
+            const proprioDocente = usuario?.id
+              ? lista.find(
+                  (d) =>
+                    String(d.usuario_id ?? d.usuarioId ?? "") ===
+                    String(usuario.id)
+                )
+              : null;
+            setDocenteSelecionadoId(
+              String(proprioDocente?.id || usuario?.id || "0")
+            );
+          } else if (!docenteSelecionadoId && lista.length > 0) {
             const proprioDocente = usuario?.id
               ? lista.find(
                   (d) =>
@@ -152,7 +224,9 @@ export default function ModalVisibilidadeCruzada({
           }
         }
       } catch {
-        // Falha silenciosa; o usuário ainda pode informar ou tentar recarregar
+        if (ativo && ehPerfilDocente && !docenteSelecionadoId) {
+          setDocenteSelecionadoId(String(usuario?.id || "0"));
+        }
       }
     }
 
@@ -160,7 +234,16 @@ export default function ModalVisibilidadeCruzada({
     return () => {
       ativo = false;
     };
-  }, [aberto, docenteId, docenteSelecionadoId, token, usuario?.id]);
+  }, [
+    aberto,
+    docenteId,
+    docenteSelecionadoId,
+    ehPerfilDocente,
+    perfilDocenteSessaoId,
+    podeSelecionarOutrosDocentes,
+    token,
+    usuario?.id,
+  ]);
 
   const carregarAlunosImpactados = useCallback(async () => {
     if (!aberto || !idEventoResolvido || !docenteSelecionadoId) {
@@ -276,6 +359,17 @@ export default function ModalVisibilidadeCruzada({
     });
   }, [filtroOfertaId, filtroSobreposicao, listaBruta, termoBusca]);
 
+  const proprioDocenteNaLista = useMemo(() => {
+    if (!ehPerfilDocente || !usuario?.id || docentes.length === 0) {
+      return null;
+    }
+    return (
+      docentes.find(
+        (d) => String(d.usuario_id ?? d.usuarioId ?? "") === String(usuario.id)
+      ) || null
+    );
+  }, [docentes, ehPerfilDocente, usuario?.id]);
+
   function handleAlterarBusca(event) {
     setTermoBusca(event.target.value);
   }
@@ -315,6 +409,20 @@ export default function ModalVisibilidadeCruzada({
       evento?.todosAlunosImpactados ??
       abrangenciaImpacto === "CAMPUS"
   );
+
+  const nomeDocenteLogadoExibicao =
+    dadosImpacto?.docente_nome ||
+    dadosImpacto?.docenteNome ||
+    proprioDocenteNaLista?.docenteNome ||
+    proprioDocenteNaLista?.docente_nome ||
+    formatarNomeDocenteExibicao(
+      usuario?.nomeCompleto ||
+        usuario?.nome_completo ||
+        usuario?.nomeExibicao ||
+        usuario?.nome_exibicao ||
+        usuario?.nome ||
+        "Docente autenticado"
+    );
 
   return (
     <div
@@ -373,19 +481,36 @@ export default function ModalVisibilidadeCruzada({
         <div className="p-5 space-y-4 overflow-y-auto flex-1">
           {/* Barra de filtros */}
           <div className="flex flex-col md:flex-row md:items-center gap-3">
-            {!docenteId && docentes.length > 0 && (
-              <select
-                aria-label="Selecionar docente"
-                value={docenteSelecionadoId}
-                onChange={handleAlterarDocente}
-                className="min-h-[40px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)]"
+            {ehPerfilDocente ? (
+              <div
+                aria-label={`Turmas do docente autenticado: ${nomeDocenteLogadoExibicao}`}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2 text-xs text-[var(--text-secondary)] whitespace-nowrap shrink-0"
               >
-                {docentes.map((doc) => (
-                  <option key={doc.id} value={doc.id}>
-                    {formatarRotuloDocente(doc)}
-                  </option>
-                ))}
-              </select>
+                <span className="font-semibold text-[var(--text-primary)]">
+                  Suas turmas
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate max-w-[230px]">
+                  {nomeDocenteLogadoExibicao}
+                </span>
+              </div>
+            ) : (
+              !docenteId &&
+              podeSelecionarOutrosDocentes &&
+              docentes.length > 0 && (
+                <select
+                  aria-label="Selecionar docente"
+                  value={docenteSelecionadoId}
+                  onChange={handleAlterarDocente}
+                  className="min-h-[40px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)]"
+                >
+                  {docentes.map((doc) => (
+                    <option key={doc.id} value={doc.id}>
+                      {formatarRotuloDocente(doc)}
+                    </option>
+                  ))}
+                </select>
+              )
             )}
 
             <div className="relative flex-1">

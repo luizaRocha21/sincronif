@@ -31,6 +31,7 @@ import br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum;
 import br.com.ifba.matricula.entity.Matricula;
 import br.com.ifba.matricula.repository.MatriculaRepository;
 import br.com.ifba.oferta.entity.OfertaDisciplina;
+import br.com.ifba.oferta.repository.HorarioOfertaRepository;
 import br.com.ifba.oferta.repository.OfertaDisciplinaRepository;
 import br.com.ifba.periodoletivo.entity.DiaCalendarioBase;
 import br.com.ifba.periodoletivo.repository.DiaCalendarioBaseRepository;
@@ -95,6 +96,8 @@ class MinhaAgendaServiceTest {
     private DiaCalendarioBaseRepository diaCalendarioBaseRepository;
     @Mock
     private OfertaDisciplinaRepository ofertaDisciplinaRepository;
+    @Mock
+    private HorarioOfertaRepository horarioOfertaRepository;
     @Mock
     private DisciplinaRepository disciplinaRepository;
     @Mock
@@ -537,6 +540,64 @@ class MinhaAgendaServiceTest {
         assertNull(sessaoDto.motivoImpacto());
 
         verify(classroomAtividadeRepository, never()).listarComDataEntregaPorUsuarioNoPeriodo(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Minha Agenda do DOCENTE oculta Sábados Letivos passados e preserva Sábados Letivos futuros")
+    void deveOcultarSabadosLetivosPassadosNaMinhaAgendaDocente() {
+        final Long usuarioDocenteId = 71L;
+        final Long perfilDocenteId = 710L;
+        final Usuario docente = criarUsuario(usuarioDocenteId, PapelUsuarioEnum.DOCENTE);
+
+        final PerfilDocente perfilDocente = new PerfilDocente();
+        perfilDocente.setId(perfilDocenteId);
+        perfilDocente.setUsuarioId(usuarioDocenteId);
+        perfilDocente.setAtivo(Boolean.TRUE);
+
+        final DocenteCurso vinculoAds = new DocenteCurso();
+        vinculoAds.setPerfilDocenteId(perfilDocenteId);
+        vinculoAds.setCursoId(cursoAds.getId());
+        vinculoAds.setAtivo(Boolean.TRUE);
+
+        final LocalDate dataPassada = LocalDate.now().minusMonths(1).withDayOfMonth(10);
+        final LocalDate dataFutura = LocalDate.now().plusMonths(1).withDayOfMonth(10);
+
+        final DiaCalendarioBase sabadoPassado = new DiaCalendarioBase();
+        sabadoPassado.setId(811L);
+        sabadoPassado.setModalidadeId(cursoAds.getModalidadeId());
+        sabadoPassado.setDataReferencia(dataPassada);
+        sabadoPassado.setTipoDia(TipoDiaCalendarioEnum.SABADO_LETIVO);
+        sabadoPassado.setTitulo("Sábado Letivo Passado");
+
+        final DiaCalendarioBase sabadoFuturo = new DiaCalendarioBase();
+        sabadoFuturo.setId(812L);
+        sabadoFuturo.setModalidadeId(cursoAds.getModalidadeId());
+        sabadoFuturo.setDataReferencia(dataFutura);
+        sabadoFuturo.setTipoDia(TipoDiaCalendarioEnum.SABADO_LETIVO);
+        sabadoFuturo.setTitulo("Sábado Letivo Futuro");
+
+        when(usuarioRepository.findById(usuarioDocenteId)).thenReturn(Optional.of(docente));
+        when(cursoRepository.findAll()).thenReturn(List.of(cursoAds, cursoMind));
+        when(faixaHorarioCampusRepository.findAll()).thenReturn(List.of(faixaNoite1));
+        when(perfilDocenteRepository.findByUsuarioId(usuarioDocenteId)).thenReturn(Optional.of(perfilDocente));
+        when(docenteCursoRepository.findByPerfilDocenteIdAndAtivoTrue(perfilDocenteId)).thenReturn(List.of(vinculoAds));
+        when(ofertaDisciplinaRepository.findAtivasPorDocente(perfilDocenteId)).thenReturn(List.of());
+        when(diaCalendarioBaseRepository.findAll()).thenReturn(List.of(sabadoPassado, sabadoFuturo));
+        when(eventoAcademicoRepository.findByDataEventoBetweenAndExcluidoEmIsNull(any(), any())).thenReturn(List.of());
+        when(sessaoAulaRepository.findByDocenteEfetivoIdAndDataAulaBetweenAndExcluidoEmIsNull(
+                eq(perfilDocenteId), any(), any())).thenReturn(List.of());
+        when(eventoPessoalRepository.findByUsuarioIdAndDataEventoBetweenOrderByDataEventoAscHoraInicioAsc(
+                eq(usuarioDocenteId), any(), any())).thenReturn(List.of());
+
+        final MinhaAgendaMesResponseDto respostaPassado = minhaAgendaService.consultarMinhaAgendaMes(
+                usuarioDocenteId, dataPassada.getYear(), dataPassada.getMonthValue(), null);
+        assertTrue(respostaPassado.eventos().stream().noneMatch(e -> "calendario-811".equals(e.id())),
+                "Sábado Letivo passado não deve aparecer na Minha Agenda do docente");
+
+        final MinhaAgendaMesResponseDto respostaFuturo = minhaAgendaService.consultarMinhaAgendaMes(
+                usuarioDocenteId, dataFutura.getYear(), dataFutura.getMonthValue(), null);
+        assertTrue(respostaFuturo.eventos().stream().anyMatch(e -> "calendario-812".equals(e.id())),
+                "Sábado Letivo futuro deve permanecer visível na Minha Agenda do docente");
     }
 
     @Test

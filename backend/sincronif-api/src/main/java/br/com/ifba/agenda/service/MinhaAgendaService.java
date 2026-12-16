@@ -33,7 +33,9 @@ import br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.matricula.entity.Matricula;
 import br.com.ifba.matricula.repository.MatriculaRepository;
+import br.com.ifba.oferta.entity.HorarioOferta;
 import br.com.ifba.oferta.entity.OfertaDisciplina;
+import br.com.ifba.oferta.repository.HorarioOfertaRepository;
 import br.com.ifba.oferta.repository.OfertaDisciplinaRepository;
 import br.com.ifba.periodoletivo.entity.DiaCalendarioBase;
 import br.com.ifba.periodoletivo.repository.DiaCalendarioBaseRepository;
@@ -118,6 +120,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
     private final SessaoAulaRepository sessaoAulaRepository;
     private final DiaCalendarioBaseRepository diaCalendarioBaseRepository;
     private final OfertaDisciplinaRepository ofertaDisciplinaRepository;
+    private final HorarioOfertaRepository horarioOfertaRepository;
     private final DisciplinaRepository disciplinaRepository;
     private final CursoRepository cursoRepository;
     private final FaixaHorarioCampusRepository faixaHorarioCampusRepository;
@@ -296,7 +299,8 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 }
             }
 
-            // 1. Dias institucionais (feriados, sábados letivos etc.) apenas das modalidades dos cursos do docente, sem duplicar
+            // 1. Dias institucionais (feriados, sábados letivos futuros etc.) apenas das modalidades dos cursos do docente, sem duplicar
+            final LocalDate hojeDocente = LocalDate.now();
             final List<DiaCalendarioBase> diasBaseDocente = new ArrayList<>();
             if (!modalidadesPermitidas.isEmpty()) {
                 final Map<String, DiaCalendarioBase> diasUnicos = new java.util.LinkedHashMap<>();
@@ -308,6 +312,8 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                                 && modalidadesPermitidas.contains(dia.getModalidadeId()))
                         .filter(dia -> dia.getTipoDia() != TipoDiaCalendarioEnum.LETIVO
                                 || (dia.getTitulo() != null && !dia.getTitulo().isBlank()))
+                        .filter(dia -> !(dia.getTipoDia() == TipoDiaCalendarioEnum.SABADO_LETIVO
+                                && dia.getDataReferencia().isBefore(hojeDocente)))
                         .sorted(Comparator.comparing(DiaCalendarioBase::getDataReferencia)
                                 .thenComparing(DiaCalendarioBase::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                         .forEach(dia -> {
@@ -459,6 +465,11 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 for (final Long minhaOfertaId : ofertasDocenteIds) {
                     estudantesMinhasOfertas.addAll(estudantesPorOferta.getOrDefault(minhaOfertaId, Set.of()));
                 }
+                final Map<Long, List<HorarioOferta>> horariosRegularesPorOferta =
+                        (ofertaIdsNecessarias.isEmpty() || horarioOfertaRepository == null)
+                                ? Map.of()
+                                : DocenteImpactoEnriquecimentoService.agruparHorariosPorOferta(
+                                        horarioOfertaRepository.findByOfertaDisciplinaIdInAndAtivoTrue(ofertaIdsNecessarias));
 
                 final Set<String> slotsOcupadosPorEventoOferta = new java.util.HashSet<>();
                 for (final EventoAcademico evento : eventosDoDocente) {
@@ -509,7 +520,8 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                             estudantesPorCurso,
                             perfilDocenteId,
                             usuarioAutenticadoId,
-                            ofertasDocenteIds
+                            ofertasDocenteIds,
+                            horariosRegularesPorOferta
                     ));
                 }
             }
@@ -1231,7 +1243,8 @@ public class MinhaAgendaService implements MinhaAgendaIService {
             final Map<Long, Set<Long>> estudantesPorCurso,
             final Long perfilDocenteId,
             final Long usuarioAutenticadoId,
-            final Set<Long> ofertasDocenteIds) {
+            final Set<Long> ofertasDocenteIds,
+            final Map<Long, List<HorarioOferta>> horariosRegularesPorOferta) {
         final Curso curso = (sessao.getCursoId() != null) ? cursosPorId.get(sessao.getCursoId()) : null;
         final String cursoSigla = extrairCodigoPublicoCurso(curso);
         final OfertaDisciplina oferta = (sessao.getOfertaDisciplinaId() != null)
@@ -1272,6 +1285,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                         usuariosPorId,
                         estudantesPorOferta,
                         estudantesPorCurso,
+                        horariosRegularesPorOferta,
                         perfilDocenteId,
                         usuarioAutenticadoId,
                         ofertasDocenteIds

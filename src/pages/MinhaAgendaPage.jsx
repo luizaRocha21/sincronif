@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   Clock,
   ExternalLink,
+  FileText,
   FileUp,
   GraduationCap,
   RefreshCw,
@@ -389,6 +390,80 @@ function filtrarPassadosConcluidosParaEstudante(lista, ehEstudante, hojeIso) {
   });
 }
 
+function ehSabadoLetivoPassadoDocente(evento, hojeIso) {
+  if (!evento || !hojeIso) {
+    return false;
+  }
+  const dataIso = String(evento.dataEvento || "").slice(0, 10);
+  if (!dataIso || dataIso >= hojeIso) {
+    return false;
+  }
+  const tipo = normalizarTextoAgenda(evento.tipoEvento);
+  const tituloNorm = normalizarTextoAgenda(evento.titulo);
+  const idTexto = String(evento.id || "").toLowerCase();
+  return (
+    tipo === "SABADO_LETIVO" ||
+    tipo === "SABADO_REFERENCIA" ||
+    tituloNorm.includes("SABADO LETIVO") ||
+    idTexto.startsWith("sabado-")
+  );
+}
+
+function resolverTagAvaliacaoDocente(tipo, tituloNorm) {
+  if (
+    tipo === "PROVA_PRESENCIAL" ||
+    /\b(PROVA|PROVAS|EXAME|TESTE|AVALIACAO ESCRITA|AVALIACAO PRATICA)\b/.test(
+      tituloNorm
+    )
+  ) {
+    return "Prova";
+  }
+  if (tipo === "SEMINARIO" || tituloNorm.includes("SEMINARIO")) {
+    return "Seminário";
+  }
+  if (
+    tipo === "DEFESA_TCC" ||
+    tituloNorm.includes("APRESENTACAO") ||
+    tituloNorm.includes("DEFESA") ||
+    tituloNorm.includes("BANCA")
+  ) {
+    return "Apresentação";
+  }
+  if (
+    tipo === "ENTREGA_TRABALHO" ||
+    tituloNorm.includes("ENTREGA") ||
+    tituloNorm.includes("TRABALHO") ||
+    tituloNorm.includes("RELATORIO") ||
+    tituloNorm.includes("ESTUDO DE CASO") ||
+    tituloNorm.includes("SUBMISSAO")
+  ) {
+    return "Entrega";
+  }
+  return "Avaliação";
+}
+
+function ehProvaOuApresentacaoDocente(evento) {
+  if (
+    !evento ||
+    ehSessaoAulaAgenda(evento) ||
+    ehEventoInstitucionalAgenda(evento) ||
+    ehEventoEstudoOuPessoal(evento) ||
+    ehEventoDaAgenda(evento) ||
+    evento.ehClassroom
+  ) {
+    return false;
+  }
+  const tipo = normalizarTextoAgenda(evento.tipoEvento);
+  const tituloNorm = normalizarTextoAgenda(evento.titulo);
+  return (
+    TIPOS_ALERTA_PROVA.has(tipo) ||
+    tipo === "AVALIACAO" ||
+    /\b(PROVA|PROVAS|EXAME|AVALIACAO|APRESENTACAO|SEMINARIO|DEFESA|BANCA|ENTREGA|TRABALHO)\b/.test(
+      tituloNorm
+    )
+  );
+}
+
 function ehEventoDaExplicitoAgenda(evento, tipo, tituloNorm) {
   if (
     evento?.origemEstudantilDa === true ||
@@ -534,7 +609,10 @@ function classificarEventoAgenda(evento, ehDocente = false) {
   ) {
     return {
       chave: "cancelamento",
-      rotulo: "Cancelamento",
+      rotulo:
+        ehDocente && ehSessaoAulaAgenda(evento)
+          ? "Aula · Cancelada"
+          : "Cancelamento",
       classeMarcador: "bg-[var(--agenda-cat-cancelado)]",
       classeFundo: "bg-[var(--agenda-cat-cancelado-soft)]",
       classeTexto: "text-[var(--agenda-cat-cancelado-text)]",
@@ -583,10 +661,23 @@ function classificarEventoAgenda(evento, ehDocente = false) {
   if (ehDocente && ehSessaoAulaAgenda(evento) && status === "PENDENTE") {
     return {
       chave: "aula_pendente",
-      rotulo: "Aguardando confirmação",
+      rotulo: "Aula · Aguardando confirmação",
       classeMarcador: "bg-[var(--color-warning)]",
       classeFundo: "bg-[var(--color-warning-soft)]",
       classeTexto: "text-[var(--text-primary)]",
+    };
+  }
+
+  if (ehDocente && ehProvaOuApresentacaoDocente(evento)) {
+    const tagAvaliacao = resolverTagAvaliacaoDocente(tipo, tituloNorm);
+    return {
+      chave: "avaliacao_docente",
+      rotulo: tagAvaliacao,
+      tagAvaliacao,
+      ehAvaliacaoDocente: true,
+      classeMarcador: "bg-[var(--agenda-cat-alerta)]",
+      classeFundo: "bg-[var(--agenda-cat-alerta-soft)]",
+      classeTexto: "text-[var(--agenda-cat-alerta-text)]",
     };
   }
 
@@ -621,7 +712,10 @@ function classificarEventoAgenda(evento, ehDocente = false) {
   ) {
     return {
       chave: "confirmacao",
-      rotulo: "Confirmação",
+      rotulo:
+        ehDocente && ehSessaoAulaAgenda(evento)
+          ? "Aula · Confirmada"
+          : "Confirmação",
       classeMarcador: "bg-[var(--agenda-cat-confirmacao)]",
       classeFundo: "bg-[var(--agenda-cat-confirmacao-soft)]",
       classeTexto: "text-[var(--agenda-cat-confirmacao-text)]",
@@ -826,6 +920,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
   const [ano, setAno] = useState(() => hoje.getFullYear());
   const [mes, setMes] = useState(() => hoje.getMonth() + 1);
   const [modoVisao, setModoVisao] = useState("mensal");
+  const [filtroTipoDocente, setFiltroTipoDocente] = useState("TODAS");
   const [diaSelecionado, setDiaSelecionado] = useState(() => obterHojeIso());
 
   const [cursosPermitidosOpcoes, setCursosPermitidosOpcoes] = useState([]);
@@ -1101,11 +1196,16 @@ export default function MinhaAgendaPage({ onNavegar }) {
         siglaProtecao,
         codigosCursosConhecidos
       );
-      const listaVisivel = filtrarPassadosConcluidosParaEstudante(
+      const listaVisivelBase = filtrarPassadosConcluidosParaEstudante(
         listaProtegida,
         ehEstudante,
         hojeIso
       );
+      const listaVisivel = ehDocente
+        ? listaVisivelBase.filter(
+            (item) => !ehSabadoLetivoPassadoDocente(item, hojeIso)
+          )
+        : listaVisivelBase;
 
       setEventos(listaVisivel);
     } catch (err) {
@@ -1151,9 +1251,22 @@ export default function MinhaAgendaPage({ onNavegar }) {
     [diaSelecionado]
   );
 
+  const eventosFiltradosDocente = useMemo(() => {
+    if (!ehDocente || filtroTipoDocente === "TODAS") {
+      return eventos;
+    }
+    if (filtroTipoDocente === "AULAS") {
+      return eventos.filter((evento) => ehSessaoAulaAgenda(evento));
+    }
+    if (filtroTipoDocente === "AVALIACOES") {
+      return eventos.filter((evento) => ehProvaOuApresentacaoDocente(evento));
+    }
+    return eventos;
+  }, [ehDocente, eventos, filtroTipoDocente]);
+
   const eventosPorDia = useMemo(() => {
     const mapa = new Map();
-    eventos.forEach((evento) => {
+    eventosFiltradosDocente.forEach((evento) => {
       const data = evento?.dataEvento;
       if (!data) {
         return;
@@ -1163,7 +1276,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
       mapa.set(data, lista);
     });
     return mapa;
-  }, [eventos]);
+  }, [eventosFiltradosDocente]);
 
   const eventosDoDia = useMemo(
     () => eventosPorDia.get(diaSelecionado) || [],
@@ -1189,6 +1302,10 @@ export default function MinhaAgendaPage({ onNavegar }) {
 
   function tratarMudarModo(novoModo) {
     setModoVisao(novoModo);
+  }
+
+  function tratarSelecionarFiltroTipoDocente(novoFiltro) {
+    setFiltroTipoDocente(novoFiltro);
   }
 
   function tratarSelecionarCursoFiltro(codigo) {
@@ -1233,7 +1350,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
           </p>
         </div>
 
-        {/* Legenda semântica padronizada com a Agenda Pública */}
+        {/* Legenda semântica padronizada */}
         <div
           aria-label="Legenda de cores da agenda"
           className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-3.5 py-2.5 text-[12.5px] font-medium text-[var(--text-primary)] shadow-[var(--shadow-surface)]"
@@ -1243,7 +1360,25 @@ export default function MinhaAgendaPage({ onNavegar }) {
               aria-hidden="true"
               className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-confirmacao)]"
             />
-            <span>Confirmações</span>
+            <span>{ehDocente ? "Aulas confirmadas" : "Confirmações"}</span>
+          </span>
+          {ehDocente && (
+            <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-warning)]"
+              />
+              <span>Aguardando confirmação</span>
+            </span>
+          )}
+          <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-alerta)]"
+            />
+            <span>
+              {ehDocente ? "Provas e Apresentações" : "Alertas Acadêmicos"}
+            </span>
           </span>
           <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
             <span
@@ -1251,13 +1386,6 @@ export default function MinhaAgendaPage({ onNavegar }) {
               className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-institucional)]"
             />
             <span>Institucional</span>
-          </span>
-          <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
-            <span
-              aria-hidden="true"
-              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-alerta)]"
-            />
-            <span>Alertas Acadêmicos</span>
           </span>
           {exibirLegendaPessoal && (
             <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
@@ -1280,7 +1408,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
               aria-hidden="true"
               className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-cancelado)]"
             />
-            <span>Cancelamentos</span>
+            <span>{ehDocente ? "Aulas canceladas" : "Cancelamentos"}</span>
           </span>
           {ehEstudante && (
             <span className="sincronif-classroom-chip inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 leading-none">
@@ -1332,6 +1460,35 @@ export default function MinhaAgendaPage({ onNavegar }) {
               Semanal
             </button>
           </div>
+
+          {/* Seletor segmentado exclusivo do DOCENTE: Todas / Apenas Aulas / Provas e Apresentações */}
+          {ehDocente && (
+            <div
+              role="group"
+              aria-label="Filtrar agenda docente por tipo"
+              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-1"
+            >
+              {[
+                { id: "TODAS", rotulo: "Todas" },
+                { id: "AULAS", rotulo: "Apenas Aulas" },
+                { id: "AVALIACOES", rotulo: "Provas e Apresentações" },
+              ].map((opcao) => (
+                <button
+                  key={opcao.id}
+                  type="button"
+                  onClick={() => tratarSelecionarFiltroTipoDocente(opcao.id)}
+                  aria-pressed={filtroTipoDocente === opcao.id}
+                  className={`min-h-[34px] whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer ${
+                    filtroTipoDocente === opcao.id
+                      ? "bg-[var(--color-primary)] text-[var(--text-on-primary)]"
+                      : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+                  }`}
+                >
+                  {opcao.rotulo}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Estudante: exibe selo discreto do curso; Docente/Coordenação/Admin: seletor de cursos */}
           {ehEstudante ? (
@@ -1542,6 +1699,9 @@ export default function MinhaAgendaPage({ onNavegar }) {
                               const ehDaConjunto =
                                 cat.chave === "evento_da" &&
                                 cat.escopoDa === "CONJUNTO";
+                              const ehAvaliacaoDocente = Boolean(
+                                cat.ehAvaliacaoDocente
+                              );
                               return (
                                 <span
                                   key={evento.id}
@@ -1549,13 +1709,29 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                   className={`flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] font-medium text-[var(--text-primary)] ${cat.classeFundo} ${
                                     ehDaConjunto
                                       ? "border-[1.5px] border-[var(--da-conjunto-borda-grade)]"
+                                      : ehAvaliacaoDocente
+                                      ? "border border-[var(--agenda-cat-alerta)]"
                                       : ""
                                   }`}
                                 >
-                                  <span
-                                    aria-hidden="true"
-                                    className={`h-2 w-2 shrink-0 rounded-xs ${cat.classeMarcador}`}
-                                  />
+                                  {ehAvaliacaoDocente ? (
+                                    <FileText
+                                      aria-hidden="true"
+                                      className={`h-3 w-3 shrink-0 ${cat.classeTexto}`}
+                                    />
+                                  ) : (
+                                    <span
+                                      aria-hidden="true"
+                                      className={`h-2 w-2 shrink-0 rounded-xs ${cat.classeMarcador}`}
+                                    />
+                                  )}
+                                  {ehAvaliacaoDocente && cat.tagAvaliacao && (
+                                    <span
+                                      className={`shrink-0 text-[9.5px] font-bold ${cat.classeTexto}`}
+                                    >
+                                      {cat.tagAvaliacao}
+                                    </span>
+                                  )}
                                   {cat.chave === "evento_da" &&
                                     cat.rotuloBloquinho && (
                                       <span
@@ -1665,6 +1841,9 @@ export default function MinhaAgendaPage({ onNavegar }) {
                           const ehDaConjunto =
                             cat.chave === "evento_da" &&
                             cat.escopoDa === "CONJUNTO";
+                          const ehAvaliacaoDocente = Boolean(
+                            cat.ehAvaliacaoDocente
+                          );
                           return (
                             <span
                               key={evento.id}
@@ -1672,13 +1851,29 @@ export default function MinhaAgendaPage({ onNavegar }) {
                               className={`flex items-center gap-1.5 truncate rounded px-1.5 py-1 text-[11px] font-medium text-[var(--text-primary)] ${cat.classeFundo} ${
                                 ehDaConjunto
                                   ? "border-[1.5px] border-[var(--da-conjunto-borda-grade)]"
+                                  : ehAvaliacaoDocente
+                                  ? "border border-[var(--agenda-cat-alerta)]"
                                   : ""
                               }`}
                             >
-                              <span
-                                aria-hidden="true"
-                                className={`h-2 w-2 shrink-0 rounded-xs ${cat.classeMarcador}`}
-                              />
+                              {ehAvaliacaoDocente ? (
+                                <FileText
+                                  aria-hidden="true"
+                                  className={`h-3 w-3 shrink-0 ${cat.classeTexto}`}
+                                />
+                              ) : (
+                                <span
+                                  aria-hidden="true"
+                                  className={`h-2 w-2 shrink-0 rounded-xs ${cat.classeMarcador}`}
+                                />
+                              )}
+                              {ehAvaliacaoDocente && cat.tagAvaliacao && (
+                                <span
+                                  className={`shrink-0 text-[9.5px] font-bold ${cat.classeTexto}`}
+                                >
+                                  {cat.tagAvaliacao}
+                                </span>
+                              )}
                               {cat.chave === "evento_da" &&
                                 cat.rotuloBloquinho && (
                                   <span
@@ -1834,6 +2029,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
 
                 const ehEventoDa = cat.chave === "evento_da";
                 const ehDaConjunto = ehEventoDa && cat.escopoDa === "CONJUNTO";
+                const ehAvaliacaoDocente = Boolean(cat.ehAvaliacaoDocente);
                 const ehAulaDocente = ehDocente && ehSessaoAulaAgenda(evento);
                 const aulaImpactadaRaw =
                   evento.aulaImpactada ?? evento.aula_impactada;
@@ -1847,10 +2043,12 @@ export default function MinhaAgendaPage({ onNavegar }) {
                 return (
                   <li
                     key={evento.id}
-                    className={`rounded-xl bg-[var(--bg-surface)] p-3.5 transition-colors duration-150 ${
+                    className={`rounded-xl p-3.5 transition-colors duration-150 ${
                       ehDaConjunto
-                        ? "border-[1.5px] border-[var(--da-conjunto-borda-suave)] border-l-4 border-l-[var(--da-conjunto-borda-forte)]"
-                        : "border border-[var(--border-subtle)]"
+                        ? "bg-[var(--bg-surface)] border-[1.5px] border-[var(--da-conjunto-borda-suave)] border-l-4 border-l-[var(--da-conjunto-borda-forte)]"
+                        : ehAvaliacaoDocente
+                        ? "border border-[var(--agenda-cat-alerta)] bg-[var(--agenda-cat-alerta-soft)]/55"
+                        : "bg-[var(--bg-surface)] border border-[var(--border-subtle)]"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1860,10 +2058,17 @@ export default function MinhaAgendaPage({ onNavegar }) {
                             cat.classeTexto || "text-[var(--text-primary)]"
                           }`}
                         >
-                          <span
-                            aria-hidden="true"
-                            className={`h-2.5 w-2.5 shrink-0 rounded-xs ${cat.classeMarcador}`}
-                          />
+                          {ehAvaliacaoDocente ? (
+                            <FileText
+                              aria-hidden="true"
+                              className={`h-3.5 w-3.5 shrink-0 ${cat.classeTexto}`}
+                            />
+                          ) : (
+                            <span
+                              aria-hidden="true"
+                              className={`h-2.5 w-2.5 shrink-0 rounded-xs ${cat.classeMarcador}`}
+                            />
+                          )}
                           <span>{cat.rotulo}</span>
                         </span>
                         {atrasada && (

@@ -39,6 +39,7 @@ import br.com.ifba.material.repository.MaterialClassroomRepository;
 import br.com.ifba.matricula.entity.Matricula;
 import br.com.ifba.matricula.repository.MatriculaRepository;
 import br.com.ifba.modalidade.repository.ModalidadeEnsinoRepository;
+import br.com.ifba.oferta.entity.HorarioOferta;
 import br.com.ifba.oferta.entity.OfertaDisciplina;
 import br.com.ifba.oferta.repository.HorarioOfertaRepository;
 import br.com.ifba.oferta.repository.OfertaDisciplinaRepository;
@@ -429,8 +430,8 @@ class DocenteIsolamentoEDeslocamentoTest {
         DocenteOperacionalService service = new DocenteOperacionalService(
                 usuarioRepository, perfilDocenteRepository, docenteCursoRepository,
                 cursoRepository, disciplinaRepository, ofertaDisciplinaRepository,
-                sessaoAulaRepository, matriculaRepository, perfilEstudanteRepository,
-                materialClassroomRepository, eventoAcademicoRepository,
+                horarioOfertaRepository, sessaoAulaRepository, matriculaRepository,
+                perfilEstudanteRepository, materialClassroomRepository, eventoAcademicoRepository,
                 diaCalendarioBaseRepository, sabadoReferenciaRepository,
                 faixaHorarioCampusRepository, turmaBaseRepository, scopedRbacService);
 
@@ -758,8 +759,8 @@ class DocenteIsolamentoEDeslocamentoTest {
         DocenteOperacionalService service = new DocenteOperacionalService(
                 usuarioRepository, perfilDocenteRepository, docenteCursoRepository,
                 cursoRepository, disciplinaRepository, ofertaDisciplinaRepository,
-                sessaoAulaRepository, matriculaRepository, perfilEstudanteRepository,
-                materialClassroomRepository, eventoAcademicoRepository,
+                horarioOfertaRepository, sessaoAulaRepository, matriculaRepository,
+                perfilEstudanteRepository, materialClassroomRepository, eventoAcademicoRepository,
                 diaCalendarioBaseRepository, sabadoReferenciaRepository,
                 faixaHorarioCampusRepository, turmaBaseRepository, scopedRbacService);
 
@@ -782,7 +783,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         assertTrue(cal.getEventos().stream().noneMatch(e -> "sessao-702".equals(e.id())),
                 "Sessão redundante no mesmo slot da prova da mesma oferta deve ser deduplicada");
 
-        // Aula do Jonatas no dia do evento de campus -> aulaImpactada = true
+        // Aula do Jonatas no dia do evento de campus -> aulaImpactada = true (Cenário a)
         MinhaAgendaEventoDto dtoAulaCampus = cal.getEventos().stream()
                 .filter(e -> "sessao-701".equals(e.id())).findFirst().orElseThrow();
         assertEquals("Prof. Jonatas Ferreira Bastos", dtoAulaCampus.docenteNome());
@@ -790,22 +791,249 @@ class DocenteIsolamentoEDeslocamentoTest {
         assertEquals("Programação Web", dtoAulaCampus.disciplinaNome());
         assertEquals("ADS 4º Semestre", dtoAulaCampus.turmaNome());
         assertTrue(dtoAulaCampus.aulaImpactada());
-        assertNotNull(dtoAulaCampus.motivoImpacto());
-        assertTrue(dtoAulaCampus.motivoImpacto().contains("Impactada por evento do campus"));
+        assertEquals("Evento do campus/curso no horário: Confraternização dos Cursos Superiores (DA)",
+                dtoAulaCampus.motivoImpacto());
 
-        // Aula do Jonatas logo após prova estendida do Rafael com aluno em comum -> aulaImpactada = true
+        // Aula do Jonatas logo após prova estendida do Rafael com aluno em comum -> aulaImpactada = true (Cenário b)
         MinhaAgendaEventoDto dtoAulaAposProva = cal.getEventos().stream()
                 .filter(e -> "sessao-703".equals(e.id())).findFirst().orElseThrow();
         assertTrue(dtoAulaAposProva.aulaImpactada());
-        assertNotNull(dtoAulaAposProva.motivoImpacto());
-        assertTrue(dtoAulaAposProva.motivoImpacto().contains("Prof. Rafael Silva"));
-        assertTrue(dtoAulaAposProva.motivoImpacto().contains("1 aluno(s) em comum"));
+        assertEquals("Extensão de Prova em SGT04 — Sistemas de Gestão (Prof. Rafael Silva) pode atrasar o início · 1 aluno(s) em comum",
+                dtoAulaAposProva.motivoImpacto());
 
         // Aula sem conflito -> aulaImpactada = false e motivoImpacto = null
         MinhaAgendaEventoDto dtoAulaNormal = cal.getEventos().stream()
                 .filter(e -> "sessao-704".equals(e.id())).findFirst().orElseThrow();
         assertFalse(dtoAulaNormal.aulaImpactada());
         assertNull(dtoAulaNormal.motivoImpacto());
+    }
+
+    @Test
+    @DisplayName("Regra de impacto coerente com SUAP ignora atividade regular no mesmo horário, detecta prova remarcada fora da grade e oculta sábados letivos passados")
+    void deveAplicarRegraImpactoCoerenteComSuapEOcultarSabadosLetivosPassados() {
+        Usuario jonatas = criarUsuario(10L, "Jonatas Ferreira Bastos", PapelUsuarioEnum.DOCENTE);
+        Usuario rafael = criarUsuario(20L, "Rafael Silva", PapelUsuarioEnum.DOCENTE);
+
+        PerfilDocente perfilJonatas = new PerfilDocente();
+        perfilJonatas.setId(100L);
+        perfilJonatas.setUsuarioId(10L);
+        perfilJonatas.setAtivo(Boolean.TRUE);
+
+        PerfilDocente perfilRafael = new PerfilDocente();
+        perfilRafael.setId(200L);
+        perfilRafael.setUsuarioId(20L);
+        perfilRafael.setAtivo(Boolean.TRUE);
+
+        Curso ads = new Curso();
+        ads.setId(1L);
+        ads.setModalidadeId(10L);
+        ads.setSigla("ADS");
+        ads.setNome("Análise e Desenvolvimento de Sistemas");
+        ads.setAtivo(Boolean.TRUE);
+
+        DocenteCurso vinculoAds = new DocenteCurso();
+        vinculoAds.setPerfilDocenteId(100L);
+        vinculoAds.setCursoId(1L);
+        vinculoAds.setAtivo(Boolean.TRUE);
+
+        Disciplina prg04 = new Disciplina();
+        prg04.setId(11L);
+        prg04.setCodigo("PRG04");
+        prg04.setNome("Programação Web");
+
+        Disciplina sgt04 = new Disciplina();
+        sgt04.setId(12L);
+        sgt04.setCodigo("SGT04");
+        sgt04.setNome("Sistemas de Gestão");
+
+        OfertaDisciplina ofertaPrg04 = new OfertaDisciplina();
+        ofertaPrg04.setId(1L);
+        ofertaPrg04.setCursoId(1L);
+        ofertaPrg04.setDisciplinaId(11L);
+        ofertaPrg04.setDocenteResponsavelId(100L);
+        ofertaPrg04.setAtiva(Boolean.TRUE);
+
+        OfertaDisciplina ofertaSgt04 = new OfertaDisciplina();
+        ofertaSgt04.setId(2L);
+        ofertaSgt04.setCursoId(1L);
+        ofertaSgt04.setDisciplinaId(12L);
+        ofertaSgt04.setDocenteResponsavelId(200L);
+        ofertaSgt04.setAtiva(Boolean.TRUE);
+
+        FaixaHorarioCampus faixaN12 = new FaixaHorarioCampus();
+        faixaN12.setId(1L);
+        faixaN12.setCodigo("N12");
+        faixaN12.setTurno(TurnoEnum.NOTURNO);
+        faixaN12.setOrdem(1);
+        faixaN12.setHoraInicio(LocalTime.of(19, 0));
+        faixaN12.setHoraFim(LocalTime.of(20, 40));
+
+        FaixaHorarioCampus faixaN34 = new FaixaHorarioCampus();
+        faixaN34.setId(2L);
+        faixaN34.setCodigo("N34");
+        faixaN34.setTurno(TurnoEnum.NOTURNO);
+        faixaN34.setOrdem(2);
+        faixaN34.setHoraInicio(LocalTime.of(20, 50));
+        faixaN34.setHoraFim(LocalTime.of(22, 30));
+
+        // Grade regular de SGT04 é SEGUNDA em N34
+        HorarioOferta gradeSgt04 = new HorarioOferta();
+        gradeSgt04.setId(901L);
+        gradeSgt04.setOfertaDisciplinaId(2L);
+        gradeSgt04.setDiaSemana(DiaSemanaEnum.SEGUNDA);
+        gradeSgt04.setFaixaHorarioId(2L);
+        gradeSgt04.setAtivo(Boolean.TRUE);
+
+        PerfilEstudante est1 = new PerfilEstudante();
+        est1.setId(1001L);
+        est1.setCursoId(1L);
+        est1.setAtivo(Boolean.TRUE);
+
+        Matricula m1Prg = new Matricula();
+        m1Prg.setOfertaDisciplinaId(1L);
+        m1Prg.setPerfilEstudanteId(1001L);
+        m1Prg.setStatus(StatusMatriculaEnum.CURSANDO);
+
+        Matricula m1Sgt = new Matricula();
+        m1Sgt.setOfertaDisciplinaId(2L);
+        m1Sgt.setPerfilEstudanteId(1001L);
+        m1Sgt.setStatus(StatusMatriculaEnum.CURSANDO);
+
+        // Próximo mês para garantir sábados futuros vs passados independentes da data atual
+        LocalDate mesFuturoBase = LocalDate.now().plusMonths(1).withDayOfMonth(10);
+        // Ajusta para uma SEGUNDA-FEIRA do mês futuro (para o teste de atividade regular)
+        LocalDate segundaFutura = mesFuturoBase.with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY));
+        if (segundaFutura.getMonthValue() != mesFuturoBase.getMonthValue()) {
+            segundaFutura = mesFuturoBase.with(java.time.temporal.TemporalAdjusters.previous(java.time.DayOfWeek.MONDAY));
+        }
+        LocalDate tercaFutura = segundaFutura.plusDays(1);
+        if (tercaFutura.getMonthValue() != mesFuturoBase.getMonthValue()) {
+            segundaFutura = segundaFutura.minusWeeks(1);
+            tercaFutura = segundaFutura.plusDays(1);
+        }
+
+        // Dia 1 (segunda): Atividade regular (ENTREGA_TRABALHO comum) de SGT04 na mesma faixa N34 (dentro da grade) -> NÃO pode gerar impacto
+        EventoAcademico atividadeRegularSgt = new EventoAcademico();
+        atividadeRegularSgt.setId(801L);
+        atividadeRegularSgt.setCursoId(1L);
+        atividadeRegularSgt.setOfertaDisciplinaId(2L);
+        atividadeRegularSgt.setCriadoPorUsuarioId(20L);
+        atividadeRegularSgt.setCamada(CamadaEventoEnum.DISCIPLINA);
+        atividadeRegularSgt.setTipoEvento(TipoEventoAcademicoEnum.ENTREGA_TRABALHO);
+        atividadeRegularSgt.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
+        atividadeRegularSgt.setTitulo("Lista de Exercícios 1");
+        atividadeRegularSgt.setDataEvento(segundaFutura);
+        atividadeRegularSgt.setFaixaHorarioId(2L);
+
+        SessaoAula aulaSegundaJonatas = new SessaoAula();
+        aulaSegundaJonatas.setId(901L);
+        aulaSegundaJonatas.setCursoId(1L);
+        aulaSegundaJonatas.setOfertaDisciplinaId(1L);
+        aulaSegundaJonatas.setDocenteEfetivoId(100L);
+        aulaSegundaJonatas.setFaixaHorarioId(2L);
+        aulaSegundaJonatas.setDataAula(segundaFutura);
+        aulaSegundaJonatas.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        // Dia 2 (terça): Prova remarcada/extra de SGT04 em N12 (fora da grade regular SEGUNDA N34) no mesmo horário da aula de PRG04 -> Cenário (c)
+        EventoAcademico provaRemarcadaSgt = new EventoAcademico();
+        provaRemarcadaSgt.setId(802L);
+        provaRemarcadaSgt.setCursoId(1L);
+        provaRemarcadaSgt.setOfertaDisciplinaId(2L);
+        provaRemarcadaSgt.setCriadoPorUsuarioId(20L);
+        provaRemarcadaSgt.setCamada(CamadaEventoEnum.DISCIPLINA);
+        provaRemarcadaSgt.setTipoEvento(TipoEventoAcademicoEnum.PROVA_PRESENCIAL);
+        provaRemarcadaSgt.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
+        provaRemarcadaSgt.setTitulo("Prova Substitutiva SGT04");
+        provaRemarcadaSgt.setDataEvento(tercaFutura);
+        provaRemarcadaSgt.setFaixaHorarioId(1L);
+
+        SessaoAula aulaTercaJonatas = new SessaoAula();
+        aulaTercaJonatas.setId(902L);
+        aulaTercaJonatas.setCursoId(1L);
+        aulaTercaJonatas.setOfertaDisciplinaId(1L);
+        aulaTercaJonatas.setDocenteEfetivoId(100L);
+        aulaTercaJonatas.setFaixaHorarioId(1L);
+        aulaTercaJonatas.setDataAula(tercaFutura);
+        aulaTercaJonatas.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        // Sábado letivo no mês passado (deve ser ocultado) e no mês futuro (deve aparecer)
+        LocalDate dataSabadoPassado = LocalDate.now().minusMonths(1).withDayOfMonth(10);
+        SabadoReferencia sabadoPassado = new SabadoReferencia();
+        sabadoPassado.setId(301L);
+        sabadoPassado.setModalidadeId(10L);
+        sabadoPassado.setDataSabado(dataSabadoPassado);
+        sabadoPassado.setDiaReferencia(DiaSemanaEnum.QUARTA);
+
+        DiaCalendarioBase diaSabadoPassado = new DiaCalendarioBase();
+        diaSabadoPassado.setId(302L);
+        diaSabadoPassado.setModalidadeId(10L);
+        diaSabadoPassado.setDataReferencia(dataSabadoPassado.plusDays(7));
+        diaSabadoPassado.setTipoDia(TipoDiaCalendarioEnum.SABADO_LETIVO);
+        diaSabadoPassado.setTitulo("Sábado Letivo Passado");
+
+        SabadoReferencia sabadoFuturo = new SabadoReferencia();
+        sabadoFuturo.setId(303L);
+        sabadoFuturo.setModalidadeId(10L);
+        sabadoFuturo.setDataSabado(mesFuturoBase.withDayOfMonth(20));
+        sabadoFuturo.setDiaReferencia(DiaSemanaEnum.SEXTA);
+
+        when(usuarioRepository.findById(10L)).thenReturn(Optional.of(jonatas));
+        when(perfilDocenteRepository.findByUsuarioId(10L)).thenReturn(Optional.of(perfilJonatas));
+        when(docenteCursoRepository.findByPerfilDocenteIdAndAtivoTrue(100L)).thenReturn(List.of(vinculoAds));
+        when(ofertaDisciplinaRepository.findAtivasPorDocente(100L)).thenReturn(List.of(ofertaPrg04));
+        when(cursoRepository.findAllById(Set.of(1L))).thenReturn(List.of(ads));
+        when(faixaHorarioCampusRepository.findAll()).thenReturn(List.of(faixaN12, faixaN34));
+        when(perfilEstudanteRepository.findAll()).thenReturn(List.of(est1));
+        when(sabadoReferenciaRepository.findAll()).thenReturn(List.of(sabadoPassado, sabadoFuturo));
+        when(diaCalendarioBaseRepository.findAll()).thenReturn(List.of(diaSabadoPassado));
+        when(eventoAcademicoRepository.findByDataEventoBetweenAndExcluidoEmIsNull(any(), any()))
+                .thenReturn(List.of(atividadeRegularSgt, provaRemarcadaSgt));
+        when(sessaoAulaRepository.findByDataAulaBetweenAndExcluidoEmIsNull(any(), any()))
+                .thenReturn(List.of(aulaSegundaJonatas, aulaTercaJonatas));
+        when(ofertaDisciplinaRepository.findAllById(anyCollection())).thenReturn(List.of(ofertaPrg04, ofertaSgt04));
+        when(disciplinaRepository.findAllById(anyCollection())).thenReturn(List.of(prg04, sgt04));
+        when(perfilDocenteRepository.findAllById(anyCollection())).thenReturn(List.of(perfilJonatas, perfilRafael));
+        when(usuarioRepository.findAllById(anyCollection())).thenReturn(List.of(jonatas, rafael));
+        when(matriculaRepository.findByOfertaDisciplinaIdInAndStatus(anyCollection(), eq(StatusMatriculaEnum.CURSANDO)))
+                .thenReturn(List.of(m1Prg, m1Sgt));
+        when(horarioOfertaRepository.findByOfertaDisciplinaIdInAndAtivoTrue(anyCollection()))
+                .thenReturn(List.of(gradeSgt04));
+
+        DocenteOperacionalService service = new DocenteOperacionalService(
+                usuarioRepository, perfilDocenteRepository, docenteCursoRepository,
+                cursoRepository, disciplinaRepository, ofertaDisciplinaRepository,
+                horarioOfertaRepository, sessaoAulaRepository, matriculaRepository,
+                perfilEstudanteRepository, materialClassroomRepository, eventoAcademicoRepository,
+                diaCalendarioBaseRepository, sabadoReferenciaRepository,
+                faixaHorarioCampusRepository, turmaBaseRepository, scopedRbacService);
+
+        CalendarioTurmasDocenteResponseDto calFuturo = service.consultarCalendarioTurmas(
+                10L, mesFuturoBase.getYear(), mesFuturoBase.getMonthValue(), null);
+
+        // Atividade regular no mesmo horário NÃO deve marcar aula como impactada
+        MinhaAgendaEventoDto dtoSegunda = calFuturo.getEventos().stream()
+                .filter(e -> "sessao-901".equals(e.id())).findFirst().orElseThrow();
+        assertFalse(dtoSegunda.aulaImpactada(), "Atividade regular no mesmo horário não deve gerar falso conflito");
+        assertNull(dtoSegunda.motivoImpacto());
+
+        // Prova remarcada fora da grade regular no mesmo horário DEVE marcar aula como impactada (Cenário c)
+        MinhaAgendaEventoDto dtoTerca = calFuturo.getEventos().stream()
+                .filter(e -> "sessao-902".equals(e.id())).findFirst().orElseThrow();
+        assertTrue(dtoTerca.aulaImpactada());
+        assertEquals("Prova remarcada de SGT04 — Sistemas de Gestão (Prof. Rafael Silva) no mesmo horário · 1 aluno(s) em comum",
+                dtoTerca.motivoImpacto());
+
+        // Sábado letivo futuro permanece visível
+        assertTrue(calFuturo.getEventos().stream().anyMatch(e -> "sabado-303".equals(e.id())),
+                "Sábado Letivo futuro deve permanecer visível no calendário do docente");
+
+        // Consulta no mês passado: sábados letivos passados (SabadoReferencia e DiaCalendarioBase) devem ser ocultados
+        CalendarioTurmasDocenteResponseDto calPassado = service.consultarCalendarioTurmas(
+                10L, dataSabadoPassado.getYear(), dataSabadoPassado.getMonthValue(), null);
+        assertTrue(calPassado.getEventos().stream().noneMatch(e -> "sabado-301".equals(e.id())),
+                "SabadoReferencia passado deve ser ocultado para o docente");
+        assertTrue(calPassado.getEventos().stream().noneMatch(e -> "calendario-302".equals(e.id())),
+                "DiaCalendarioBase SABADO_LETIVO passado deve ser ocultado para o docente");
     }
 
     private Usuario criarUsuario(Long id, String nome, PapelUsuarioEnum papel) {

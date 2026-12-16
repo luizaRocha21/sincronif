@@ -37,7 +37,9 @@ import br.com.ifba.material.entity.MaterialClassroom;
 import br.com.ifba.material.repository.MaterialClassroomRepository;
 import br.com.ifba.matricula.entity.Matricula;
 import br.com.ifba.matricula.repository.MatriculaRepository;
+import br.com.ifba.oferta.entity.HorarioOferta;
 import br.com.ifba.oferta.entity.OfertaDisciplina;
+import br.com.ifba.oferta.repository.HorarioOfertaRepository;
 import br.com.ifba.oferta.repository.OfertaDisciplinaRepository;
 import br.com.ifba.periodoletivo.entity.DiaCalendarioBase;
 import br.com.ifba.periodoletivo.entity.SabadoReferencia;
@@ -114,6 +116,7 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
     private final CursoRepository cursoRepository;
     private final DisciplinaRepository disciplinaRepository;
     private final OfertaDisciplinaRepository ofertaDisciplinaRepository;
+    private final HorarioOfertaRepository horarioOfertaRepository;
     private final SessaoAulaRepository sessaoAulaRepository;
     private final MatriculaRepository matriculaRepository;
     private final PerfilEstudanteRepository perfilEstudanteRepository;
@@ -418,15 +421,17 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
             }
         }
 
+        final LocalDate hojeReferencia = LocalDate.now();
         List<DiaCalendarioBase> diasBasePeriodo = new ArrayList<>();
 
-        // 1. Dias institucionais e Sábados Letivos SEM DUPLICIDADE por data
+        // 1. Dias institucionais e Sábados Letivos SEM DUPLICIDADE por data (ocultando sábados letivos passados para o docente)
         if (!modalidadesConsultaIds.isEmpty()) {
             Map<LocalDate, SabadoReferencia> sabadosPorData = new LinkedHashMap<>();
             sabadoReferenciaRepository.findAll().stream()
                     .filter(s -> s.getDataSabado() != null
                             && !s.getDataSabado().isBefore(dataInicio)
-                            && !s.getDataSabado().isAfter(dataFim))
+                            && !s.getDataSabado().isAfter(dataFim)
+                            && !s.getDataSabado().isBefore(hojeReferencia))
                     .filter(s -> s.getModalidadeId() != null
                             && modalidadesConsultaIds.contains(s.getModalidadeId()))
                     .sorted(Comparator.comparing(SabadoReferencia::getDataSabado)
@@ -482,7 +487,8 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                     .filter(d -> d.getTipoDia() != TipoDiaCalendarioEnum.LETIVO
                             || (d.getTitulo() != null && !d.getTitulo().isBlank()))
                     .filter(d -> !(d.getTipoDia() == TipoDiaCalendarioEnum.SABADO_LETIVO
-                            && sabadosPorData.containsKey(d.getDataReferencia())))
+                            && (d.getDataReferencia().isBefore(hojeReferencia)
+                                    || sabadosPorData.containsKey(d.getDataReferencia()))))
                     .sorted(Comparator.comparing(DiaCalendarioBase::getDataReferencia)
                             .thenComparing(DiaCalendarioBase::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                     .forEach(d -> {
@@ -633,6 +639,10 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
         for (Long minhaOfertaId : minhasOfertasIds) {
             estudantesMinhasOfertas.addAll(estudantesPorOferta.getOrDefault(minhaOfertaId, Set.of()));
         }
+        Map<Long, List<HorarioOferta>> horariosRegularesPorOferta = (todasOfertasIds.isEmpty() || horarioOfertaRepository == null)
+                ? Map.of()
+                : DocenteImpactoEnriquecimentoService.agruparHorariosPorOferta(
+                        horarioOfertaRepository.findByOfertaDisciplinaIdInAndAtivoTrue(todasOfertasIds));
 
         // Chaves (ofertaId|data|faixaId) já ocupadas por EventoAcademico específico para evitar duplicidade com SessaoAula
         Set<String> slotsOcupadosPorEventoOferta = new HashSet<>();
@@ -782,6 +792,7 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                                 usuariosPorId,
                                 estudantesPorOferta,
                                 estudantesPorCurso,
+                                horariosRegularesPorOferta,
                                 perfilDocenteId,
                                 usuarioAutenticadoId,
                                 minhasOfertasIds)
