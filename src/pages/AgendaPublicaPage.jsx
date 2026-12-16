@@ -139,6 +139,44 @@ function ehEventoDaOuEstudantil(tipo, tituloNorm) {
   );
 }
 
+function resolverRotuloAlertaAcademico(tipo, tituloNorm) {
+  if (
+    tipo === "PROVA_PRESENCIAL" ||
+    /\b(PROVA|PROVAS|EXAME|TESTE|AVALIACAO ESCRITA|AVALIACAO PRATICA)\b/.test(
+      tituloNorm
+    )
+  ) {
+    return "Alerta · Prova";
+  }
+
+  if (tipo === "SEMINARIO" || tituloNorm.includes("SEMINARIO")) {
+    return "Alerta · Seminário";
+  }
+
+  if (
+    tipo === "DEFESA_TCC" ||
+    tituloNorm.includes("APRESENTACAO") ||
+    tituloNorm.includes("DEFESA") ||
+    tituloNorm.includes("BANCA")
+  ) {
+    return "Alerta · Apresentação";
+  }
+
+  if (
+    tipo === "ENTREGA_TRABALHO" ||
+    tituloNorm.includes("ENTREGA") ||
+    tituloNorm.includes("TRABALHO") ||
+    tituloNorm.includes("RELATORIO") ||
+    tituloNorm.includes("ESTUDO DE CASO") ||
+    tituloNorm.includes("SUBMISSAO") ||
+    tituloNorm.includes("ATIVIDADE")
+  ) {
+    return "Alerta · Entrega";
+  }
+
+  return "Alerta · Avaliação";
+}
+
 function classificarBordaCurso(evento) {
   const codigo = normalizarTexto(evento?.cursoCodigo);
   const nome = normalizarTexto(evento?.cursoNome);
@@ -198,7 +236,7 @@ function classificarCategoriaVisual(evento) {
     if (STATUS_ALERTA.has(status)) {
       return {
         chave: "alerta",
-        rotulo: "Alerta / Prova",
+        rotulo: resolverRotuloAlertaAcademico(tipo, tituloNorm),
         classeMarcador: "bg-[var(--agenda-cat-alerta)]",
         classeFundo: "bg-[var(--agenda-cat-alerta-soft)]",
         classeTexto: "text-[var(--agenda-cat-alerta-text)]",
@@ -240,11 +278,11 @@ function classificarCategoriaVisual(evento) {
     };
   }
 
-  // 4. Alertas e Provas (âmbar / alaranjado)
+  // 4. Alertas Acadêmicos (âmbar / alaranjado)
   if (TIPOS_ALERTA_PROVA.has(tipo) || STATUS_ALERTA.has(status)) {
     return {
       chave: "alerta",
-      rotulo: "Alerta / Prova",
+      rotulo: resolverRotuloAlertaAcademico(tipo, tituloNorm),
       classeMarcador: "bg-[var(--agenda-cat-alerta)]",
       classeFundo: "bg-[var(--agenda-cat-alerta-soft)]",
       classeTexto: "text-[var(--agenda-cat-alerta-text)]",
@@ -509,7 +547,7 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                   aria-hidden="true"
                   className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-alerta)]"
                 />
-                <span>Alertas / Provas</span>
+                <span>Alertas Acadêmicos</span>
               </span>
               <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
                 <span

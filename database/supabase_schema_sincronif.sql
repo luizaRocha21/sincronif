@@ -735,3 +735,22 @@ CREATE INDEX IF NOT EXISTS idx_classroom_turmas_usuario ON classroom_turmas(usua
 CREATE INDEX IF NOT EXISTS idx_classroom_atividades_usuario_status_data ON classroom_atividades(usuario_id, status_entrega, data_entrega);
 CREATE INDEX IF NOT EXISTS idx_classroom_atividades_turma ON classroom_atividades(turma_id);
 
+-- =============================================================================
+-- 11. ESTUDOS SALVOS PELA IA (RESUMOS ANCORADOS E SIMULADOS INTERATIVOS)
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS estudos_ia_salvos (
+    id BIGSERIAL PRIMARY KEY,
+    usuario_id BIGINT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    oferta_disciplina_id BIGINT REFERENCES ofertas_disciplina(id) ON DELETE SET NULL,
+    disciplina_nome VARCHAR(180),
+    tipo VARCHAR(30) NOT NULL,
+    topico_foco VARCHAR(300),
+    titulo VARCHAR(255) NOT NULL,
+    conteudo_json TEXT NOT NULL,
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_estudos_ia_salvos_usuario_criado ON estudos_ia_salvos(usuario_id, criado_em DESC);
+CREATE INDEX IF NOT EXISTS idx_estudos_ia_salvos_usuario_tipo_criado ON estudos_ia_salvos(usuario_id, tipo, criado_em DESC);
+

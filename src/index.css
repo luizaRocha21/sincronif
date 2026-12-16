@@ -60,6 +60,9 @@
   --agenda-cat-cancelado: #DC2626;
   --agenda-cat-cancelado-soft: #FEE2E2;
   --agenda-cat-cancelado-text: #B91C1C;
+  --agenda-cat-pessoal: #0D9488;
+  --agenda-cat-pessoal-soft: #CCFBF1;
+  --agenda-cat-pessoal-text: #0D9488;
 
   /* Bordas de identificação por curso (ADS azul bebê / MIND amarelo bebê) */
   --curso-ads-borda-forte: #7DD3FC;
@@ -152,6 +155,9 @@
   --agenda-cat-cancelado: #F87171;
   --agenda-cat-cancelado-soft: #3D1A1A;
   --agenda-cat-cancelado-text: #FCA5A5;
+  --agenda-cat-pessoal: #2DD4BF;
+  --agenda-cat-pessoal-soft: rgba(13, 148, 136, 0.22);
+  --agenda-cat-pessoal-text: #5EEAD4;
 
   /* Bordas de identificação por curso (ADS azul bebê / MIND amarelo bebê) */
   --curso-ads-borda-forte: #7DD3FC;
@@ -244,6 +250,9 @@
   --agenda-cat-cancelado: #FF4D4D;
   --agenda-cat-cancelado-soft: #0A0A0A;
   --agenda-cat-cancelado-text: #FF6B6B;
+  --agenda-cat-pessoal: #5EEAD4;
+  --agenda-cat-pessoal-soft: #0A0A0A;
+  --agenda-cat-pessoal-text: #5EEAD4;
 
   /* Bordas de identificação por curso — WCAG AAA */
   --curso-ads-borda-forte: #7DD3FC;
@@ -770,6 +779,18 @@
   color: #92400E;
 }
 
+.sincronif-classroom-atividade-badge {
+  background-color: #E0E7FF;
+  border: 1px solid #A5B4FC;
+  color: #312E81;
+}
+
+.sincronif-badge-atrasada {
+  background-color: #FEE2E2;
+  border: 1px solid #FCA5A5;
+  color: #DC2626;
+}
+
 [data-theme="escuro"] .sincronif-classroom-chip {
   background-color: rgba(99, 102, 241, 0.18);
   border: 1px dashed #818CF8;
@@ -808,6 +829,18 @@
   color: #FDE68A;
 }
 
+[data-theme="escuro"] .sincronif-classroom-atividade-badge {
+  background-color: rgba(99, 102, 241, 0.28);
+  border: 1px solid rgba(165, 180, 252, 0.5);
+  color: #C7D2FE;
+}
+
+[data-theme="escuro"] .sincronif-badge-atrasada {
+  background-color: rgba(220, 38, 38, 0.22);
+  border: 1px solid rgba(252, 165, 165, 0.45);
+  color: #FCA5A5;
+}
+
 [data-theme="alto-contraste"] .sincronif-classroom-chip {
   background-color: #0A0A0A;
   border: 1px dashed #A5B4FC;
@@ -844,6 +877,18 @@
   background-color: #0A0A0A;
   border: 1px solid #FFD600;
   color: #FFD600;
+}
+
+[data-theme="alto-contraste"] .sincronif-classroom-atividade-badge {
+  background-color: #0A0A0A;
+  border: 1px solid #FFFFFF;
+  color: #FFFFFF;
+}
+
+[data-theme="alto-contraste"] .sincronif-badge-atrasada {
+  background-color: #0A0A0A;
+  border: 1px solid #FF4D4D;
+  color: #FF6B6B;
 }
 
 /* ==========================================================================

@@ -50,6 +50,7 @@ const ROTULOS_ORIGEM = {
   CAMADA_1: "Institucional",
   CAMADA_2A: "Aulas",
   CAMADA_2B: "Curso e DA",
+  CAMADA_3: "Disciplina",
   CAMADA_4: "Pessoal",
   CLASSROOM: "Classroom",
 };
@@ -57,6 +58,7 @@ const ROTULOS_ORIGEM = {
 const ROTULOS_STATUS = {
   CONFIRMADO: "Confirmado",
   CONFIRMADA: "Confirmada",
+  CONCLUIDO: "Concluído",
   PREVISTO: "Previsto",
   PENDENTE: "Pendente",
   ENTREGUE: "Entregue",
@@ -123,6 +125,16 @@ const TIPOS_CANCELAMENTO = new Set([
 const PADRAO_TITULO_EVENTO_DA =
   /\b(da\b|diret[óo]rio acad[êe]mico|palestra|roda de conversa|confraterniza[çc][ãa]o|encontro estudantil|semana acad[êe]mica|acolhimento|calourada)\b/i;
 
+const TIPOS_ESTUDO_PESSOAL = new Set([
+  "PESSOAL",
+  "SESSAO_ESTUDO",
+  "PLANO_ESTUDO_IA",
+  "PLANO_ESTUDOS_IA",
+  "COMPROMISSO_GERAL",
+  "GERAL",
+  "MARCO_TCC",
+]);
+
 const CURSOS_CONHECIDOS_BASE = new Set(["ADS", "MIND"]);
 
 function normalizarTextoAgenda(valor) {
@@ -140,24 +152,26 @@ function formatarRotuloCompactoClassroom(evento) {
   ).trim();
   const materiaNorm = normalizarTextoAgenda(materiaBruta);
 
-  if (!materiaBruta || materiaNorm === "CLASSROOM" || materiaNorm === "CAMPUS") {
-    return titulo;
+  let resumo = titulo;
+  if (materiaBruta && materiaNorm !== "CLASSROOM" && materiaNorm !== "CAMPUS") {
+    const matchCodigo = materiaBruta.match(/\b([A-Z]{2,5}\d{2,3})\b/i);
+    const prefixo = matchCodigo
+      ? matchCodigo[1].toUpperCase()
+      : materiaBruta.split(/\s+[-—–·:]\s+/)[0].trim().slice(0, 14);
+
+    if (
+      prefixo &&
+      !normalizarTextoAgenda(titulo).startsWith(normalizarTextoAgenda(prefixo))
+    ) {
+      resumo = `${prefixo} · ${titulo}`;
+    }
   }
 
-  const matchCodigo = materiaBruta.match(/\b([A-Z]{2,5}\d{2,3})\b/i);
-  const prefixo = matchCodigo
-    ? matchCodigo[1].toUpperCase()
-    : materiaBruta.split(/\s+[-—–·:]\s+/)[0].trim().slice(0, 14);
-
-  if (!prefixo) {
-    return titulo;
+  if (normalizarTextoAgenda(resumo).startsWith("ATIVIDADE")) {
+    return resumo;
   }
 
-  if (normalizarTextoAgenda(titulo).startsWith(normalizarTextoAgenda(prefixo))) {
-    return titulo;
-  }
-
-  return `${prefixo} · ${titulo}`;
+  return `Atividade · ${resumo}`;
 }
 
 function formatarIsoLocal(ano, mes, dia) {
@@ -270,6 +284,108 @@ function ehEventoInstitucionalAgenda(evento) {
   );
 }
 
+function ehEventoEstudoOuPessoal(evento) {
+  if (!evento) {
+    return false;
+  }
+  const origem = normalizarTextoAgenda(evento.origem);
+  const camada = normalizarTextoAgenda(evento.camada);
+  const tipo = normalizarTextoAgenda(evento.tipoEvento);
+  const categoria = normalizarTextoAgenda(evento.categoria);
+  const idTexto = String(evento.id || "").toLowerCase();
+
+  if (
+    evento.ehClassroom ||
+    origem === "CLASSROOM" ||
+    camada === "CLASSROOM" ||
+    tipo === "CLASSROOM"
+  ) {
+    return false;
+  }
+
+  return (
+    origem === "PESSOAL" ||
+    camada === "CAMADA_4" ||
+    TIPOS_ESTUDO_PESSOAL.has(tipo) ||
+    TIPOS_ESTUDO_PESSOAL.has(categoria) ||
+    idTexto.startsWith("pessoal-")
+  );
+}
+
+function resolverRotuloAlertaAcademico(tipo, tituloNorm) {
+  if (
+    tipo === "PROVA_PRESENCIAL" ||
+    /\b(PROVA|PROVAS|EXAME|TESTE|AVALIACAO ESCRITA|AVALIACAO PRATICA)\b/.test(
+      tituloNorm
+    )
+  ) {
+    return "Alerta · Prova";
+  }
+
+  if (tipo === "SEMINARIO" || tituloNorm.includes("SEMINARIO")) {
+    return "Alerta · Seminário";
+  }
+
+  if (
+    tipo === "DEFESA_TCC" ||
+    tituloNorm.includes("APRESENTACAO") ||
+    tituloNorm.includes("DEFESA") ||
+    tituloNorm.includes("BANCA")
+  ) {
+    return "Alerta · Apresentação";
+  }
+
+  if (
+    tipo === "ENTREGA_TRABALHO" ||
+    tituloNorm.includes("ENTREGA") ||
+    tituloNorm.includes("TRABALHO") ||
+    tituloNorm.includes("RELATORIO") ||
+    tituloNorm.includes("ESTUDO DE CASO") ||
+    tituloNorm.includes("SUBMISSAO") ||
+    tituloNorm.includes("ATIVIDADE")
+  ) {
+    return "Alerta · Entrega";
+  }
+
+  return "Alerta · Avaliação";
+}
+
+function ehItemAtrasadoPendente(evento, hojeIso) {
+  if (!evento?.dataEvento || !hojeIso || evento.dataEvento >= hojeIso) {
+    return false;
+  }
+  const statusNorm = normalizarTextoAgenda(evento.status);
+
+  if (
+    evento.ehClassroom ||
+    normalizarTextoAgenda(evento.origem) === "CLASSROOM" ||
+    normalizarTextoAgenda(evento.camada) === "CLASSROOM"
+  ) {
+    return statusNorm !== "ENTREGUE" && !evento.concluido;
+  }
+
+  if (ehEventoEstudoOuPessoal(evento)) {
+    return !evento.concluido && statusNorm !== "CONCLUIDO";
+  }
+
+  return false;
+}
+
+function filtrarPassadosConcluidosParaEstudante(lista, ehEstudante, hojeIso) {
+  if (!ehEstudante || !hojeIso) {
+    return lista;
+  }
+  return lista.filter((evento) => {
+    if (!evento?.dataEvento) {
+      return true;
+    }
+    if (evento.dataEvento >= hojeIso) {
+      return true;
+    }
+    return ehItemAtrasadoPendente(evento, hojeIso);
+  });
+}
+
 function classificarEventoAgenda(evento) {
   const tipo = normalizarTextoAgenda(evento?.tipoEvento);
   const status = normalizarTextoAgenda(evento?.status);
@@ -305,6 +421,16 @@ function classificarEventoAgenda(evento) {
     };
   }
 
+  if (ehEventoEstudoOuPessoal(evento)) {
+    return {
+      chave: "pessoal",
+      rotulo: "Estudo / Pessoal",
+      classeMarcador: "bg-[var(--agenda-cat-pessoal)]",
+      classeFundo: "bg-[var(--agenda-cat-pessoal-soft)]",
+      classeTexto: "text-[var(--agenda-cat-pessoal-text)]",
+    };
+  }
+
   if (
     TIPOS_EVENTO_DA.has(tipo) ||
     (evento?.camada === "CAMADA_2B" && PADRAO_TITULO_EVENTO_DA.test(titulo))
@@ -321,7 +447,7 @@ function classificarEventoAgenda(evento) {
   if (TIPOS_ALERTA_PROVA.has(tipo) || STATUS_ALERTA.has(status)) {
     return {
       chave: "alerta",
-      rotulo: "Alerta / Prova",
+      rotulo: resolverRotuloAlertaAcademico(tipo, tituloNorm),
       classeMarcador: "bg-[var(--agenda-cat-alerta)]",
       classeFundo: "bg-[var(--agenda-cat-alerta-soft)]",
       classeTexto: "text-[var(--agenda-cat-alerta-text)]",
@@ -353,16 +479,6 @@ function classificarEventoAgenda(evento) {
       classeMarcador: "bg-[var(--agenda-cat-confirmacao)]",
       classeFundo: "bg-[var(--agenda-cat-confirmacao-soft)]",
       classeTexto: "text-[var(--agenda-cat-confirmacao-text)]",
-    };
-  }
-
-  if (evento?.camada === "CAMADA_4") {
-    return {
-      chave: "pessoal",
-      rotulo: "Compromisso Pessoal",
-      classeMarcador: "bg-[var(--color-primary)]",
-      classeFundo: "bg-[var(--color-sage-soft)]",
-      classeTexto: "text-[var(--color-primary)]",
     };
   }
 
@@ -764,6 +880,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
                 origem: "CLASSROOM",
                 ehClassroom: true,
                 status: statusEntrega,
+                concluido: statusEntrega === "ENTREGUE",
                 cursoCodigo: materiaNome || "Classroom",
                 cursoNome: materiaNome,
                 materiaNome,
@@ -775,14 +892,17 @@ export default function MinhaAgendaPage({ onNavegar }) {
               return;
             }
 
+            const estaConcluido = Boolean(item?.concluido);
             listaCombinada.push({
               id: `pessoal-${item.id}`,
               titulo: item.titulo || "Compromisso pessoal",
               dataEvento: dataIso,
               tipoEvento: item.categoria || "PESSOAL",
+              categoria: item.categoria || "PESSOAL",
               camada: "CAMADA_4",
               origem: "PESSOAL",
-              status: "PESSOAL",
+              status: estaConcluido ? "CONCLUIDO" : "PENDENTE",
+              concluido: estaConcluido,
               cursoCodigo: "Pessoal",
               cursoNome: null,
               faixaHorarioCodigo: horaInicio
@@ -800,8 +920,13 @@ export default function MinhaAgendaPage({ onNavegar }) {
         siglaProtecao,
         codigosCursosConhecidos
       );
+      const listaVisivel = filtrarPassadosConcluidosParaEstudante(
+        listaProtegida,
+        ehEstudante,
+        hojeIso
+      );
 
-      setEventos(listaProtegida);
+      setEventos(listaVisivel);
     } catch (err) {
       setEventos([]);
       setErro(
@@ -819,6 +944,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
     ehEstudante,
     siglaCursoEstudante,
     codigosCursosConhecidos,
+    hojeIso,
   ]);
 
   useEffect(() => {
@@ -944,7 +1070,14 @@ export default function MinhaAgendaPage({ onNavegar }) {
               aria-hidden="true"
               className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-alerta)]"
             />
-            <span>Alertas / Provas</span>
+            <span>Alertas Acadêmicos</span>
+          </span>
+          <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-pessoal)]"
+            />
+            <span>Estudo / Pessoal</span>
           </span>
           <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
             <span
@@ -1184,11 +1317,15 @@ export default function MinhaAgendaPage({ onNavegar }) {
                           <div className="hidden sm:flex sm:flex-col sm:gap-1">
                             {listaDia.slice(0, 2).map((evento) => {
                               const cat = classificarEventoAgenda(evento);
+                              const atrasada = ehItemAtrasadoPendente(
+                                evento,
+                                hojeIso
+                              );
                               if (evento.ehClassroom) {
                                 return (
                                   <span
                                     key={evento.id}
-                                    title={`${evento.materiaNome ? `${evento.materiaNome} — ` : ""}${evento.titulo}`}
+                                    title={`${atrasada ? "[Atrasada] " : ""}Atividade · ${evento.materiaNome ? `${evento.materiaNome} — ` : ""}${evento.titulo}`}
                                     className="sincronif-classroom-chip flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-[11px] font-medium"
                                   >
                                     <BookOpen
@@ -1198,12 +1335,19 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                     <span className="truncate">
                                       {formatarRotuloCompactoClassroom(evento)}
                                     </span>
+                                    {atrasada && (
+                                      <span
+                                        aria-label="Atrasada"
+                                        className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-[#DC2626]"
+                                      />
+                                    )}
                                   </span>
                                 );
                               }
                               return (
                                 <span
                                   key={evento.id}
+                                  title={`${atrasada ? "[Atrasada] " : ""}${evento.titulo}`}
                                   className={`flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] font-medium text-[var(--text-primary)] ${cat.classeFundo}`}
                                 >
                                   <span
@@ -1213,6 +1357,12 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                   <span className="truncate">
                                     {evento.titulo}
                                   </span>
+                                  {atrasada && (
+                                    <span
+                                      aria-label="Atrasada"
+                                      className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-[#DC2626]"
+                                    />
+                                  )}
                                 </span>
                               );
                             })}
@@ -1272,11 +1422,15 @@ export default function MinhaAgendaPage({ onNavegar }) {
                       ) : (
                         listaDia.slice(0, 3).map((evento) => {
                           const cat = classificarEventoAgenda(evento);
+                          const atrasada = ehItemAtrasadoPendente(
+                            evento,
+                            hojeIso
+                          );
                           if (evento.ehClassroom) {
                             return (
                               <span
                                 key={evento.id}
-                                title={`${evento.materiaNome ? `${evento.materiaNome} — ` : ""}${evento.titulo}`}
+                                title={`${atrasada ? "[Atrasada] " : ""}Atividade · ${evento.materiaNome ? `${evento.materiaNome} — ` : ""}${evento.titulo}`}
                                 className="sincronif-classroom-chip flex items-center gap-1 truncate rounded px-1.5 py-1 text-[11px] font-medium"
                               >
                                 <BookOpen
@@ -1286,12 +1440,19 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                 <span className="truncate">
                                   {formatarRotuloCompactoClassroom(evento)}
                                 </span>
+                                {atrasada && (
+                                  <span
+                                    aria-label="Atrasada"
+                                    className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-[#DC2626]"
+                                  />
+                                )}
                               </span>
                             );
                           }
                           return (
                             <span
                               key={evento.id}
+                              title={`${atrasada ? "[Atrasada] " : ""}${evento.titulo}`}
                               className={`flex items-center gap-1.5 truncate rounded px-1.5 py-1 text-[11px] font-medium text-[var(--text-primary)] ${cat.classeFundo}`}
                             >
                               <span
@@ -1299,6 +1460,12 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                 className={`h-2 w-2 shrink-0 rounded-xs ${cat.classeMarcador}`}
                               />
                               <span className="truncate">{evento.titulo}</span>
+                              {atrasada && (
+                                <span
+                                  aria-label="Atrasada"
+                                  className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-[#DC2626]"
+                                />
+                              )}
                             </span>
                           );
                         })
@@ -1354,6 +1521,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
             <ul className="mt-4 space-y-3">
               {eventosDoDia.map((evento) => {
                 const cat = classificarEventoAgenda(evento);
+                const atrasada = ehItemAtrasadoPendente(evento, hojeIso);
                 const rotuloOrigem =
                   ROTULOS_ORIGEM[evento.camada] || "Agenda";
                 const statusNorm = normalizarTextoAgenda(evento.status);
@@ -1379,6 +1547,9 @@ export default function MinhaAgendaPage({ onNavegar }) {
                             />
                             <span>Google Classroom</span>
                           </span>
+                          <span className="sincronif-classroom-atividade-badge inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none">
+                            Atividade
+                          </span>
                           <span
                             className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none ${
                               ehEntregue
@@ -1388,6 +1559,11 @@ export default function MinhaAgendaPage({ onNavegar }) {
                           >
                             {ehEntregue ? "Entregue" : "Pendente"}
                           </span>
+                          {atrasada && (
+                            <span className="sincronif-badge-atrasada inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none">
+                              Atrasada
+                            </span>
+                          )}
                         </div>
 
                         {evento.faixaHorarioCodigo && (
@@ -1433,18 +1609,25 @@ export default function MinhaAgendaPage({ onNavegar }) {
                     key={evento.id}
                     className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 transition-colors duration-150"
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span
-                        className={`inline-flex items-center gap-1.5 font-semibold ${
-                          cat.classeTexto || "text-[var(--text-primary)]"
-                        }`}
-                      >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          aria-hidden="true"
-                          className={`h-2.5 w-2.5 shrink-0 rounded-xs ${cat.classeMarcador}`}
-                        />
-                        <span>{cat.rotulo}</span>
-                      </span>
+                          className={`inline-flex items-center gap-1.5 font-semibold ${
+                            cat.classeTexto || "text-[var(--text-primary)]"
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`h-2.5 w-2.5 shrink-0 rounded-xs ${cat.classeMarcador}`}
+                          />
+                          <span>{cat.rotulo}</span>
+                        </span>
+                        {atrasada && (
+                          <span className="sincronif-badge-atrasada inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none">
+                            Atrasada
+                          </span>
+                        )}
+                      </div>
 
                       {evento.faixaHorarioCodigo && (
                         <span className="inline-flex items-center gap-1 font-[var(--font-mono)] text-[11px] font-medium tabular-nums text-[var(--text-muted)]">

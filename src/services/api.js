@@ -565,6 +565,29 @@ export function listarAtividadesClassroom(filtros = {}) {
   );
 }
 
+// --- Estudos Salvos da IA (Resumos Ancorados e Simulados Interativos) ---
+export function listarEstudosSalvosIa(tipo) {
+  return apiRequest(
+    `/ia/estudos-salvos${montarQueryString({ tipo })}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+export function salvarEstudoIa(payload) {
+  return apiRequest("/ia/estudos-salvos", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function excluirEstudoIa(id) {
+  return apiRequest(`/ia/estudos-salvos/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
 const api = {
   API_BASE_URL,
   ApiError,
@@ -617,6 +640,9 @@ const api = {
   sincronizarClassroom,
   listarTurmasClassroom,
   listarAtividadesClassroom,
+  listarEstudosSalvosIa,
+  salvarEstudoIa,
+  excluirEstudoIa,
 };
 
 export default api;

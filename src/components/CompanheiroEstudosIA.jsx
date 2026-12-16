@@ -1,22 +1,34 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  Bookmark,
+  BookmarkCheck,
   BookOpen,
   CalendarClock,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardCheck,
   Clock,
+  FileText,
   Loader2,
+  Paperclip,
+  Printer,
   RotateCcw,
   Save,
   Sparkles,
   Trash2,
+  Upload,
+  X,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
 import {
+  excluirEstudoIa,
+  listarEstudosSalvosIa,
   listarMinhasMatriculas,
   listarMinhasOfertasDisciplina,
+  salvarEstudoIa,
   sanitizarMensagemErro,
 } from "../services/api.js";
 
@@ -159,6 +171,9 @@ function formatarPrioridade(valor) {
   return ROTULOS_PRIORIDADE[valor] || "Média";
 }
 
+const LIMITE_BYTES_MATERIAL_MANUAL = 5 * 1024 * 1024;
+const EXTENSOES_MATERIAL_MANUAL = [".pdf", ".txt", ".md"];
+
 const TONS_FALLBACK_DISCIPLINA = [
   "royal",
   "emerald",
@@ -168,6 +183,73 @@ const TONS_FALLBACK_DISCIPLINA = [
   "indigo",
   "teal",
 ];
+
+const DISCIPLINAS_CONHECIDAS_PALAVRAS = [
+  { regex: /\bPRG04\b|PROGRAMACAO WEB/i, rotulo: "PRG04 · Programação Web", chave: "PRG04" },
+  { regex: /\bSGT04\b/i, rotulo: "SGT04", chave: "SGT04" },
+  { regex: /\bSGT05\b/i, rotulo: "SGT05", chave: "SGT05" },
+  { regex: /\bDIV06\b/i, rotulo: "DIV06", chave: "DIV06" },
+  { regex: /\bECS01\b/i, rotulo: "ECS01", chave: "ECS01" },
+  {
+    regex: /ENGENHARIA DE SOFTWARE|\bESW\b/i,
+    rotulo: "Engenharia de Software",
+    chave: "ENGENHARIA DE SOFTWARE",
+  },
+  {
+    regex: /TOPICOS\s+(ESPECIAIS\s+)?EM\s+TI\b/i,
+    rotulo: "Tópicos em TI",
+    chave: "TOPICOS EM TI",
+  },
+  {
+    regex: /BANCO DE DADOS|\bBD\d*\b/i,
+    rotulo: "Banco de Dados",
+    chave: "BANCO DE DADOS",
+  },
+  {
+    regex: /REDES DE COMPUTADORES/i,
+    rotulo: "Redes de Computadores",
+    chave: "REDES DE COMPUTADORES",
+  },
+  {
+    regex: /SISTEMAS OPERACIONAIS/i,
+    rotulo: "Sistemas Operacionais",
+    chave: "SISTEMAS OPERACIONAIS",
+  },
+  {
+    regex: /ESTRUTURAS? DE DADOS/i,
+    rotulo: "Estruturas de Dados",
+    chave: "ESTRUTURAS DE DADOS",
+  },
+  {
+    regex: /QUALIDADE DE SOFTWARE/i,
+    rotulo: "Qualidade de Software",
+    chave: "QUALIDADE DE SOFTWARE",
+  },
+  {
+    regex: /GESTAO DE PROJETOS/i,
+    rotulo: "Gestão de Projetos",
+    chave: "GESTAO DE PROJETOS",
+  },
+];
+
+const PREFIXOS_GENERICOS_BLOCO = new Set([
+  "REVISAO",
+  "ESTUDO",
+  "ESTUDAR",
+  "ESTUDO GERAL",
+  "BLOCO",
+  "BLOCO DE ESTUDO",
+  "SESSAO",
+  "SESSAO DE ESTUDO",
+  "LEITURA",
+  "PRATICA",
+  "SIMULADO",
+  "EXERCICIOS",
+  "TAREFA",
+  "FOCO",
+  "SEMANA",
+  "ATIVIDADE",
+]);
 
 function normalizarChaveDisciplina(texto) {
   return String(texto || "")
@@ -179,7 +261,7 @@ function normalizarChaveDisciplina(texto) {
 
 function resolverTomCorDisciplina(chaveDisciplina) {
   const norm = normalizarChaveDisciplina(chaveDisciplina);
-  if (!norm) {
+  if (!norm || norm === "ESTUDO_GERAL" || norm === "ESTUDO GERAL") {
     return "slate";
   }
   if (norm.includes("PRG04") || norm.includes("PROGRAMACAO WEB")) {
@@ -199,6 +281,9 @@ function resolverTomCorDisciplina(chaveDisciplina) {
   }
   if (norm.includes("ENGENHARIA DE SOFTWARE") || norm.includes("ESW")) {
     return "indigo";
+  }
+  if (norm.includes("TOPICOS EM TI") || norm.includes("TOPICOS ESPECIAIS EM TI")) {
+    return "teal";
   }
 
   let hash = 0;
@@ -240,43 +325,512 @@ function extrairPrioridadeDaDescricao(descricao) {
   return null;
 }
 
-function resolverMetadadosDisciplinaBloco(bloco, ofertasPorId) {
-  const oferta =
+function formatarMetaOferta(oferta) {
+  const rotulo =
+    oferta.codigoDisciplina && oferta.nomeDisciplina
+      ? `${oferta.codigoDisciplina} · ${oferta.nomeDisciplina}`
+      : oferta.nomeDisciplina || oferta.codigoDisciplina || oferta.rotulo;
+  const chaveCor = normalizarChaveDisciplina(
+    oferta.codigoDisciplina || oferta.nomeDisciplina || oferta.rotulo
+  );
+  return { rotulo, chaveCor };
+}
+
+function localizarOfertaPorTexto(texto, ofertas) {
+  const norm = normalizarChaveDisciplina(texto);
+  if (!norm || !Array.isArray(ofertas) || ofertas.length === 0) {
+    return null;
+  }
+  for (const oferta of ofertas) {
+    const cod = normalizarChaveDisciplina(oferta.codigoDisciplina);
+    const nome = normalizarChaveDisciplina(oferta.nomeDisciplina);
+    if (cod && cod.length >= 3 && new RegExp(`\\b${cod.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(norm)) {
+      return oferta;
+    }
+    if (nome && nome.length >= 4 && norm.includes(nome)) {
+      return oferta;
+    }
+  }
+  return null;
+}
+
+function resolverMetadadosDisciplinaBloco(bloco, ofertasPorId, ofertas = []) {
+  const ofertaDireta =
     bloco?.oferta_disciplina_id != null
       ? ofertasPorId.get(String(bloco.oferta_disciplina_id))
       : null;
 
-  if (oferta) {
-    const rotulo =
-      oferta.codigoDisciplina && oferta.nomeDisciplina
-        ? `${oferta.codigoDisciplina} · ${oferta.nomeDisciplina}`
-        : oferta.nomeDisciplina || oferta.codigoDisciplina || oferta.rotulo;
-    return {
-      rotulo,
-      chaveCor: `${oferta.codigoDisciplina} ${oferta.nomeDisciplina}`,
-    };
+  if (ofertaDireta) {
+    return formatarMetaOferta(ofertaDireta);
   }
 
   const nomeDireto = String(bloco?.disciplina_nome || "").trim();
-  if (nomeDireto) {
-    return { rotulo: nomeDireto, chaveCor: nomeDireto };
+  const nomeDiretoNorm = normalizarChaveDisciplina(nomeDireto);
+  if (nomeDireto && !PREFIXOS_GENERICOS_BLOCO.has(nomeDiretoNorm)) {
+    const ofertaCorrespondente = localizarOfertaPorTexto(nomeDireto, ofertas);
+    if (ofertaCorrespondente) {
+      return formatarMetaOferta(ofertaCorrespondente);
+    }
+    return { rotulo: nomeDireto, chaveCor: nomeDiretoNorm };
   }
 
   const titulo = String(bloco?.titulo || "").trim();
-  const matchCodigo = titulo.match(/\b([A-Z]{2,4}\d{2,3})\b/i);
-  if (matchCodigo) {
-    const codigo = matchCodigo[1].toUpperCase();
-    return { rotulo: codigo, chaveCor: codigo };
+  const descricao = String(bloco?.descricao || "").trim();
+  const textoCombinado = `${titulo} ${descricao}`;
+
+  const ofertaNoTexto = localizarOfertaPorTexto(textoCombinado, ofertas);
+  if (ofertaNoTexto) {
+    return formatarMetaOferta(ofertaNoTexto);
   }
 
-  if (/engenharia de software/i.test(titulo)) {
+  const matchCodigo = textoCombinado.match(/\b([A-Z]{2,5}\d{2,3})\b/i);
+  if (matchCodigo) {
+    const codigo = matchCodigo[1].toUpperCase();
+    const conhecida = DISCIPLINAS_CONHECIDAS_PALAVRAS.find((d) =>
+      d.regex.test(codigo)
+    );
     return {
-      rotulo: "Engenharia de Software",
-      chaveCor: "Engenharia de Software",
+      rotulo: conhecida ? conhecida.rotulo : codigo,
+      chaveCor: codigo,
     };
   }
 
-  return { rotulo: "Estudo Geral", chaveCor: titulo || "ESTUDO_GERAL" };
+  const textoCombinadoNorm = normalizarChaveDisciplina(textoCombinado);
+  for (const item of DISCIPLINAS_CONHECIDAS_PALAVRAS) {
+    if (item.regex.test(textoCombinadoNorm)) {
+      return { rotulo: item.rotulo, chaveCor: item.chave };
+    }
+  }
+
+  const matchPrefixo = titulo.match(/^([^:—–\-]{2,48})\s*(?::|—|–|\s-\s)/);
+  if (matchPrefixo) {
+    const candidato = matchPrefixo[1]
+      .replace(/^(revis[aã]o|estudo|bloco|sess[aã]o|pr[aá]tica|leitura|exerc[ií]cios)\s+(de|da|do|em|para)\s+/i, "")
+      .trim();
+    const candidatoNorm = normalizarChaveDisciplina(candidato);
+    if (
+      candidato.length >= 2 &&
+      candidato.length <= 48 &&
+      !PREFIXOS_GENERICOS_BLOCO.has(candidatoNorm)
+    ) {
+      return { rotulo: candidato, chaveCor: candidatoNorm };
+    }
+  }
+
+  return { rotulo: "Estudo Geral", chaveCor: "ESTUDO_GERAL" };
+}
+
+function escaparHtml(valor) {
+  return String(valor ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatarTamanhoArquivo(bytes) {
+  if (!bytes || bytes < 1024) {
+    return `${bytes || 0} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatarDataHoraCurtaPtBr(dataIso) {
+  if (!dataIso) {
+    return "Agora";
+  }
+  const data = new Date(dataIso);
+  if (Number.isNaN(data.getTime())) {
+    return String(dataIso);
+  }
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(data);
+}
+
+function montarHtmlExportacaoEstudo({
+  tipo,
+  titulo,
+  disciplinaNome,
+  disciplinaCodigo,
+  docenteNome,
+  topicoFoco,
+  criadoEm,
+  guia,
+}) {
+  const tipoNorm = String(tipo || "RESUMO").toUpperCase();
+  const ehSimulado = tipoNorm === "SIMULADO";
+  const rotuloTipo = ehSimulado ? "Simulado Interativo" : "Resumo Ancorado";
+  const dataFormatada = formatarDataHoraCurtaPtBr(criadoEm || new Date().toISOString());
+  const nomeDisciplinaCompleto = [disciplinaCodigo, disciplinaNome]
+    .filter(Boolean)
+    .join(" · ") || "Disciplina";
+
+  let corpoHtml = "";
+
+  if (!ehSimulado) {
+    const topicos = Array.isArray(guia?.topicos_chave) ? guia.topicos_chave : [];
+    const dicas = Array.isArray(guia?.dicas_estudo) ? guia.dicas_estudo : [];
+    const materiais = Array.isArray(guia?.materiais_referenciados)
+      ? guia.materiais_referenciados
+      : [];
+    const estilo = guia?.estilo_docente || null;
+
+    corpoHtml = `
+      <section class="section">
+        <h2>Síntese Geral</h2>
+        <p class="lead">${escaparHtml(guia?.resumo_geral || "Sem síntese registrada.")}</p>
+      </section>
+      ${
+        topicos.length > 0
+          ? `<section class="section">
+              <h2>Tópicos-Chave Ancorados</h2>
+              ${topicos
+                .map(
+                  (t, idx) => `
+                  <article class="card">
+                    <div class="card-head">
+                      <h3>${idx + 1}. ${escaparHtml(t.titulo || "Tópico")}</h3>
+                      ${
+                        t.referencia_material
+                          ? `<span class="meta-tag">Fonte: ${escaparHtml(t.referencia_material)}</span>`
+                          : ""
+                      }
+                    </div>
+                    <p>${escaparHtml(t.sintese || "")}</p>
+                    ${
+                      Array.isArray(t.pontos_criticos) && t.pontos_criticos.length > 0
+                        ? `<ul>${t.pontos_criticos
+                            .map((p) => `<li>${escaparHtml(p)}</li>`)
+                            .join("")}</ul>`
+                        : ""
+                    }
+                  </article>`
+                )
+                .join("")}
+            </section>`
+          : ""
+      }
+      ${
+        estilo
+          ? `<section class="section">
+              <h2>Perfil Avaliativo e Estilo Docente</h2>
+              <p>${escaparHtml(estilo.perfil_avaliativo || "")}</p>
+              ${
+                estilo.enfase_teoria_vs_pratica
+                  ? `<p><strong>Ênfase:</strong> ${escaparHtml(estilo.enfase_teoria_vs_pratica)}</p>`
+                  : ""
+              }
+              ${
+                Array.isArray(estilo.padroes_cobranca) && estilo.padroes_cobranca.length > 0
+                  ? `<ul>${estilo.padroes_cobranca
+                      .map((p) => `<li>${escaparHtml(p)}</li>`)
+                      .join("")}</ul>`
+                  : ""
+              }
+            </section>`
+          : ""
+      }
+      ${
+        dicas.length > 0
+          ? `<section class="section">
+              <h2>Dicas Práticas de Estudo</h2>
+              <ul>${dicas.map((d) => `<li>${escaparHtml(d)}</li>`).join("")}</ul>
+            </section>`
+          : ""
+      }
+      ${
+        materiais.length > 0
+          ? `<section class="section">
+              <h2>Materiais Consultados</h2>
+              <ul>${materiais
+                .map(
+                  (m) =>
+                    `<li><strong>${escaparHtml(m.titulo || "Material")}</strong> — ${escaparHtml(
+                      formatarTipoMaterial(m.tipo_material)
+                    )}</li>`
+                )
+                .join("")}</ul>
+            </section>`
+          : ""
+      }
+    `;
+  } else {
+    const questoes = Array.isArray(guia?.simulado) ? guia.simulado : [];
+
+    corpoHtml = `
+      <section class="section">
+        <h2>Questões do Simulado (${questoes.length})</h2>
+        ${questoes
+          .map((q, idx) => {
+            const numero = q.numero ?? idx + 1;
+            const alts = Array.isArray(q.alternativas) ? q.alternativas : [];
+            return `
+              <article class="card">
+                <div class="card-head">
+                  <h3>Questão ${escaparHtml(numero)}</h3>
+                  <span class="meta-tag">${escaparHtml(
+                    formatarTipoQuestao(q.tipo)
+                  )} · ${escaparHtml(formatarDificuldade(q.nivel_dificuldade))}${
+                    q.topico_relacionado
+                      ? ` · ${escaparHtml(q.topico_relacionado)}`
+                      : ""
+                  }</span>
+                </div>
+                <p class="enunciado">${escaparHtml(q.enunciado || "")}</p>
+                ${
+                  alts.length > 0
+                    ? `<ol class="alts">${alts
+                        .map((alt) => `<li>${escaparHtml(alt)}</li>`)
+                        .join("")}</ol>`
+                    : `<div class="answer-lines"><div></div><div></div><div></div></div>`
+                }
+              </article>`;
+          })
+          .join("")}
+      </section>
+
+      <section class="section page-break">
+        <h2>Gabarito Comentado</h2>
+        ${questoes
+          .map((q, idx) => {
+            const numero = q.numero ?? idx + 1;
+            return `
+              <article class="card gabarito-card">
+                <p><strong>Questão ${escaparHtml(numero)} — Gabarito:</strong> <span class="gabarito-resp">${escaparHtml(
+                  q.gabarito || "Autoavaliação"
+                )}</span></p>
+                ${
+                  q.justificativa
+                    ? `<p class="justificativa">${escaparHtml(q.justificativa)}</p>`
+                    : ""
+                }
+              </article>`;
+          })
+          .join("")}
+      </section>
+    `;
+  }
+
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escaparHtml(titulo || `${rotuloTipo} — ${nomeDisciplinaCompleto}`)} · SincronIF</title>
+  <style>
+    @page { margin: 16mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #18201C;
+      line-height: 1.55;
+      font-size: 12.5px;
+      margin: 0;
+      padding: 0;
+      background: #FFFFFF;
+    }
+    .header {
+      border-bottom: 2px solid #2F7D32;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .brand {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #2F7D32;
+      margin-bottom: 4px;
+    }
+    h1 {
+      font-size: 19px;
+      margin: 0 0 6px 0;
+      color: #111827;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #E6F0E5;
+      color: #2F7D32;
+      border: 1px solid #B4BE98;
+      white-space: nowrap;
+    }
+    .meta {
+      font-size: 11.5px;
+      color: #4B5563;
+      margin: 0;
+    }
+    .section {
+      margin-bottom: 18px;
+    }
+    h2 {
+      font-size: 14px;
+      color: #1F2937;
+      border-bottom: 1px solid #E5E7EB;
+      padding-bottom: 4px;
+      margin: 0 0 10px 0;
+    }
+    h3 {
+      font-size: 13px;
+      color: #111827;
+      margin: 0;
+    }
+    .lead {
+      margin: 0;
+      white-space: pre-line;
+    }
+    .card {
+      border: 1px solid #E5E7EB;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      page-break-inside: avoid;
+      background: #FAFAFA;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .meta-tag {
+      font-size: 10.5px;
+      color: #6B7280;
+    }
+    .enunciado {
+      margin: 0 0 8px 0;
+      font-weight: 500;
+      white-space: pre-line;
+    }
+    ul, ol {
+      margin: 6px 0 0 0;
+      padding-left: 18px;
+    }
+    li {
+      margin-bottom: 4px;
+    }
+    .alts {
+      list-style: none;
+      padding-left: 4px;
+    }
+    .alts li {
+      padding: 4px 8px;
+      border: 1px solid #E5E7EB;
+      border-radius: 5px;
+      background: #FFFFFF;
+      margin-bottom: 5px;
+    }
+    .answer-lines div {
+      border-bottom: 1px dashed #CBD5E1;
+      height: 22px;
+    }
+    .page-break {
+      page-break-before: always;
+    }
+    .gabarito-card {
+      background: #F4F7F2;
+      border-color: #CFDDC9;
+    }
+    .gabarito-resp {
+      color: #2F7D32;
+      font-weight: 700;
+    }
+    .justificativa {
+      margin: 4px 0 0 0;
+      color: #374151;
+    }
+    .footer {
+      margin-top: 22px;
+      padding-top: 8px;
+      border-top: 1px solid #E5E7EB;
+      font-size: 10px;
+      color: #6B7280;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div>
+      <div class="brand">SincronIF · IFBA Campus Irecê</div>
+      <h1>${escaparHtml(titulo || nomeDisciplinaCompleto)}</h1>
+      <p class="meta">
+        <strong>Disciplina:</strong> ${escaparHtml(nomeDisciplinaCompleto)}
+        ${docenteNome ? ` · <strong>Docente:</strong> ${escaparHtml(docenteNome)}` : ""}
+        · <strong>Foco:</strong> ${escaparHtml(topicoFoco || "Ementa completa")}
+        · <strong>Data:</strong> ${escaparHtml(dataFormatada)}
+      </p>
+    </div>
+    <span class="badge">${escaparHtml(rotuloTipo)}</span>
+  </header>
+
+  ${corpoHtml}
+
+  <footer class="footer">
+    <span>SincronIF — Companheiro de Estudos</span>
+    <span>Exportado em ${escaparHtml(formatarDataHoraCurtaPtBr(new Date().toISOString()))}</span>
+  </footer>
+</body>
+</html>`;
+}
+
+function exportarEstudoParaPdf(opcoes) {
+  if (typeof document === "undefined") {
+    return false;
+  }
+  const html = montarHtmlExportacaoEstudo(opcoes);
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.position = "fixed";
+  iframe.style.right = "0";
+  iframe.style.bottom = "0";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "0";
+  iframe.style.opacity = "0";
+  iframe.style.pointerEvents = "none";
+
+  let removido = false;
+  const limpar = () => {
+    if (!removido && iframe.parentNode) {
+      removido = true;
+      iframe.parentNode.removeChild(iframe);
+    }
+  };
+
+  iframe.onload = () => {
+    try {
+      const win = iframe.contentWindow;
+      if (win) {
+        win.addEventListener("afterprint", limpar, { once: true });
+        win.focus();
+        win.print();
+      }
+    } finally {
+      window.setTimeout(limpar, 60000);
+    }
+  };
+
+  document.body.appendChild(iframe);
+  iframe.srcdoc = html;
+  return true;
 }
 
 function obterClasseTagPrioridade(prioridade) {
@@ -363,6 +917,21 @@ export default function CompanheiroEstudosIA() {
   const [gerandoGuia, setGerandoGuia] = useState(false);
   const [guiaRevisao, setGuiaRevisao] = useState(null);
 
+  // Estado: Material manual opcional da aula (Resumo Ancorado & Simulado Interativo)
+  const [mostrarMaterialManual, setMostrarMaterialManual] = useState(false);
+  const [materialManualTexto, setMaterialManualTexto] = useState("");
+  const [materialManualArquivo, setMaterialManualArquivo] = useState(null);
+  const [erroMaterialManual, setErroMaterialManual] = useState("");
+  const inputArquivoMaterialRef = useRef(null);
+
+  // Estado: Estudos Salvos (GET/POST/DELETE /ia/estudos-salvos)
+  const [estudosSalvos, setEstudosSalvos] = useState([]);
+  const [carregandoEstudosSalvos, setCarregandoEstudosSalvos] = useState(false);
+  const [filtroTipoSalvo, setFiltroTipoSalvo] = useState("TODOS");
+  const [salvandoEstudoTipo, setSalvandoEstudoTipo] = useState("");
+  const [ultimoEstudoSalvoTipo, setUltimoEstudoSalvoTipo] = useState("");
+  const [excluindoEstudoId, setExcluindoEstudoId] = useState(null);
+
   // Estado: Simulado Interativo
   const [respostasSimulado, setRespostasSimulado] = useState({});
   const [simuladoCorrigido, setSimuladoCorrigido] = useState(false);
@@ -419,22 +988,34 @@ export default function CompanheiroEstudosIA() {
           return [];
         })();
 
-        const [listaOfertas, respBlocosSalvos] = await Promise.all([
-          promessaOfertas,
-          fetch(
-            `${API_BASE_URL}/eventos-pessoais/findall?categoria=PLANO_ESTUDO_IA&size=50`,
-            {
-              method: "GET",
-              headers: montarHeaders(),
-            }
-          ),
-        ]);
+        const promessaEstudosSalvos = (async () => {
+          try {
+            const lista = await listarEstudosSalvosIa();
+            return Array.isArray(lista) ? lista : [];
+          } catch {
+            return [];
+          }
+        })();
+
+        const [listaOfertas, respBlocosSalvos, listaEstudosSalvos] =
+          await Promise.all([
+            promessaOfertas,
+            fetch(
+              `${API_BASE_URL}/eventos-pessoais/findall?categoria=PLANO_ESTUDO_IA&size=50`,
+              {
+                method: "GET",
+                headers: montarHeaders(),
+              }
+            ),
+            promessaEstudosSalvos,
+          ]);
 
         if (ativo) {
           setOfertas(listaOfertas);
           if (listaOfertas.length > 0) {
             setOfertaId(String(listaOfertas[0].ofertaDisciplinaId));
           }
+          setEstudosSalvos(listaEstudosSalvos);
         }
 
         if (ativo && respBlocosSalvos.ok) {
@@ -448,7 +1029,7 @@ export default function CompanheiroEstudosIA() {
                 localKey: `salvo-${ev.id}`,
                 evento_pessoal_id: ev.id,
                 oferta_disciplina_id: ev.oferta_disciplina_id || null,
-                disciplina_nome: "",
+                disciplina_nome: ev.disciplina_nome || "",
                 titulo: ev.titulo || "",
                 descricao: ev.descricao || "",
                 data_evento: ev.data_evento || hojeIso(),
@@ -675,11 +1256,269 @@ export default function CompanheiroEstudosIA() {
     setErrosCampos((prev) => ({ ...prev, [name]: "" }));
   }
 
+  function handleAnexarArquivoMaterialManual(event) {
+    const arquivo = event.target.files?.[0];
+    setErroMaterialManual("");
+    if (!arquivo) {
+      return;
+    }
+
+    const nomeLower = String(arquivo.name || "").toLowerCase();
+    const extensaoValida = EXTENSOES_MATERIAL_MANUAL.some((ext) =>
+      nomeLower.endsWith(ext)
+    );
+    if (!extensaoValida) {
+      setErroMaterialManual(
+        "Formato não suportado. Anexe um arquivo .pdf, .txt ou .md."
+      );
+      if (inputArquivoMaterialRef.current) {
+        inputArquivoMaterialRef.current.value = "";
+      }
+      return;
+    }
+
+    if (arquivo.size > LIMITE_BYTES_MATERIAL_MANUAL) {
+      setErroMaterialManual(
+        "O arquivo excede o limite máximo de 5 MB. Reduza o tamanho ou cole o conteúdo no campo de texto."
+      );
+      if (inputArquivoMaterialRef.current) {
+        inputArquivoMaterialRef.current.value = "";
+      }
+      return;
+    }
+
+    const ehPdf =
+      nomeLower.endsWith(".pdf") || arquivo.type === "application/pdf";
+    const leitor = new FileReader();
+
+    leitor.onerror = () => {
+      setErroMaterialManual("Não foi possível ler o arquivo selecionado.");
+    };
+
+    if (ehPdf) {
+      leitor.onload = () => {
+        const resultado = String(leitor.result || "");
+        const indiceVirgula = resultado.indexOf(",");
+        const base64Puro =
+          indiceVirgula >= 0 ? resultado.slice(indiceVirgula + 1) : resultado;
+        setMaterialManualArquivo({
+          nome: arquivo.name,
+          tamanhoBytes: arquivo.size,
+          mimeType: "application/pdf",
+          base64: base64Puro,
+          texto: null,
+        });
+      };
+      leitor.readAsDataURL(arquivo);
+    } else {
+      leitor.onload = () => {
+        setMaterialManualArquivo({
+          nome: arquivo.name,
+          tamanhoBytes: arquivo.size,
+          mimeType: nomeLower.endsWith(".md") ? "text/markdown" : "text/plain",
+          base64: null,
+          texto: String(leitor.result || ""),
+        });
+      };
+      leitor.readAsText(arquivo, "UTF-8");
+    }
+  }
+
+  function handleRemoverArquivoMaterialManual() {
+    setMaterialManualArquivo(null);
+    setErroMaterialManual("");
+    if (inputArquivoMaterialRef.current) {
+      inputArquivoMaterialRef.current.value = "";
+    }
+  }
+
+  async function recarregarEstudosSalvos() {
+    setCarregandoEstudosSalvos(true);
+    try {
+      const lista = await listarEstudosSalvosIa();
+      setEstudosSalvos(Array.isArray(lista) ? lista : []);
+    } catch (err) {
+      setErroGeral(
+        err?.message ||
+          "Não foi possível carregar seus estudos salvos no momento."
+      );
+    } finally {
+      setCarregandoEstudosSalvos(false);
+    }
+  }
+
+  async function handleSalvarEstudoAtual(tipoEstudo) {
+    if (!guiaRevisao) {
+      return;
+    }
+    setErroGeral("");
+    setMensagemSucesso("");
+    setSalvandoEstudoTipo(tipoEstudo);
+
+    try {
+      const ofertaSelecionada = ofertaId ? ofertasPorId.get(String(ofertaId)) : null;
+      const disciplinaNome =
+        guiaRevisao.disciplina_nome ||
+        ofertaSelecionada?.nomeDisciplina ||
+        ofertaSelecionada?.rotulo ||
+        "Disciplina";
+      const disciplinaCodigo =
+        guiaRevisao.disciplina_codigo || ofertaSelecionada?.codigoDisciplina || "";
+      const nomeCompletoDisciplina =
+        disciplinaCodigo &&
+        !normalizarChaveDisciplina(disciplinaNome).includes(
+          normalizarChaveDisciplina(disciplinaCodigo)
+        )
+          ? `${disciplinaCodigo} · ${disciplinaNome}`
+          : disciplinaNome;
+
+      const topico = String(
+        guiaRevisao.topico_foco || formGuia.topico_foco || ""
+      ).trim();
+      const totalQuestoes = Array.isArray(guiaRevisao.simulado)
+        ? guiaRevisao.simulado.length
+        : 0;
+      const tituloBase =
+        tipoEstudo === "SIMULADO"
+          ? `Simulado (${totalQuestoes}q) — ${nomeCompletoDisciplina}`
+          : `Resumo — ${nomeCompletoDisciplina}`;
+      const tituloFinal = (topico ? `${tituloBase} · ${topico}` : tituloBase).slice(
+        0,
+        255
+      );
+
+      const ofertaDisciplinaIdNum = Number(
+        guiaRevisao.oferta_disciplina_id || ofertaId || 0
+      );
+
+      const salvo = await salvarEstudoIa({
+        oferta_disciplina_id: ofertaDisciplinaIdNum > 0 ? ofertaDisciplinaIdNum : null,
+        disciplina_nome: nomeCompletoDisciplina.slice(0, 180),
+        tipo: tipoEstudo,
+        topico_foco: topico ? topico.slice(0, 300) : null,
+        titulo: tituloFinal,
+        conteudo_json: JSON.stringify(guiaRevisao),
+      });
+
+      if (salvo && salvo.id) {
+        setEstudosSalvos((prev) => [
+          salvo,
+          ...prev.filter((item) => item.id !== salvo.id),
+        ]);
+      } else {
+        await recarregarEstudosSalvos();
+      }
+
+      setUltimoEstudoSalvoTipo(tipoEstudo);
+      setMensagemSucesso("Salvo nos seus estudos.");
+    } catch (err) {
+      setErroGeral(
+        err?.message ||
+          "Não foi possível salvar este estudo agora. Tente novamente em instantes."
+      );
+    } finally {
+      setSalvandoEstudoTipo("");
+    }
+  }
+
+  function handleExportarEstudoAtualPdf(tipoEstudo) {
+    if (!guiaRevisao) {
+      return;
+    }
+    const disciplinaNome = guiaRevisao.disciplina_nome || "Disciplina";
+    const disciplinaCodigo = guiaRevisao.disciplina_codigo || "";
+    const topicoFoco = guiaRevisao.topico_foco || formGuia.topico_foco || "";
+    const titulo =
+      tipoEstudo === "SIMULADO"
+        ? `Simulado Interativo · ${disciplinaNome}`
+        : `Resumo Ancorado · ${disciplinaNome}`;
+
+    exportarEstudoParaPdf({
+      tipo: tipoEstudo,
+      titulo,
+      disciplinaNome,
+      disciplinaCodigo,
+      docenteNome: guiaRevisao.docente_nome || "",
+      topicoFoco,
+      criadoEm: new Date().toISOString(),
+      guia: guiaRevisao,
+    });
+  }
+
+  function handleAbrirEstudoSalvo(estudo) {
+    setErroGeral("");
+    setMensagemSucesso("");
+    try {
+      const conteudo = JSON.parse(estudo.conteudo_json);
+      if (!conteudo || typeof conteudo !== "object") {
+        throw new Error("Conteúdo inválido");
+      }
+      setGuiaRevisao(conteudo);
+      setRespostasSimulado({});
+      setSimuladoCorrigido(false);
+      setUltimoEstudoSalvoTipo("");
+      if (estudo.oferta_disciplina_id) {
+        setOfertaId(String(estudo.oferta_disciplina_id));
+      }
+      const destinoAba =
+        String(estudo.tipo || "").toUpperCase() === "SIMULADO"
+          ? "SIMULADO"
+          : "RESUMO";
+      setAbaAtiva(destinoAba);
+      setMensagemSucesso(
+        `Estudo "${estudo.titulo || estudo.disciplina_nome}" aberto para revisão.`
+      );
+    } catch {
+      setErroGeral(
+        "Não foi possível abrir o conteúdo deste estudo salvo. O registro pode estar corrompido."
+      );
+    }
+  }
+
+  function handleExportarEstudoSalvoPdf(estudo) {
+    setErroGeral("");
+    try {
+      const conteudo = JSON.parse(estudo.conteudo_json);
+      exportarEstudoParaPdf({
+        tipo: estudo.tipo,
+        titulo: estudo.titulo,
+        disciplinaNome:
+          estudo.disciplina_nome || conteudo?.disciplina_nome || "Disciplina",
+        disciplinaCodigo: conteudo?.disciplina_codigo || "",
+        docenteNome: conteudo?.docente_nome || "",
+        topicoFoco: estudo.topico_foco || conteudo?.topico_foco || "",
+        criadoEm: estudo.criado_em,
+        guia: conteudo,
+      });
+    } catch {
+      setErroGeral("Não foi possível exportar este estudo salvo para PDF.");
+    }
+  }
+
+  async function handleExcluirEstudoSalvo(estudo) {
+    setErroGeral("");
+    setMensagemSucesso("");
+    setExcluindoEstudoId(estudo.id);
+    try {
+      await excluirEstudoIa(estudo.id);
+      setEstudosSalvos((prev) => prev.filter((item) => item.id !== estudo.id));
+      setMensagemSucesso("Estudo removido de Meus Estudos Salvos.");
+    } catch (err) {
+      setErroGeral(
+        err?.message ||
+          "Não foi possível excluir o estudo salvo no momento."
+      );
+    } finally {
+      setExcluindoEstudoId(null);
+    }
+  }
+
   async function handleGerarGuiaSubmit(event) {
     event.preventDefault();
     setErroGeral("");
     setErrosCampos({});
     setMensagemSucesso("");
+    setErroMaterialManual("");
 
     if (!ofertaId) {
       setErrosCampos({
@@ -690,10 +1529,29 @@ export default function CompanheiroEstudosIA() {
 
     setGerandoGuia(true);
     try {
+      const partesTextoManual = [];
+      if (materialManualTexto.trim()) {
+        partesTextoManual.push(materialManualTexto.trim());
+      }
+      if (materialManualArquivo?.texto && materialManualArquivo.texto.trim()) {
+        partesTextoManual.push(
+          `--- Arquivo anexado: ${materialManualArquivo.nome} ---\n${materialManualArquivo.texto.trim()}`
+        );
+      }
+      const textoManualFinal = partesTextoManual.join("\n\n").slice(0, 50000);
+
       const payload = {
         topico_foco: formGuia.topico_foco.trim() || null,
         quantidade_questoes: Number(formGuia.quantidade_questoes || 5),
         limite_materiais_rag: Number(formGuia.limite_materiais_rag || 8),
+        material_manual_texto: textoManualFinal || null,
+        material_manual_nome:
+          materialManualArquivo?.nome ||
+          (textoManualFinal ? "Anotações manuais da aula" : null),
+        material_manual_base64: materialManualArquivo?.base64 || null,
+        material_manual_mime_type:
+          materialManualArquivo?.mimeType ||
+          (textoManualFinal ? "text/plain" : null),
       };
 
       const response = await fetch(
@@ -716,12 +1574,13 @@ export default function CompanheiroEstudosIA() {
       setGuiaRevisao(dados);
       setRespostasSimulado({});
       setSimuladoCorrigido(false);
+      setUltimoEstudoSalvoTipo("");
       setMensagemSucesso(
         abaAtiva === "RESUMO"
-          ? `Resumo ancorado gerado com ${dados.total_materiais_rag_utilizados ?? 0} material(is) da disciplina.`
+          ? `Resumo ancorado gerado com ${dados.total_materiais_rag_utilizados ?? 0} material(is) utilizado(s).`
           : `Simulado interativo gerado com ${
               Array.isArray(dados.simulado) ? dados.simulado.length : 0
-            } questão(ões) ancorada(s) nos materiais da disciplina.`
+            } questão(ões) ancorada(s) nos materiais.`
       );
     } catch {
       setErroGeral(
@@ -764,6 +1623,19 @@ export default function CompanheiroEstudosIA() {
     return mapa;
   }, [ofertas]);
 
+  const estudosSalvosFiltrados = useMemo(() => {
+    if (filtroTipoSalvo === "TODOS") {
+      return estudosSalvos;
+    }
+    return estudosSalvos.filter(
+      (item) => String(item?.tipo || "").toUpperCase() === filtroTipoSalvo
+    );
+  }, [estudosSalvos, filtroTipoSalvo]);
+
+  const possuiMaterialManual = Boolean(
+    materialManualTexto.trim() || materialManualArquivo
+  );
+
   const questoesSimulado = Array.isArray(guiaRevisao?.simulado)
     ? guiaRevisao.simulado
     : [];
@@ -794,12 +1666,19 @@ export default function CompanheiroEstudosIA() {
 
         <nav
           aria-label="Módulos do Companheiro de Estudos"
-          className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-1"
+          className="sincronif-nav-scroll inline-flex max-w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-1"
         >
           {[
             { id: "PLANO", label: "Plano Semanal" },
             { id: "RESUMO", label: "Resumo Ancorado" },
             { id: "SIMULADO", label: "Simulado Interativo" },
+            {
+              id: "SALVOS",
+              label:
+                estudosSalvos.length > 0
+                  ? `Meus Estudos Salvos (${estudosSalvos.length})`
+                  : "Meus Estudos Salvos",
+            },
           ].map((aba) => (
             <button
               key={aba.id}
@@ -1052,7 +1931,8 @@ export default function CompanheiroEstudosIA() {
                 {blocosPlano.map((bloco) => {
                   const metaDisciplina = resolverMetadadosDisciplinaBloco(
                     bloco,
-                    ofertasPorId
+                    ofertasPorId,
+                    ofertas
                   );
                   const tomDisciplina = resolverTomCorDisciplina(
                     metaDisciplina.chaveCor
@@ -1191,45 +2071,54 @@ export default function CompanheiroEstudosIA() {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-                          <div className="md:col-span-8">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                            Descrição / Foco do Bloco
+                          </label>
+                          <textarea
+                            rows={3}
+                            value={bloco.descricao}
+                            onChange={(e) =>
+                              handleBlocoFieldChange(
+                                bloco.localKey,
+                                "descricao",
+                                e.target.value
+                              )
+                            }
+                            placeholder="Plano de estudo / foco do bloco"
+                            className="w-full resize-y rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm leading-relaxed text-[var(--text-secondary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
+                          />
+                        </div>
+
+                        {bloco.motivo_agendamento && (
+                          <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                            {bloco.motivo_agendamento}
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3">
+                          <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)] cursor-pointer">
                             <input
-                              type="text"
-                              value={bloco.descricao}
+                              type="checkbox"
+                              checked={Boolean(bloco.concluido)}
                               onChange={(e) =>
                                 handleBlocoFieldChange(
                                   bloco.localKey,
-                                  "descricao",
-                                  e.target.value
+                                  "concluido",
+                                  e.target.checked
                                 )
                               }
-                              placeholder="Plano de estudo / foco do bloco"
-                              className="min-h-[38px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-secondary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
+                              className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
                             />
-                          </div>
+                            <span>Concluído</span>
+                          </label>
 
-                          <div className="flex items-center justify-between gap-2 md:col-span-4 md:justify-end">
-                            <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(bloco.concluido)}
-                                onChange={(e) =>
-                                  handleBlocoFieldChange(
-                                    bloco.localKey,
-                                    "concluido",
-                                    e.target.checked
-                                  )
-                                }
-                                className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
-                              />
-                              <span>Concluído</span>
-                            </label>
-
+                          <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => handleSalvarBlocoCamada4(bloco)}
                               disabled={salvandoBlocoKey === bloco.localKey}
-                              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-3 text-xs font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
+                              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-3.5 text-xs font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
                             >
                               {salvandoBlocoKey === bloco.localKey ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1247,18 +2136,12 @@ export default function CompanheiroEstudosIA() {
                               type="button"
                               onClick={() => handleRemoverBloco(bloco)}
                               aria-label={`Remover bloco ${bloco.titulo}`}
-                              className="inline-flex min-h-[38px] items-center justify-center rounded-lg px-2 text-[var(--text-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
+                              className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-transparent px-2.5 text-[var(--text-muted)] hover:border-[var(--color-danger)]/30 hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
                           </div>
                         </div>
-
-                        {bloco.motivo_agendamento && (
-                          <p className="text-xs text-[var(--text-muted)]">
-                            {bloco.motivo_agendamento}
-                          </p>
-                        )}
                       </div>
                     </article>
                   );
@@ -1368,6 +2251,106 @@ export default function CompanheiroEstudosIA() {
             )}
           </div>
 
+          {/* Bloco recolhível: Material da aula fornecido manualmente pelo estudante */}
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/60">
+            <button
+              type="button"
+              onClick={() => setMostrarMaterialManual((prev) => !prev)}
+              aria-expanded={mostrarMaterialManual}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]/60 rounded-xl cursor-pointer transition-colors"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Paperclip
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 text-[var(--color-primary)]"
+                />
+                <span>Adicionar material da aula manualmente (opcional)</span>
+                {possuiMaterialManual && (
+                  <span className="rounded-full bg-[var(--color-sage-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]">
+                    Anexado
+                  </span>
+                )}
+              </span>
+              {mostrarMaterialManual ? (
+                <ChevronUp className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+              )}
+            </button>
+
+            {mostrarMaterialManual && (
+              <div className="space-y-3 border-t border-[var(--border-subtle)] px-4 py-3.5">
+                <div>
+                  <label
+                    htmlFor="material-manual-texto"
+                    className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    Colar anotações, resumo da aula ou trechos de slides
+                  </label>
+                  <textarea
+                    id="material-manual-texto"
+                    rows={4}
+                    value={materialManualTexto}
+                    onChange={(e) => setMaterialManualTexto(e.target.value)}
+                    disabled={gerandoGuia}
+                    placeholder="Cole aqui anotações do caderno, trechos de slides ou pontos destacados pelo docente..."
+                    className="w-full resize-y rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <label className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer transition-colors">
+                      <Upload aria-hidden="true" className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                      <span>Anexar arquivo (.pdf, .txt, .md)</span>
+                      <input
+                        ref={inputArquivoMaterialRef}
+                        type="file"
+                        accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+                        onChange={handleAnexarArquivoMaterialManual}
+                        disabled={gerandoGuia}
+                        className="sr-only"
+                      />
+                    </label>
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      Máximo de 5 MB
+                    </span>
+                  </div>
+
+                  {materialManualArquivo && (
+                    <div className="inline-flex max-w-full items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)]">
+                      <FileText
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]"
+                      />
+                      <span className="max-w-[200px] truncate font-medium">
+                        {materialManualArquivo.nome}
+                      </span>
+                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                        ({formatarTamanhoArquivo(materialManualArquivo.tamanhoBytes)})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleRemoverArquivoMaterialManual}
+                        aria-label="Remover arquivo anexado"
+                        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                        <span>Remover</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {erroMaterialManual && (
+                  <p role="alert" className="text-xs font-medium text-[var(--color-danger)]">
+                    {erroMaterialManual}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="flex justify-end border-t border-[var(--border-subtle)] pt-4">
             <button
               type="submit"
@@ -1411,7 +2394,7 @@ export default function CompanheiroEstudosIA() {
       {abaAtiva === "RESUMO" && guiaRevisao && (
         <div className="space-y-6">
           <article className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]">
-            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
               <div>
                 <h3 className="text-base font-bold text-[var(--text-primary)]">
                   {guiaRevisao.disciplina_codigo
@@ -1421,12 +2404,43 @@ export default function CompanheiroEstudosIA() {
                 </h3>
                 <p className="text-xs text-[var(--text-muted)]">
                   Docente: {guiaRevisao.docente_nome || "—"} · Foco:{" "}
-                  {guiaRevisao.topico_foco || "Ementa completa"}
+                  {guiaRevisao.topico_foco || "Ementa completa"} ·{" "}
+                  <span className="font-mono font-semibold tabular-nums text-[var(--color-primary)]">
+                    {guiaRevisao.total_materiais_rag_utilizados ?? 0} material(is) utilizado(s)
+                  </span>
                 </p>
               </div>
-              <span className="font-mono text-xs tabular-nums text-[var(--color-primary)] font-semibold">
-                {guiaRevisao.total_materiais_rag_utilizados ?? 0} material(is) utilizado(s)
-              </span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSalvarEstudoAtual("RESUMO")}
+                  disabled={salvandoEstudoTipo === "RESUMO"}
+                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-60 cursor-pointer transition-colors"
+                >
+                  {salvandoEstudoTipo === "RESUMO" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : ultimoEstudoSalvoTipo === "RESUMO" ? (
+                    <BookmarkCheck className="h-3.5 w-3.5 text-[var(--color-success)]" />
+                  ) : (
+                    <Bookmark className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                  )}
+                  <span>
+                    {ultimoEstudoSalvoTipo === "RESUMO"
+                      ? "Salvo nos seus estudos"
+                      : "Salvar estudo"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleExportarEstudoAtualPdf("RESUMO")}
+                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer transition-colors"
+                >
+                  <Printer className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                  <span>Exportar PDF</span>
+                </button>
+              </div>
             </div>
 
             <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
@@ -1557,7 +2571,7 @@ export default function CompanheiroEstudosIA() {
             </p>
           ) : (
             <form onSubmit={handleCorrigirSimuladoSubmit} className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
                 <div>
                   <h3 className="text-base font-semibold text-[var(--text-primary)]">
                     Simulado Interativo · {guiaRevisao.disciplina_nome}
@@ -1568,12 +2582,43 @@ export default function CompanheiroEstudosIA() {
                   </p>
                 </div>
 
-                {simuladoCorrigido && (
-                  <div className="font-mono text-sm font-bold tabular-nums text-[var(--color-primary)]">
-                    Acertos objetivos: {acertosObjetivas}/
-                    {questoesObjetivas.length}
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {simuladoCorrigido && (
+                    <div className="mr-1 font-mono text-sm font-bold tabular-nums text-[var(--color-primary)]">
+                      Acertos objetivos: {acertosObjetivas}/
+                      {questoesObjetivas.length}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleSalvarEstudoAtual("SIMULADO")}
+                    disabled={salvandoEstudoTipo === "SIMULADO"}
+                    className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-60 cursor-pointer transition-colors"
+                  >
+                    {salvandoEstudoTipo === "SIMULADO" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : ultimoEstudoSalvoTipo === "SIMULADO" ? (
+                      <BookmarkCheck className="h-3.5 w-3.5 text-[var(--color-success)]" />
+                    ) : (
+                      <Bookmark className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    )}
+                    <span>
+                      {ultimoEstudoSalvoTipo === "SIMULADO"
+                        ? "Salvo nos seus estudos"
+                        : "Salvar estudo"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleExportarEstudoAtualPdf("SIMULADO")}
+                    className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer transition-colors"
+                  >
+                    <Printer className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    <span>Exportar PDF</span>
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-6">
@@ -1728,6 +2773,160 @@ export default function CompanheiroEstudosIA() {
                 )}
               </div>
             </form>
+          )}
+        </div>
+      )}
+
+      {abaAtiva === "SALVOS" && (
+        <div className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[var(--shadow-surface)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+            <div>
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                Meus Estudos Salvos
+              </h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                Reabra resumos ancorados e simulados interativos salvos para
+                revisar ou exportar em PDF.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label="Filtrar estudos salvos por tipo"
+                className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-0.5"
+              >
+                {[
+                  { id: "TODOS", label: "Todos" },
+                  { id: "RESUMO", label: "Resumos" },
+                  { id: "SIMULADO", label: "Simulados" },
+                ].map((filtro) => (
+                  <button
+                    key={filtro.id}
+                    type="button"
+                    onClick={() => setFiltroTipoSalvo(filtro.id)}
+                    aria-pressed={filtroTipoSalvo === filtro.id}
+                    className={`min-h-[32px] whitespace-nowrap rounded-md px-2.5 text-xs font-semibold cursor-pointer transition-colors ${
+                      filtroTipoSalvo === filtro.id
+                        ? "bg-[var(--bg-surface)] text-[var(--color-primary)] shadow-2xs"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {filtro.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={recarregarEstudosSalvos}
+                disabled={carregandoEstudosSalvos}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-60 cursor-pointer"
+              >
+                <RotateCcw
+                  className={`h-3.5 w-3.5 ${carregandoEstudosSalvos ? "animate-spin" : ""}`}
+                />
+                <span>Atualizar</span>
+              </button>
+            </div>
+          </div>
+
+          {carregandoEstudosSalvos ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((item) => (
+                <div
+                  key={item}
+                  className="h-20 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]"
+                />
+              ))}
+            </div>
+          ) : estudosSalvosFiltrados.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[var(--border-subtle)] py-10 px-4 text-center">
+              <p className="text-sm text-[var(--text-muted)]">
+                {estudosSalvos.length === 0
+                  ? "Você ainda não salvou nenhum resumo ou simulado. Gere um estudo nas abas ao lado e clique em \"Salvar estudo\"."
+                  : "Nenhum estudo salvo encontrado para o filtro selecionado."}
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {estudosSalvosFiltrados.map((estudo) => {
+                const ehSimulado =
+                  String(estudo.tipo || "").toUpperCase() === "SIMULADO";
+                return (
+                  <li
+                    key={estudo.id}
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/50 p-4 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold leading-none ${
+                            ehSimulado
+                              ? "sincronif-classroom-badge"
+                              : "bg-[var(--color-sage-soft)] text-[var(--color-primary)] border border-[var(--border-strong)]"
+                          }`}
+                        >
+                          {ehSimulado ? "Simulado" : "Resumo"}
+                        </span>
+                        {estudo.disciplina_nome && (
+                          <span className="font-semibold text-[var(--text-primary)]">
+                            {estudo.disciplina_nome}
+                          </span>
+                        )}
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                          {formatarDataHoraCurtaPtBr(estudo.criado_em)}
+                        </span>
+                      </div>
+
+                      <h4 className="truncate text-sm font-bold text-[var(--text-primary)]">
+                        {estudo.titulo}
+                      </h4>
+
+                      {estudo.topico_foco && (
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          Tópico: {estudo.topico_foco}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleAbrirEstudoSalvo(estudo)}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] cursor-pointer transition-colors"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        <span>Abrir para revisar</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleExportarEstudoSalvoPdf(estudo)}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer transition-colors"
+                      >
+                        <Printer className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                        <span>Exportar PDF</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleExcluirEstudoSalvo(estudo)}
+                        disabled={excluindoEstudoId === estudo.id}
+                        aria-label={`Excluir estudo salvo ${estudo.titulo}`}
+                        className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-transparent px-2.5 text-[var(--text-muted)] hover:border-[var(--color-danger)]/30 hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] disabled:opacity-50 cursor-pointer transition-colors"
+                      >
+                        {excluindoEstudoId === estudo.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
       )}
