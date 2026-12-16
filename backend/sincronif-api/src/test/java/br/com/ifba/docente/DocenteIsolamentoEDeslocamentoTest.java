@@ -962,7 +962,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         sabadoPassado.setId(301L);
         sabadoPassado.setModalidadeId(10L);
         sabadoPassado.setDataSabado(dataSabadoPassado);
-        sabadoPassado.setDiaReferencia(DiaSemanaEnum.QUARTA);
+        sabadoPassado.setDiaSemanaReferencia(DiaSemanaEnum.QUARTA);
 
         DiaCalendarioBase diaSabadoPassado = new DiaCalendarioBase();
         diaSabadoPassado.setId(302L);
@@ -975,7 +975,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         sabadoFuturo.setId(303L);
         sabadoFuturo.setModalidadeId(10L);
         sabadoFuturo.setDataSabado(mesFuturoBase.withDayOfMonth(20));
-        sabadoFuturo.setDiaReferencia(DiaSemanaEnum.SEXTA);
+        sabadoFuturo.setDiaSemanaReferencia(DiaSemanaEnum.SEXTA);
 
         when(usuarioRepository.findById(10L)).thenReturn(Optional.of(jonatas));
         when(perfilDocenteRepository.findByUsuarioId(10L)).thenReturn(Optional.of(perfilJonatas));
