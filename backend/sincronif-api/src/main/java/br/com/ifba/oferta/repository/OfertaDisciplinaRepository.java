@@ -4,6 +4,8 @@ import br.com.ifba.oferta.entity.OfertaDisciplina;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -29,6 +31,14 @@ public interface OfertaDisciplinaRepository extends JpaRepository<OfertaDiscipli
 
     List<OfertaDisciplina> findByDocenteResponsavelIdOrDocenteApoioId(
             Long docenteResponsavelId, Long docenteApoioId);
+
+    @Query("""
+            SELECT o
+            FROM OfertaDisciplina o
+            WHERE o.ativa = true
+              AND (o.docenteResponsavelId = :docenteId OR o.docenteApoioId = :docenteId)
+            """)
+    List<OfertaDisciplina> findAtivasPorDocente(@Param("docenteId") Long docenteId);
 
     boolean existsByDiarioSuapIgnoreCase(String diarioSuap);
 

@@ -10,6 +10,10 @@ import br.com.ifba.curso.entity.Curso;
 import br.com.ifba.curso.repository.CursoRepository;
 import br.com.ifba.disciplina.entity.Disciplina;
 import br.com.ifba.disciplina.repository.DisciplinaRepository;
+import br.com.ifba.docente.entity.DocenteCurso;
+import br.com.ifba.docente.entity.PerfilDocente;
+import br.com.ifba.docente.repository.DocenteCursoRepository;
+import br.com.ifba.docente.repository.PerfilDocenteRepository;
 import br.com.ifba.estudante.entity.PerfilEstudante;
 import br.com.ifba.estudante.repository.PerfilEstudanteRepository;
 import br.com.ifba.evento.entity.EventoAcademico;
@@ -76,6 +80,10 @@ class MinhaAgendaServiceTest {
     private UsuarioRepository usuarioRepository;
     @Mock
     private PerfilEstudanteRepository perfilEstudanteRepository;
+    @Mock
+    private PerfilDocenteRepository perfilDocenteRepository;
+    @Mock
+    private DocenteCursoRepository docenteCursoRepository;
     @Mock
     private MatriculaRepository matriculaRepository;
     @Mock
@@ -351,10 +359,10 @@ class MinhaAgendaServiceTest {
     }
 
     @Test
-    @DisplayName("Docente mantém comportamento geral com filtro opcional por curso sem restrição de matrículas")
-    void deveManterComportamentoGeralParaDocente() {
+    @DisplayName("Super Admin mantém comportamento geral com filtro opcional por curso sem restrição de matrículas")
+    void deveManterComportamentoGeralParaSuperAdmin() {
         final Long usuarioId = 70L;
-        final Usuario docente = criarUsuario(usuarioId, PapelUsuarioEnum.DOCENTE);
+        final Usuario superAdmin = criarUsuario(usuarioId, PapelUsuarioEnum.SUPER_ADMIN);
 
         final EventoAcademico eventoAds = criarEventoAcademico(
                 21L, "Evento ADS", LocalDate.of(2026, 12, 14),
@@ -365,7 +373,7 @@ class MinhaAgendaServiceTest {
                 CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_CURSO,
                 cursoMind.getId(), null);
 
-        when(usuarioRepository.findById(usuarioId)).thenReturn(Optional.of(docente));
+        when(usuarioRepository.findById(usuarioId)).thenReturn(Optional.of(superAdmin));
         when(cursoRepository.findAll()).thenReturn(List.of(cursoAds, cursoMind));
         when(faixaHorarioCampusRepository.findAll()).thenReturn(List.of());
         when(diaCalendarioBaseRepository.findAll()).thenReturn(List.of());
@@ -385,6 +393,138 @@ class MinhaAgendaServiceTest {
         assertEquals(2, resposta.eventos().size());
         verify(perfilEstudanteRepository, never()).findByUsuarioId(any());
         verify(matriculaRepository, never()).findByPerfilEstudanteIdAndStatus(any(), any());
+    }
+
+    @Test
+    @DisplayName("Docente vê na Minha Agenda apenas suas sessões, eventos das suas ofertas/criados por ele, calendário institucional deduplicado da modalidade de seus cursos e seus eventos pessoais")
+    void deveIsolarEstritamenteMinhaAgendaDoDocente() {
+        final Long usuarioDocenteId = 71L;
+        final Long perfilDocenteId = 710L;
+        final Long ofertaPrg04Id = 3001L;
+        final Long ofertaOutroProfId = 3002L;
+
+        final Usuario docente = criarUsuario(usuarioDocenteId, PapelUsuarioEnum.DOCENTE);
+        final PerfilDocente perfilDocente = new PerfilDocente();
+        perfilDocente.setId(perfilDocenteId);
+        perfilDocente.setUsuarioId(usuarioDocenteId);
+        perfilDocente.setAtivo(Boolean.TRUE);
+
+        final DocenteCurso vinculoAds = new DocenteCurso();
+        vinculoAds.setId(1L);
+        vinculoAds.setPerfilDocenteId(perfilDocenteId);
+        vinculoAds.setCursoId(cursoAds.getId());
+        vinculoAds.setAtivo(Boolean.TRUE);
+
+        final OfertaDisciplina ofertaPrg04 = new OfertaDisciplina();
+        ofertaPrg04.setId(ofertaPrg04Id);
+        ofertaPrg04.setCursoId(cursoAds.getId());
+        ofertaPrg04.setDisciplinaId(901L);
+        ofertaPrg04.setDocenteResponsavelId(perfilDocenteId);
+        ofertaPrg04.setAtiva(Boolean.TRUE);
+
+        final Disciplina disciplinaPrg04 = new Disciplina();
+        disciplinaPrg04.setId(901L);
+        disciplinaPrg04.setSigla("PRG04");
+        disciplinaPrg04.setNome("Programação Web");
+
+        final SessaoAula minhaSessao = new SessaoAula();
+        minhaSessao.setId(401L);
+        minhaSessao.setCursoId(cursoAds.getId());
+        minhaSessao.setOfertaDisciplinaId(ofertaPrg04Id);
+        minhaSessao.setDocenteEfetivoId(perfilDocenteId);
+        minhaSessao.setFaixaHorarioId(faixaNoite1.getId());
+        minhaSessao.setDataAula(LocalDate.of(2026, 12, 16));
+        minhaSessao.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        final EventoAcademico minhaProva = criarEventoAcademico(
+                501L, "Prova PRG04", LocalDate.of(2026, 12, 17),
+                CamadaEventoEnum.DISCIPLINA, TipoEventoAcademicoEnum.PROVA_PRESENCIAL,
+                cursoAds.getId(), ofertaPrg04Id);
+        minhaProva.setCriadoPorUsuarioId(usuarioDocenteId);
+
+        final EventoAcademico provaOutroProfAds = criarEventoAcademico(
+                502L, "Prova SGT04 (Outro Docente)", LocalDate.of(2026, 12, 17),
+                CamadaEventoEnum.DISCIPLINA, TipoEventoAcademicoEnum.PROVA_PRESENCIAL,
+                cursoAds.getId(), ofertaOutroProfId);
+        provaOutroProfAds.setCriadoPorUsuarioId(999L);
+
+        final EventoAcademico eventoMind = criarEventoAcademico(
+                503L, "Evento MIND", LocalDate.of(2026, 12, 18),
+                CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_CURSO,
+                cursoMind.getId(), null);
+        eventoMind.setCriadoPorUsuarioId(999L);
+
+        // Dois sábados letivos na mesma data (devem ser deduplicados para 1 só)
+        final DiaCalendarioBase sabado1 = new DiaCalendarioBase();
+        sabado1.setId(601L);
+        sabado1.setModalidadeId(cursoAds.getModalidadeId());
+        sabado1.setDataReferencia(LocalDate.of(2026, 12, 19));
+        sabado1.setTipoDia(TipoDiaCalendarioEnum.SABADO_LETIVO);
+        sabado1.setTitulo("Sábado Letivo");
+
+        final DiaCalendarioBase sabadoDuplicado = new DiaCalendarioBase();
+        sabadoDuplicado.setId(602L);
+        sabadoDuplicado.setModalidadeId(cursoAds.getModalidadeId());
+        sabadoDuplicado.setDataReferencia(LocalDate.of(2026, 12, 19));
+        sabadoDuplicado.setTipoDia(TipoDiaCalendarioEnum.SABADO_LETIVO);
+        sabadoDuplicado.setTitulo("Sábado Letivo Duplicado");
+
+        final DiaCalendarioBase diaMindModalidade = new DiaCalendarioBase();
+        diaMindModalidade.setId(603L);
+        diaMindModalidade.setModalidadeId(cursoMind.getModalidadeId());
+        diaMindModalidade.setDataReferencia(LocalDate.of(2026, 12, 20));
+        diaMindModalidade.setTipoDia(TipoDiaCalendarioEnum.CONSELHO_CLASSE);
+        diaMindModalidade.setTitulo("Conselho MIND");
+
+        final EventoPessoal pessoalDocente = new EventoPessoal();
+        pessoalDocente.setId(701L);
+        pessoalDocente.setUsuarioId(usuarioDocenteId);
+        pessoalDocente.setCategoria(CategoriaEventoPessoalEnum.COMPROMISSO_GERAL);
+        pessoalDocente.setTitulo("Reunião NDE");
+        pessoalDocente.setDataEvento(LocalDate.of(2026, 12, 16));
+        pessoalDocente.setConcluido(Boolean.FALSE);
+        pessoalDocente.setEditavel(Boolean.TRUE);
+
+        when(usuarioRepository.findById(usuarioDocenteId)).thenReturn(Optional.of(docente));
+        when(cursoRepository.findAll()).thenReturn(List.of(cursoAds, cursoMind));
+        when(faixaHorarioCampusRepository.findAll()).thenReturn(List.of(faixaNoite1));
+        when(perfilDocenteRepository.findByUsuarioId(usuarioDocenteId)).thenReturn(Optional.of(perfilDocente));
+        when(docenteCursoRepository.findByPerfilDocenteIdAndAtivoTrue(perfilDocenteId)).thenReturn(List.of(vinculoAds));
+        when(ofertaDisciplinaRepository.findAtivasPorDocente(perfilDocenteId)).thenReturn(List.of(ofertaPrg04));
+        when(diaCalendarioBaseRepository.findAll()).thenReturn(List.of(sabado1, sabadoDuplicado, diaMindModalidade));
+        when(eventoAcademicoRepository.findByDataEventoBetweenAndExcluidoEmIsNull(any(), any()))
+                .thenReturn(List.of(minhaProva, provaOutroProfAds, eventoMind));
+        when(sessaoAulaRepository.findByDocenteEfetivoIdAndDataAulaBetweenAndExcluidoEmIsNull(
+                eq(perfilDocenteId), any(), any())).thenReturn(List.of(minhaSessao));
+        when(sessaoAulaRepository.findByOfertaDisciplinaIdInAndDataAulaBetweenAndExcluidoEmIsNull(
+                eq(Set.of(ofertaPrg04Id)), any(), any())).thenReturn(List.of(minhaSessao));
+        when(ofertaDisciplinaRepository.findAllById(Set.of(ofertaPrg04Id))).thenReturn(List.of(ofertaPrg04));
+        when(disciplinaRepository.findAllById(Set.of(901L))).thenReturn(List.of(disciplinaPrg04));
+        when(eventoPessoalRepository.findByUsuarioIdAndDataEventoBetweenOrderByDataEventoAscHoraInicioAsc(
+                eq(usuarioDocenteId), any(), any())).thenReturn(List.of(pessoalDocente));
+
+        final MinhaAgendaMesResponseDto resposta = minhaAgendaService.consultarMinhaAgendaMes(
+                usuarioDocenteId, 2026, 12, null);
+
+        assertEquals(1, resposta.cursosDisponiveis().size(), "Docente de ADS deve ver apenas ADS");
+        assertEquals("ADS", resposta.cursosDisponiveis().get(0).sigla());
+
+        final Set<String> ids = resposta.eventos().stream()
+                .map(MinhaAgendaEventoDto::id)
+                .collect(java.util.stream.Collectors.toSet());
+
+        assertTrue(ids.contains("sessao-401"), "Deve conter a própria sessão PRG04");
+        assertTrue(ids.contains("evento-501"), "Deve conter a própria prova PRG04");
+        assertTrue(ids.contains("calendario-601"), "Deve conter Sábado Letivo único da modalidade ADS");
+        assertTrue(ids.contains("pessoal-701"), "Deve conter evento pessoal do docente");
+
+        assertFalse(ids.contains("evento-502"), "Não deve conter prova de outro professor na Minha Agenda");
+        assertFalse(ids.contains("evento-503"), "Não deve conter evento de MIND");
+        assertFalse(ids.contains("calendario-602"), "Não deve duplicar Sábado Letivo");
+        assertFalse(ids.contains("calendario-603"), "Não deve conter dia institucional de outra modalidade");
+        assertEquals(4, ids.size());
+
+        verify(classroomAtividadeRepository, never()).listarComDataEntregaPorUsuarioNoPeriodo(any(), any(), any());
     }
 
     @Test

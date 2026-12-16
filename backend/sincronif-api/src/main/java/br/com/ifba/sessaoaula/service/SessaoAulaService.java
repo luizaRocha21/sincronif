@@ -1,30 +1,42 @@
 package br.com.ifba.sessaoaula.service;
 
 import br.com.ifba.curso.repository.CursoRepository;
+import br.com.ifba.docente.entity.PerfilDocente;
 import br.com.ifba.docente.repository.PerfilDocenteRepository;
 import br.com.ifba.faixahorario.repository.FaixaHorarioCampusRepository;
+import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
 import br.com.ifba.infrastructure.enums.StatusSessaoAulaEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.security.AuthContextHolder;
+import br.com.ifba.oferta.entity.OfertaDisciplina;
 import br.com.ifba.oferta.repository.HorarioOfertaRepository;
 import br.com.ifba.oferta.repository.OfertaDisciplinaRepository;
 import br.com.ifba.sessaoaula.entity.AlertaDeslocamento;
 import br.com.ifba.sessaoaula.entity.SessaoAula;
 import br.com.ifba.sessaoaula.repository.SessaoAulaRepository;
+import br.com.ifba.usuario.entity.Usuario;
+import br.com.ifba.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
- * Implementação do serviço de regras de negócio de SessaoAula com soft delete (excluidoEm)
- * e alteração de status com recálculo em cascata RF12 (padrão PRG04).
+ * Implementação do serviço de regras de negócio de SessaoAula com soft delete (excluidoEm),
+ * isolamento estrito para o perfil DOCENTE e alteração de status com recálculo em cascata RF12 (padrão PRG04).
  *
  * @author Equipe SincronIF
  */
@@ -52,12 +64,18 @@ public class SessaoAulaService implements SessaoAulaIService {
     private final HorarioOfertaRepository horarioOfertaRepository;
     private final FaixaHorarioCampusRepository faixaHorarioCampusRepository;
     private final PerfilDocenteRepository perfilDocenteRepository;
+    private final UsuarioRepository usuarioRepository;
 
     @Override
     @Transactional(readOnly = true)
     public Page<SessaoAula> findAll(Pageable pageable) {
         log.info("Listando sessões de aula ativas paginadas: pagina={}, tamanho={}",
                 pageable.getPageNumber(), pageable.getPageSize());
+        Optional<EscopoDocenteSessoes> escopoOpt = resolverEscopoDocenteAutenticado();
+        if (escopoOpt.isPresent()) {
+            List<SessaoAula> todas = sessaoAulaRepository.findByExcluidoEmIsNull(Pageable.unpaged()).getContent();
+            return filtrarEPaginarParaDocente(todas, escopoOpt.get(), pageable);
+        }
         return sessaoAulaRepository.findByExcluidoEmIsNull(pageable);
     }
 
@@ -66,6 +84,13 @@ public class SessaoAulaService implements SessaoAulaIService {
     public Page<SessaoAula> findByCursoId(Long cursoId, Pageable pageable) {
         if (cursoId == null || !cursoRepository.existsById(cursoId)) {
             throw new BusinessException("Curso não encontrado para o id: " + cursoId);
+        }
+        Optional<EscopoDocenteSessoes> escopoOpt = resolverEscopoDocenteAutenticado();
+        if (escopoOpt.isPresent()) {
+            List<SessaoAula> doCurso = sessaoAulaRepository
+                    .findByCursoIdAndExcluidoEmIsNull(cursoId, Pageable.unpaged())
+                    .getContent();
+            return filtrarEPaginarParaDocente(doCurso, escopoOpt.get(), pageable);
         }
         return sessaoAulaRepository.findByCursoIdAndExcluidoEmIsNull(cursoId, pageable);
     }
@@ -77,21 +102,38 @@ public class SessaoAulaService implements SessaoAulaIService {
             throw new BusinessException(
                     "Oferta de disciplina não encontrada para o id: " + ofertaDisciplinaId);
         }
+        Optional<EscopoDocenteSessoes> escopoOpt = resolverEscopoDocenteAutenticado();
+        if (escopoOpt.isPresent()) {
+            List<SessaoAula> daOferta = sessaoAulaRepository
+                    .findByOfertaDisciplinaIdAndExcluidoEmIsNull(ofertaDisciplinaId, Pageable.unpaged())
+                    .getContent();
+            return filtrarEPaginarParaDocente(daOferta, escopoOpt.get(), pageable);
+        }
         return sessaoAulaRepository.findByOfertaDisciplinaIdAndExcluidoEmIsNull(ofertaDisciplinaId, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<SessaoAula> findByDataAula(LocalDate dataAula, Pageable pageable) {
+        Optional<EscopoDocenteSessoes> escopoOpt = resolverEscopoDocenteAutenticado();
+        if (escopoOpt.isPresent()) {
+            List<SessaoAula> doDia = sessaoAulaRepository.findByDataAulaAndExcluidoEmIsNull(dataAula);
+            return filtrarEPaginarParaDocente(doDia, escopoOpt.get(), pageable);
+        }
         return sessaoAulaRepository.findByDataAulaAndExcluidoEmIsNull(dataAula, pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public SessaoAula findById(Long id) {
-        return sessaoAulaRepository.findByIdAndExcluidoEmIsNull(id)
+        SessaoAula sessao = sessaoAulaRepository.findByIdAndExcluidoEmIsNull(id)
                 .orElseThrow(() -> new BusinessException(
                         "Sessão de aula não encontrada para o id: " + id));
+        Optional<EscopoDocenteSessoes> escopoOpt = resolverEscopoDocenteAutenticado();
+        if (escopoOpt.isPresent() && !escopoOpt.get().pertenceAoDocente(sessao)) {
+            throw new BusinessException("Acesso negado: esta sessão de aula não pertence ao docente autenticado.");
+        }
+        return sessao;
     }
 
     @Override
@@ -99,6 +141,11 @@ public class SessaoAulaService implements SessaoAulaIService {
     public SessaoAula save(SessaoAula sessaoAula) {
         normalizarCampos(sessaoAula);
         validarRegrasNegocio(sessaoAula, false);
+        Optional<EscopoDocenteSessoes> escopoOpt = resolverEscopoDocenteAutenticado();
+        if (escopoOpt.isPresent() && !escopoOpt.get().pertenceAoDocente(sessaoAula)) {
+            throw new BusinessException(
+                    "Acesso negado: o docente só pode cadastrar sessões de aula nas suas próprias ofertas.");
+        }
         sessaoAula.setExcluidoEm(null);
 
         log.info("Salvando nova sessão de aula ofertaId={} data={} faixaId={}",
@@ -117,6 +164,14 @@ public class SessaoAulaService implements SessaoAulaIService {
         SessaoAula existente = sessaoAulaRepository.findByIdAndExcluidoEmIsNull(sessaoAula.getId())
                 .orElseThrow(() -> new BusinessException(
                         "Sessão de aula não encontrada para o id: " + sessaoAula.getId()));
+
+        Optional<EscopoDocenteSessoes> escopoOpt = resolverEscopoDocenteAutenticado();
+        if (escopoOpt.isPresent()
+                && (!escopoOpt.get().pertenceAoDocente(existente)
+                || !escopoOpt.get().pertenceAoDocente(sessaoAula))) {
+            throw new BusinessException(
+                    "Acesso negado: o docente só pode atualizar suas próprias sessões de aula.");
+        }
 
         LocalDate dataAnterior = existente.getDataAula();
         normalizarCampos(sessaoAula);
@@ -144,6 +199,12 @@ public class SessaoAulaService implements SessaoAulaIService {
         SessaoAula existente = sessaoAulaRepository.findByIdAndExcluidoEmIsNull(id)
                 .orElseThrow(() -> new BusinessException(
                         "Sessão de aula não encontrada para o id: " + id));
+
+        Optional<EscopoDocenteSessoes> escopoOpt = resolverEscopoDocenteAutenticado();
+        if (escopoOpt.isPresent() && !escopoOpt.get().pertenceAoDocente(existente)) {
+            throw new BusinessException(
+                    "Acesso negado: o docente só pode excluir suas próprias sessões de aula.");
+        }
 
         existente.setExcluidoEm(OffsetDateTime.now());
         sessaoAulaRepository.save(existente);
@@ -177,6 +238,12 @@ public class SessaoAulaService implements SessaoAulaIService {
                 .orElseThrow(() -> new BusinessException(
                         "Sessão de aula não encontrada para o id: " + id));
 
+        Optional<EscopoDocenteSessoes> escopoOpt = resolverEscopoDocenteAutenticado();
+        if (escopoOpt.isPresent() && !escopoOpt.get().pertenceAoDocente(sessao)) {
+            throw new BusinessException(
+                    "Acesso negado: o docente só pode alterar o status das suas próprias sessões de aula.");
+        }
+
         StatusSessaoAulaEnum statusAnterior = sessao.getStatus();
         String comentarioLimpo = comentarioDocente != null ? comentarioDocente.trim() : null;
 
@@ -206,6 +273,65 @@ public class SessaoAulaService implements SessaoAulaIService {
                 deveRecalcularCascata,
                 alertasAtualizados
         );
+    }
+
+    private Optional<EscopoDocenteSessoes> resolverEscopoDocenteAutenticado() {
+        Long usuarioId = AuthContextHolder.getUsuarioId();
+        if (usuarioId == null) {
+            return Optional.empty();
+        }
+        Optional<Usuario> usuarioOpt = usuarioRepository.findById(usuarioId)
+                .filter(u -> Boolean.TRUE.equals(u.getAtivo()));
+        if (usuarioOpt.isEmpty() || usuarioOpt.get().getPapelPrincipal() != PapelUsuarioEnum.DOCENTE) {
+            return Optional.empty();
+        }
+        Optional<PerfilDocente> perfilOpt = perfilDocenteRepository.findByUsuarioId(usuarioId)
+                .filter(p -> Boolean.TRUE.equals(p.getAtivo()));
+        if (perfilOpt.isEmpty()) {
+            return Optional.of(new EscopoDocenteSessoes(null, Set.of()));
+        }
+        Long perfilDocenteId = perfilOpt.get().getId();
+        Set<Long> ofertasIds = ofertaDisciplinaRepository.findAtivasPorDocente(perfilDocenteId).stream()
+                .map(OfertaDisciplina::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return Optional.of(new EscopoDocenteSessoes(perfilDocenteId, ofertasIds));
+    }
+
+    private Page<SessaoAula> filtrarEPaginarParaDocente(
+            List<SessaoAula> sessoes, EscopoDocenteSessoes escopo, Pageable pageable) {
+        if (sessoes == null || sessoes.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        List<SessaoAula> filtradas = sessoes.stream()
+                .filter(escopo::pertenceAoDocente)
+                .sorted(Comparator
+                        .comparing(SessaoAula::getDataAula, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(SessaoAula::getFaixaHorarioId, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(SessaoAula::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        if (filtradas.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        if (pageable == null || pageable.isUnpaged()) {
+            return new PageImpl<>(filtradas, Pageable.unpaged(), filtradas.size());
+        }
+        int inicio = (int) Math.min(pageable.getOffset(), filtradas.size());
+        int fim = Math.min(inicio + pageable.getPageSize(), filtradas.size());
+        return new PageImpl<>(filtradas.subList(inicio, fim), pageable, filtradas.size());
+    }
+
+    private record EscopoDocenteSessoes(Long perfilDocenteId, Set<Long> ofertasAtivasIds) {
+        boolean pertenceAoDocente(SessaoAula sessao) {
+            if (sessao == null || perfilDocenteId == null) {
+                return false;
+            }
+            if (perfilDocenteId.equals(sessao.getDocenteEfetivoId())) {
+                return true;
+            }
+            return sessao.getOfertaDisciplinaId() != null
+                    && ofertasAtivasIds.contains(sessao.getOfertaDisciplinaId());
+        }
     }
 
     private void normalizarCampos(SessaoAula sessao) {

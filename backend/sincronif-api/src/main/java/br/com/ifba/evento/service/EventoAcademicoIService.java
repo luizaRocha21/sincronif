@@ -39,4 +39,6 @@ public interface EventoAcademicoIService {
 
     ExtensaoProvaResultado estenderProva(
             Long id, Integer minutosExtensao, String justificativa, Long usuarioAutenticadoId);
+
+    java.util.Set<Long> resolverOfertasDoDocenteAutenticado();
 }

@@ -12,6 +12,7 @@ import br.com.ifba.evento.service.EventoAcademicoIService;
 import br.com.ifba.evento.service.ExtensaoProvaResultado;
 import br.com.ifba.infrastructure.enums.CamadaEventoEnum;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.infrastructure.security.AuthContextHolder;
 import br.com.ifba.infrastructure.security.JwtService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -93,7 +94,10 @@ public class EventoAcademicoController {
             eventosPage = eventoAcademicoService.findAll(pageable);
         }
 
-        Page<EventoAcademicoGetResponseDto> page = eventosPage.map(this::toGetResponseDto);
+        java.util.Set<Long> ofertasDocenteIds = eventoAcademicoService.resolverOfertasDoDocenteAutenticado();
+        Long usuarioId = AuthContextHolder.getUsuarioId();
+        Page<EventoAcademicoGetResponseDto> page = eventosPage
+                .map(evento -> toGetResponseDto(evento, usuarioId, ofertasDocenteIds));
         return ResponseEntity.status(HttpStatus.OK).body(page);
     }
 
@@ -117,9 +121,11 @@ public class EventoAcademicoController {
             @RequestParam(name = "dataFim", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
             Pageable pageable) {
+        java.util.Set<Long> ofertasDocenteIds = eventoAcademicoService.resolverOfertasDoDocenteAutenticado();
+        Long usuarioId = AuthContextHolder.getUsuarioId();
         Page<EventoAcademicoGetResponseDto> page = eventoAcademicoService
                 .findCamada2B(cursoId, dataInicio, dataFim, pageable)
-                .map(this::toGetResponseDto);
+                .map(evento -> toGetResponseDto(evento, usuarioId, ofertasDocenteIds));
         return ResponseEntity.status(HttpStatus.OK).body(page);
     }
 
@@ -253,8 +259,20 @@ public class EventoAcademicoController {
     }
 
     private EventoAcademicoGetResponseDto toGetResponseDto(EventoAcademico evento) {
+        java.util.Set<Long> ofertasDocenteIds = eventoAcademicoService.resolverOfertasDoDocenteAutenticado();
+        return toGetResponseDto(evento, AuthContextHolder.getUsuarioId(), ofertasDocenteIds);
+    }
+
+    private EventoAcademicoGetResponseDto toGetResponseDto(
+            EventoAcademico evento, Long usuarioAutenticadoId, java.util.Set<Long> ofertasDocenteIds) {
         EventoAcademicoGetResponseDto dto = objectMapperUtil.map(evento, EventoAcademicoGetResponseDto.class);
         dto.setPropagadoCamada2b(evento.propagaParaCamada2B());
+        boolean minhaDisciplina = (evento.getOfertaDisciplinaId() != null
+                && ofertasDocenteIds != null
+                && ofertasDocenteIds.contains(evento.getOfertaDisciplinaId()))
+                || (usuarioAutenticadoId != null
+                && usuarioAutenticadoId.equals(evento.getCriadoPorUsuarioId()));
+        dto.setEhMinhaDisciplina(minhaDisciplina);
         return dto;
     }
 

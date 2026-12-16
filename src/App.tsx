@@ -13,6 +13,7 @@ import ImportadorPrintSuap from "./components/ImportadorPrintSuap.jsx";
 import AgendaPessoalCamada4 from "./components/AgendaPessoalCamada4.jsx";
 import GoogleClassroomEstudante from "./components/GoogleClassroomEstudante.jsx";
 import CompanheiroEstudosIA from "./components/CompanheiroEstudosIA.jsx";
+import GestaoTurmasMateriaisDocente from "./components/GestaoTurmasMateriaisDocente.jsx";
 import ModuloGestaoDA from "./components/ModuloGestaoDA.jsx";
 import CentralMediacaoDocente from "./components/CentralMediacaoDocente.jsx";
 import CalendarioQuatroCamadas from "./components/CalendarioQuatroCamadas.jsx";
@@ -317,6 +318,7 @@ function SincronIfRouter() {
 
         <CalendarioQuatroCamadas
           key={chaveAtualizacao}
+          modoDocente={papelPrincipal === "DOCENTE"}
           onNovoEvento={handleNovoEventoCalendario}
           onSelecionarEvento={handleSelecionarEventoCalendario}
           onAbrirVisibilidadeCruzada={handleAbrirVisibilidadeCruzada}
@@ -511,14 +513,14 @@ function SincronIfRouter() {
                   : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
               }`}
             >
-              Materiais &amp; Classroom
+              Turmas &amp; Materiais
             </button>
           </div>
 
           {subAbaClassroom === "calendario" ? (
             renderizarBlocoCalendarioCompleto()
           ) : (
-            <CompanheiroEstudosIA />
+            <GestaoTurmasMateriaisDocente />
           )}
         </div>
       )}

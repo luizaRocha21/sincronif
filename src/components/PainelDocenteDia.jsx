@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  Bus,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Laptop,
+  Loader2,
+  MapPin,
   RefreshCw,
   ShieldCheck,
   Users,
@@ -13,18 +18,14 @@ import {
 import {
   alterarStatusSessaoAula,
   listarAlertasDeslocamento,
+  listarAlunosHorariosSessaoDocente,
   listarCursos,
   listarDisciplinas,
   listarFaixasHorario,
+  listarMinhasOfertasDisciplina,
   listarOfertasDisciplina,
   listarSessoesAula,
 } from "../services/api.js";
-
-const FILTROS_CURSO = [
-  { id: "TODOS", rotulo: "Todos os Cursos" },
-  { id: "ADS", rotulo: "ADS" },
-  { id: "MIND", rotulo: "MIND" },
-];
 
 const ROTULOS_STATUS = {
   PENDENTE: { texto: "Pendente", classe: "text-[var(--text-primary)]", ponto: "bg-[var(--color-warning)]" },
@@ -53,11 +54,21 @@ function formatarHoraCurta(valor) {
   return String(valor).slice(0, 5);
 }
 
+function extrairLista(resposta) {
+  if (Array.isArray(resposta)) {
+    return resposta;
+  }
+  if (Array.isArray(resposta?.content)) {
+    return resposta.content;
+  }
+  return [];
+}
+
 /**
- * Painel operacional diário do docente (multi-curso ADS / MIND).
- * Inclui filtro superior, Card de Ação Imediata com selo anônimo LGPD de Aula Única
- * e menor embarque, comentário docente, botões 1-clique [Confirmar], [Negar], [Assíncrona]
- * e grid "Minhas Turmas".
+ * Painel operacional diário do docente.
+ * Exibe exclusivamente as sessões e ofertas vinculadas ao professor autenticado,
+ * com métricas em tempo real de deslocamento dos estudantes, botão expansível
+ * de horários individuais por sessão e ações 1-clique [Confirmar], [Negar], [Assíncrona].
  */
 export default function PainelDocenteDia() {
   const [filtroCurso, setFiltroCurso] = useState("TODOS");
@@ -76,6 +87,12 @@ export default function PainelDocenteDia() {
   const [sessoes, setSessoes] = useState([]);
   const [alertas, setAlertas] = useState([]);
 
+  // Estado para expansão de horários dos alunos por sessão
+  const [sessoesExpandidas, setSessoesExpandidas] = useState({});
+  const [detalhesAlunosPorSessao, setDetalhesAlunosPorSessao] = useState({});
+  const [carregandoAlunosPorSessao, setCarregandoAlunosPorSessao] = useState({});
+  const [erroAlunosPorSessao, setErroAlunosPorSessao] = useState({});
+
   const carregarDadosDia = useCallback(async () => {
     setCarregando(true);
     setErroCarga("");
@@ -91,18 +108,23 @@ export default function PainelDocenteDia() {
         listarCursos({ size: 50 }),
         listarDisciplinas({ size: 100 }),
         listarFaixasHorario({ size: 50 }),
-        listarOfertasDisciplina({ size: 100 }),
+        listarMinhasOfertasDisciplina().catch(() =>
+          listarOfertasDisciplina({ size: 100 })
+        ),
         listarSessoesAula({ dataAula: dataReferencia, size: 100 }),
         listarAlertasDeslocamento({ dataReferencia, size: 100 }),
       ]);
 
-      setCursos(Array.isArray(cursosResp?.content) ? cursosResp.content : []);
-      setDisciplinas(Array.isArray(disciplinasResp?.content) ? disciplinasResp.content : []);
-      setFaixas(Array.isArray(faixasResp?.content) ? faixasResp.content : []);
-      setOfertas(Array.isArray(ofertasResp?.content) ? ofertasResp.content : []);
-      const listaSessoes = Array.isArray(sessoesResp?.content) ? sessoesResp.content : [];
+      setCursos(extrairLista(cursosResp));
+      setDisciplinas(extrairLista(disciplinasResp));
+      setFaixas(extrairLista(faixasResp));
+      setOfertas(extrairLista(ofertasResp));
+      const listaSessoes = extrairLista(sessoesResp);
       setSessoes(listaSessoes);
-      setAlertas(Array.isArray(alertasResp?.content) ? alertasResp.content : []);
+      setAlertas(extrairLista(alertasResp));
+
+      setDetalhesAlunosPorSessao({});
+      setErroAlunosPorSessao({});
 
       setComentariosPorSessao((anterior) => {
         const proximo = { ...anterior };
@@ -156,16 +178,74 @@ export default function PainelDocenteDia() {
     return mapa;
   }, [alertas]);
 
+  // Cursos efetivamente vinculados ao docente (a partir das ofertas/sessões ou cursos retornados)
+  const cursosDoDocente = useMemo(() => {
+    const idsPresentes = new Set();
+    ofertas.forEach((o) => {
+      if (o?.curso_id != null) {
+        idsPresentes.add(o.curso_id);
+      }
+    });
+    sessoes.forEach((s) => {
+      if (s?.curso_id != null) {
+        idsPresentes.add(s.curso_id);
+      }
+    });
+
+    const filtrados =
+      idsPresentes.size > 0
+        ? cursos.filter((c) => idsPresentes.has(c.id))
+        : cursos;
+
+    const vistos = new Set();
+    return filtrados.filter((curso) => {
+      const chave = String(curso?.sigla || curso?.id || "").toUpperCase();
+      if (!chave || vistos.has(chave)) {
+        return false;
+      }
+      vistos.add(chave);
+      return true;
+    });
+  }, [cursos, ofertas, sessoes]);
+
+  const filtrosCursoDisponiveis = useMemo(() => {
+    if (cursosDoDocente.length === 0) {
+      return [];
+    }
+    if (cursosDoDocente.length === 1) {
+      const unico = cursosDoDocente[0];
+      const sigla = String(unico.sigla || "").toUpperCase();
+      return [{ id: sigla, rotulo: `${sigla} — ${unico.nome}` }];
+    }
+    return [
+      { id: "TODOS", rotulo: "Todos os meus cursos" },
+      ...cursosDoDocente.map((curso) => {
+        const sigla = String(curso.sigla || "").toUpperCase();
+        return { id: sigla, rotulo: sigla };
+      }),
+    ];
+  }, [cursosDoDocente]);
+
+  useEffect(() => {
+    if (filtrosCursoDisponiveis.length === 0) {
+      return;
+    }
+    const existe = filtrosCursoDisponiveis.some((item) => item.id === filtroCurso);
+    if (!existe) {
+      setFiltroCurso(filtrosCursoDisponiveis[0].id);
+    }
+  }, [filtrosCursoDisponiveis, filtroCurso]);
+
   const correspondeAoFiltroCurso = useCallback(
     (cursoId) => {
-      if (filtroCurso === "TODOS") {
+      if (filtroCurso === "TODOS" || filtrosCursoDisponiveis.length <= 1) {
         return true;
       }
       const curso = mapaCursos.get(cursoId);
       const sigla = (curso?.sigla || "").toUpperCase();
       return sigla === filtroCurso;
     },
-    [filtroCurso, mapaCursos]
+    [filtroCurso, filtrosCursoDisponiveis.length, mapaCursos]
   );
 
   const sessoesFiltradas = useMemo(() => {
@@ -187,6 +267,43 @@ export default function PainelDocenteDia() {
     return ofertas.filter((oferta) => correspondeAoFiltroCurso(oferta.curso_id));
   }, [ofertas, correspondeAoFiltroCurso]);
 
+  const buscarHorariosAlunosSessao = useCallback(async (sessaoId) => {
+    setCarregandoAlunosPorSessao((anterior) => ({ ...anterior, [sessaoId]: true }));
+    setErroAlunosPorSessao((anterior) => ({ ...anterior, [sessaoId]: "" }));
+    try {
+      const resposta = await listarAlunosHorariosSessaoDocente(sessaoId);
+      setDetalhesAlunosPorSessao((anterior) => ({
+        ...anterior,
+        [sessaoId]: resposta,
+      }));
+    } catch (erro) {
+      setErroAlunosPorSessao((anterior) => ({
+        ...anterior,
+        [sessaoId]:
+          erro?.message ||
+          "Não foi possível carregar os horários de deslocamento dos alunos desta sessão.",
+      }));
+    } finally {
+      setCarregandoAlunosPorSessao((anterior) => ({ ...anterior, [sessaoId]: false }));
+    }
+  }, []);
+
+  function handleToggleHorariosAlunos(sessaoId) {
+    const proximoEstado = !sessoesExpandidas[sessaoId];
+    setSessoesExpandidas((anterior) => ({
+      ...anterior,
+      [sessaoId]: proximoEstado,
+    }));
+
+    if (
+      proximoEstado &&
+      !detalhesAlunosPorSessao[sessaoId] &&
+      !carregandoAlunosPorSessao[sessaoId]
+    ) {
+      buscarHorariosAlunosSessao(sessaoId);
+    }
+  }
+
   function handleSelecionarFiltroCurso(novoFiltro) {
     setFiltroCurso(novoFiltro);
   }
@@ -195,6 +312,7 @@ export default function PainelDocenteDia() {
     setDataReferencia(event.target.value);
     setAvisoOperacao("");
     setErroOperacao("");
+    setSessoesExpandidas({});
   }
 
   function handleAtualizarManual() {
@@ -228,17 +346,24 @@ export default function PainelDocenteDia() {
       if (sessaoAtualizada) {
         setSessoes((anterior) =>
           anterior.map((item) =>
-            item.id === sessaoAtualizada.id ? sessaoAtualizada : item
+            item.id === sessaoAtualizada.id ? { ...item, ...sessaoAtualizada } : item
           )
         );
       }
 
-      if (Array.isArray(resposta?.alertas_atualizados) && resposta.alertas_atualizados.length > 0) {
+      if (
+        Array.isArray(resposta?.alertas_atualizados) &&
+        resposta.alertas_atualizados.length > 0
+      ) {
         setAlertas((anterior) => {
           const mapa = new Map(anterior.map((a) => [a.sessao_aula_id, a]));
           resposta.alertas_atualizados.forEach((a) => mapa.set(a.sessao_aula_id, a));
           return Array.from(mapa.values());
         });
+      }
+
+      if (sessoesExpandidas[sessaoId]) {
+        buscarHorariosAlunosSessao(sessaoId);
       }
 
       const rotulo = ROTULOS_STATUS[novoStatus]?.texto || "Atualizada";
@@ -258,6 +383,7 @@ export default function PainelDocenteDia() {
     const curso = mapaCursos.get(sessao.curso_id);
     const faixa = mapaFaixas.get(sessao.faixa_horario_id);
     const alerta = mapaAlertasPorSessao.get(sessao.id);
+    const detalheAlunos = detalhesAlunosPorSessao[sessao.id];
 
     const siglaCurso = curso?.sigla || `Curso #${sessao.curso_id}`;
     const nomeCurso = curso?.nome || "Curso IFBA Irecê";
@@ -271,17 +397,47 @@ export default function PainelDocenteDia() {
       ? `${formatarHoraCurta(faixa.horaInicio)}–${formatarHoraCurta(faixa.horaFim)}`
       : `Faixa #${sessao.faixa_horario_id}`;
 
-    const qtdAulaUnica = alerta?.qtd_alunos_aula_unica ?? 0;
-    const qtdDeslocamento = alerta?.qtd_alunos_deslocamento ?? 0;
-    const menorEmbarque = formatarHoraCurta(
-      alerta?.menor_saida_aula_unica || alerta?.menor_horario_saida
-    );
+    const qtdTotal =
+      detalheAlunos?.qtdAlunosTotal ??
+      sessao.qtd_alunos_total ??
+      sessao.qtdAlunosTotal ??
+      alerta?.qtd_alunos_total ??
+      0;
+    const qtdDeslocamento =
+      detalheAlunos?.qtdAlunosDeslocamento ??
+      sessao.qtd_alunos_deslocamento ??
+      sessao.qtdAlunosDeslocamento ??
+      alerta?.qtd_alunos_deslocamento ??
+      0;
+    const qtdAulaUnica =
+      detalheAlunos?.qtdAlunosAulaUnica ??
+      sessao.qtd_alunos_aula_unica ??
+      sessao.qtdAlunosAulaUnica ??
+      alerta?.qtd_alunos_aula_unica ??
+      0;
+
+    const menorHorarioBruto =
+      detalheAlunos?.menorHorarioSaida ||
+      sessao.menor_horario_saida ||
+      sessao.menorHorarioSaida ||
+      alerta?.menor_horario_saida ||
+      detalheAlunos?.menorSaidaAulaUnica ||
+      sessao.menor_saida_aula_unica ||
+      sessao.menorSaidaAulaUnica ||
+      alerta?.menor_saida_aula_unica ||
+      null;
+    const menorEmbarque = formatarHoraCurta(menorHorarioBruto);
+
     const infoStatus = ROTULOS_STATUS[sessao.status] || {
       texto: "Agendada",
       classe: "text-[var(--text-secondary)]",
       ponto: "bg-[var(--color-sage)]",
     };
     const processando = sessaoEmAtualizacaoId === sessao.id;
+    const expandido = Boolean(sessoesExpandidas[sessao.id]);
+    const carregandoAlunos = Boolean(carregandoAlunosPorSessao[sessao.id]);
+    const erroAlunos = erroAlunosPorSessao[sessao.id] || "";
+    const listaAlunos = Array.isArray(detalheAlunos?.alunos) ? detalheAlunos.alunos : [];
 
     return (
       <article
@@ -319,35 +475,171 @@ export default function PainelDocenteDia() {
           </div>
         </div>
 
-        {/* Selo anônimo LGPD: somente contagens agregadas e menor embarque */}
-        <div className="mt-4 py-3 px-4 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <ShieldCheck
-              className="w-4 h-4 shrink-0 text-[var(--color-primary)] mt-0.5"
-              aria-hidden="true"
-            />
-            <div className="text-xs sm:text-sm text-[var(--text-secondary)]">
-              <span className="font-semibold text-[var(--text-primary)]">
-                Aula Única:
-              </span>{" "}
-              <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
-                {qtdAulaUnica}
-              </span>{" "}
-              estudante(s) têm apenas esta aula hoje{" "}
-              <span className="text-[var(--text-muted)]">
-                (<span className="font-mono tabular-nums">{qtdDeslocamento}</span> em
-                deslocamento)
-              </span>
+        {/* Bloco de impacto logístico em tempo real */}
+        <div className="mt-4 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] p-4 space-y-3">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-[var(--text-primary)]">
+                <Users
+                  className="w-4 h-4 shrink-0 text-[var(--color-primary)]"
+                  aria-hidden="true"
+                />
+                <span className="font-mono tabular-nums font-semibold">{qtdTotal}</span>
+                <span>{qtdTotal === 1 ? "matriculado" : "matriculados"}</span>
+                <span className="text-[var(--text-muted)]" aria-hidden="true">
+                  ·
+                </span>
+                <Bus
+                  className="w-4 h-4 shrink-0 text-[var(--color-primary)]"
+                  aria-hidden="true"
+                />
+                <span className="font-mono tabular-nums font-semibold">{qtdDeslocamento}</span>
+                <span>em transporte intermunicipal</span>
+              </div>
+
+              <div className="flex items-start gap-2 text-xs sm:text-sm text-[var(--text-secondary)]">
+                <ShieldCheck
+                  className="w-4 h-4 shrink-0 text-[var(--color-primary)] mt-0.5"
+                  aria-hidden="true"
+                />
+                <span>
+                  <span className="font-semibold text-[var(--text-primary)]">Aula Única:</span>{" "}
+                  <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                    {qtdAulaUnica}
+                  </span>{" "}
+                  {qtdAulaUnica === 1
+                    ? "estudante vem ao campus apenas para esta aula hoje"
+                    : "estudantes vêm ao campus apenas para esta aula hoje"}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                <Clock
+                  className="w-4 h-4 text-[var(--color-primary)] shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="text-xs text-[var(--text-secondary)]">
+                  Menor horário de embarque:
+                </span>
+                <span className="font-mono tabular-nums text-sm font-bold text-[var(--text-primary)]">
+                  {menorEmbarque}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleToggleHorariosAlunos(sessao.id)}
+                aria-expanded={expandido}
+                aria-controls={`horarios-alunos-sessao-${sessao.id}`}
+                className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs sm:text-sm font-semibold text-[var(--color-primary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              >
+                <span>
+                  {expandido ? "Ocultar horários dos alunos" : "Ver horários dos alunos"}
+                </span>
+                {expandido ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+                )}
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs sm:text-sm text-[var(--text-secondary)] shrink-0">
-            <Clock className="w-4 h-4 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
-            <span>Menor embarque:</span>
-            <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
-              {menorEmbarque}
-            </span>
-          </div>
+          {expandido && (
+            <div
+              id={`horarios-alunos-sessao-${sessao.id}`}
+              className="pt-3 border-t border-[var(--border-subtle)]"
+            >
+              {carregandoAlunos ? (
+                <div className="py-4 flex items-center gap-2 text-xs sm:text-sm text-[var(--text-secondary)]">
+                  <Loader2 className="w-4 h-4 animate-spin text-[var(--color-primary)]" aria-hidden="true" />
+                  <span>Carregando horários de deslocamento dos estudantes...</span>
+                </div>
+              ) : erroAlunos ? (
+                <div className="py-3 px-3.5 rounded-lg border border-[var(--color-danger)] bg-[var(--color-danger-soft)] text-xs sm:text-sm text-[var(--text-primary)] flex items-center justify-between gap-3">
+                  <span>{erroAlunos}</span>
+                  <button
+                    type="button"
+                    onClick={() => buscarHorariosAlunosSessao(sessao.id)}
+                    className="text-xs font-semibold text-[var(--color-danger)] underline whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Tentar novamente
+                  </button>
+                </div>
+              ) : listaAlunos.length === 0 ? (
+                <p className="py-2 text-xs sm:text-sm text-[var(--text-muted)]">
+                  Nenhum estudante matriculado encontrado para esta turma.
+                </p>
+              ) : (
+                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-[var(--bg-surface-muted)] border-b border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]">
+                        <th className="py-2.5 px-3">Estudante</th>
+                        <th className="py-2.5 px-3">Cidade</th>
+                        <th className="py-2.5 px-3">Saída de casa</th>
+                        <th className="py-2.5 px-3">Transporte</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-subtle)] text-xs sm:text-sm">
+                      {listaAlunos.map((aluno) => (
+                        <tr
+                          key={aluno.perfilEstudanteId || aluno.usuarioId || aluno.nome}
+                          className="hover:bg-[var(--bg-surface-hover)] transition-colors"
+                        >
+                          <td className="py-2.5 px-3 text-[var(--text-primary)] font-medium">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span>{aluno.nome || "Estudante"}</span>
+                              {aluno.aulaUnicaHoje && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[11px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                                  Aula única
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-[var(--text-secondary)] whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+                              {aluno.cidadeResidencia || "Não informada"}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono tabular-nums whitespace-nowrap">
+                            <span className="font-semibold text-[var(--text-primary)]">
+                              {formatarHoraCurta(aluno.horarioSaidaCasa)}
+                            </span>
+                            {aluno.tempoMedioDeslocamentoMin != null && (
+                              <span className="ml-1.5 text-xs text-[var(--text-muted)]">
+                                ({aluno.tempoMedioDeslocamentoMin} min)
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-[var(--text-secondary)] whitespace-nowrap">
+                            <span>
+                              {aluno.meioTransporte ||
+                                (aluno.utilizaTransporteIntermunicipal
+                                  ? "Transporte intermunicipal"
+                                  : "Deslocamento local")}
+                            </span>
+                            {aluno.utilizaTransporteIntermunicipal &&
+                              aluno.meioTransporte &&
+                              !String(aluno.meioTransporte)
+                                .toLowerCase()
+                                .includes("intermunicipal") && (
+                                <span className="ml-1.5 text-xs font-medium text-[var(--color-primary)]">
+                                  · Intermunicipal
+                                </span>
+                              )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Campo de comentário docente */}
@@ -413,31 +705,42 @@ export default function PainelDocenteDia() {
     <section className="space-y-8" aria-label="Painel docente do dia">
       {/* Barra superior de filtros */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div
-          role="tablist"
-          aria-label="Filtrar por curso"
-          className="inline-flex items-center p-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] self-start"
-        >
-          {FILTROS_CURSO.map((item) => {
-            const ativo = filtroCurso === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={ativo}
-                onClick={() => handleSelecionarFiltroCurso(item.id)}
-                className={`min-h-[40px] px-4 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-                  ativo
-                    ? "bg-[var(--color-primary)] text-[var(--text-on-primary)] font-semibold"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
-                }`}
-              >
-                {item.rotulo}
-              </button>
-            );
-          })}
-        </div>
+        {filtrosCursoDisponiveis.length > 1 ? (
+          <div
+            role="tablist"
+            aria-label="Filtrar por curso"
+            className="inline-flex items-center p-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] self-start"
+          >
+            {filtrosCursoDisponiveis.map((item) => {
+              const ativo = filtroCurso === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={ativo}
+                  onClick={() => handleSelecionarFiltroCurso(item.id)}
+                  className={`min-h-[40px] px-4 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                    ativo
+                      ? "bg-[var(--color-primary)] text-[var(--text-on-primary)] font-semibold"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+                  }`}
+                >
+                  {item.rotulo}
+                </button>
+              );
+            })}
+          </div>
+        ) : filtrosCursoDisponiveis.length === 1 ? (
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] self-start">
+            <span className="w-2 h-2 rounded-full bg-[var(--color-primary)]" aria-hidden="true" />
+            <span className="text-sm font-semibold text-[var(--text-primary)]">
+              {filtrosCursoDisponiveis[0].rotulo}
+            </span>
+          </div>
+        ) : (
+          <div />
+        )}
 
         <div className="flex items-center gap-2.5">
           <label htmlFor="docente-data-dia" className="text-xs font-medium text-[var(--text-muted)]">
@@ -502,7 +805,7 @@ export default function PainelDocenteDia() {
           <div>
             <h2 className="text-lg font-bold text-[var(--text-primary)]">Ação Imediata</h2>
             <p className="text-sm text-[var(--text-muted)]">
-              Confirme, negue ou converta em assíncrona as sessões previstas para{" "}
+              Confirme, negue ou converta em assíncrona as suas sessões previstas para{" "}
               <span className="font-mono tabular-nums text-[var(--text-primary)]">
                 {dataReferencia}
               </span>
@@ -528,10 +831,10 @@ export default function PainelDocenteDia() {
         ) : sessoesFiltradas.length === 0 ? (
           <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-8 text-center">
             <p className="text-sm font-medium text-[var(--text-primary)]">
-              Nenhuma aula prevista para esta data.
+              Nenhuma aula sua prevista para esta data.
             </p>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Selecione outro dia ou curso para visualizar as aulas do turno.
+              Selecione outro dia para visualizar as suas sessões agendadas.
             </p>
           </div>
         ) : (
@@ -547,7 +850,7 @@ export default function PainelDocenteDia() {
           <div>
             <h2 className="text-lg font-bold text-[var(--text-primary)]">Minhas Turmas</h2>
             <p className="text-sm text-[var(--text-muted)]">
-              Ofertas ativas sob sua atuação docente no filtro selecionado.
+              Ofertas ativas sob sua responsabilidade docente.
             </p>
           </div>
           <span className="text-xs text-[var(--text-muted)] font-mono tabular-nums whitespace-nowrap">
@@ -557,7 +860,7 @@ export default function PainelDocenteDia() {
 
         {carregando ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[1, 2, 3].map((idx) => (
+            {[1, 2].map((idx) => (
               <div
                 key={idx}
                 className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 space-y-3 animate-pulse"
@@ -570,7 +873,7 @@ export default function PainelDocenteDia() {
           </div>
         ) : ofertasFiltradas.length === 0 ? (
           <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 text-sm text-[var(--text-muted)]">
-            Nenhuma turma cadastrada para o filtro de curso selecionado.
+            Nenhuma turma ativa vinculada ao seu perfil docente.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

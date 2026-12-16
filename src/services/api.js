@@ -598,6 +598,65 @@ export function uploadMaterialManualIA(file) {
   });
 }
 
+// --- Portal Docente (Horários dos Alunos, Materiais da Turma e Calendário das Turmas) ---
+export function listarAlunosHorariosSessaoDocente(sessaoId) {
+  return apiRequest(
+    `/docente/sessoes/${encodeURIComponent(sessaoId)}/alunos-horarios`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+export function listarAlunosOfertaDocente(ofertaId, dataReferencia) {
+  return apiRequest(
+    `/docente/ofertas/${encodeURIComponent(ofertaId)}/alunos${montarQueryString({
+      dataReferencia,
+    })}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+export function listarMateriaisOfertaDocente(ofertaId) {
+  return apiRequest(
+    `/docente/ofertas/${encodeURIComponent(ofertaId)}/materiais`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+export function publicarMaterialOfertaDocente(ofertaId, payload) {
+  return apiRequest(
+    `/docente/ofertas/${encodeURIComponent(ofertaId)}/materiais`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function removerMaterialDocente(materialId) {
+  return apiRequest(`/docente/materiais/${encodeURIComponent(materialId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function listarCalendarioTurmasDocente({ ano, mes, cursoId } = {}) {
+  return apiRequest(
+    `/docente/calendario-turmas${montarQueryString({
+      ano,
+      mes,
+      cursoId,
+    })}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
 const api = {
   API_BASE_URL,
   ApiError,
@@ -654,6 +713,12 @@ const api = {
   salvarEstudoIa,
   excluirEstudoIa,
   uploadMaterialManualIA,
+  listarAlunosHorariosSessaoDocente,
+  listarAlunosOfertaDocente,
+  listarMateriaisOfertaDocente,
+  publicarMaterialOfertaDocente,
+  removerMaterialDocente,
+  listarCalendarioTurmasDocente,
 };
 
 export default api;

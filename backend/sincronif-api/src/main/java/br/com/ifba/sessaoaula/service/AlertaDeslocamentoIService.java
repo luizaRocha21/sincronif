@@ -5,7 +5,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Contrato de serviço para gerenciamento dos alertas agregados de deslocamento (1:1 com SessaoAula - LGPD).
@@ -28,6 +30,10 @@ public interface AlertaDeslocamentoIService {
     AlertaDeslocamento findBySessaoAulaId(Long sessaoAulaId);
 
     List<AlertaDeslocamento> recalcularCascataDoDia(LocalDate dataAula);
+
+    List<AlertaDeslocamento> calcularAlertasTempoRealDoDia(LocalDate dataAula);
+
+    Map<Long, AlertaDeslocamento> calcularAlertasTempoRealParaDatas(Collection<LocalDate> datas);
 
     AlertaDeslocamento marcarNotificacaoDisparada(Long alertaId);
 }

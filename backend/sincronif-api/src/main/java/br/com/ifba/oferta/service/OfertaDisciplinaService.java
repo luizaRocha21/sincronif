@@ -3,10 +3,12 @@ package br.com.ifba.oferta.service;
 import br.com.ifba.curso.repository.CursoRepository;
 import br.com.ifba.disciplina.entity.Disciplina;
 import br.com.ifba.disciplina.repository.DisciplinaRepository;
+import br.com.ifba.docente.entity.PerfilDocente;
 import br.com.ifba.docente.repository.PerfilDocenteRepository;
 import br.com.ifba.estudante.entity.PerfilEstudante;
 import br.com.ifba.estudante.repository.PerfilEstudanteRepository;
 import br.com.ifba.infrastructure.enums.DiaSemanaEnum;
+import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
 import br.com.ifba.infrastructure.enums.StatusMatriculaEnum;
 import br.com.ifba.infrastructure.enums.StatusSessaoAulaEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
@@ -26,9 +28,12 @@ import br.com.ifba.periodoletivo.repository.SabadoReferenciaRepository;
 import br.com.ifba.sessaoaula.entity.SessaoAula;
 import br.com.ifba.sessaoaula.repository.SessaoAulaRepository;
 import br.com.ifba.turmabase.repository.TurmaBaseRepository;
+import br.com.ifba.usuario.entity.Usuario;
+import br.com.ifba.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +50,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -72,12 +78,18 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
     private final PerfilDocenteRepository perfilDocenteRepository;
     private final PerfilEstudanteRepository perfilEstudanteRepository;
     private final MatriculaRepository matriculaRepository;
+    private final UsuarioRepository usuarioRepository;
 
     @Override
     @Transactional(readOnly = true)
     public Page<OfertaDisciplina> findAll(Pageable pageable) {
         log.info("Listando ofertas de disciplina paginadas: pagina={}, tamanho={}",
                 pageable.getPageNumber(), pageable.getPageSize());
+        Optional<Usuario> docenteUsuarioOpt = resolverUsuarioDocenteAutenticado();
+        if (docenteUsuarioOpt.isPresent()) {
+            List<OfertaDisciplina> minhasOfertas = listarOfertasAtivasDoDocente(docenteUsuarioOpt.get().getId());
+            return paginarLista(minhasOfertas, pageable);
+        }
         return ofertaDisciplinaRepository.findAll(pageable);
     }
 
@@ -88,6 +100,13 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
             throw new BusinessException("Curso não encontrado para o id: " + cursoId);
         }
         log.info("Listando ofertas de disciplina do curso id={}", cursoId);
+        Optional<Usuario> docenteUsuarioOpt = resolverUsuarioDocenteAutenticado();
+        if (docenteUsuarioOpt.isPresent()) {
+            List<OfertaDisciplina> filtradas = listarOfertasAtivasDoDocente(docenteUsuarioOpt.get().getId()).stream()
+                    .filter(oferta -> cursoId.equals(oferta.getCursoId()))
+                    .toList();
+            return paginarLista(filtradas, pageable);
+        }
         return ofertaDisciplinaRepository.findByCursoId(cursoId, pageable);
     }
 
@@ -98,6 +117,13 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
             throw new BusinessException("Período letivo não encontrado para o id: " + periodoLetivoId);
         }
         log.info("Listando ofertas de disciplina do período letivo id={}", periodoLetivoId);
+        Optional<Usuario> docenteUsuarioOpt = resolverUsuarioDocenteAutenticado();
+        if (docenteUsuarioOpt.isPresent()) {
+            List<OfertaDisciplina> filtradas = listarOfertasAtivasDoDocente(docenteUsuarioOpt.get().getId()).stream()
+                    .filter(oferta -> periodoLetivoId.equals(oferta.getPeriodoLetivoId()))
+                    .toList();
+            return paginarLista(filtradas, pageable);
+        }
         return ofertaDisciplinaRepository.findByPeriodoLetivoId(periodoLetivoId, pageable);
     }
 
@@ -285,6 +311,14 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
             throw new BusinessException("Usuário não autenticado para consultar ofertas matriculadas.");
         }
 
+        Optional<Usuario> docenteUsuarioOpt = resolverUsuarioDocenteAutenticado();
+        if (docenteUsuarioOpt.isPresent()) {
+            List<OfertaDisciplina> ofertasDocente = new ArrayList<>(listarOfertasAtivasDoDocente(usuarioId));
+            ordenarOfertasPorDisciplina(ofertasDocente);
+            log.info("Listando {} oferta(s) ativa(s) do docente usuarioId={}", ofertasDocente.size(), usuarioId);
+            return ofertasDocente;
+        }
+
         PerfilEstudante perfil = perfilEstudanteRepository.findByUsuarioId(usuarioId).orElse(null);
         if (perfil == null) {
             return List.of();
@@ -302,9 +336,41 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
         }
 
         List<OfertaDisciplina> ofertas = new ArrayList<>(ofertaDisciplinaRepository.findAllById(ofertaIds));
+        ordenarOfertasPorDisciplina(ofertas);
+
+        log.info("Listando {} oferta(s) matriculada(s) para usuarioId={}", ofertas.size(), usuarioId);
+        return ofertas;
+    }
+
+    private Optional<Usuario> resolverUsuarioDocenteAutenticado() {
+        Long usuarioId = AuthContextHolder.getUsuarioId();
+        if (usuarioId == null) {
+            return Optional.empty();
+        }
+        return usuarioRepository.findById(usuarioId)
+                .filter(u -> Boolean.TRUE.equals(u.getAtivo()))
+                .filter(u -> u.getPapelPrincipal() == PapelUsuarioEnum.DOCENTE);
+    }
+
+    private List<OfertaDisciplina> listarOfertasAtivasDoDocente(Long usuarioId) {
+        Optional<PerfilDocente> perfilOpt = perfilDocenteRepository.findByUsuarioId(usuarioId)
+                .filter(perfil -> Boolean.TRUE.equals(perfil.getAtivo()));
+        if (perfilOpt.isEmpty()) {
+            return List.of();
+        }
+        Long perfilDocenteId = perfilOpt.get().getId();
+        List<OfertaDisciplina> ofertas = new ArrayList<>(
+                ofertaDisciplinaRepository.findAtivasPorDocente(perfilDocenteId));
+        ordenarOfertasPorDisciplina(ofertas);
+        return ofertas;
+    }
+
+    private void ordenarOfertasPorDisciplina(List<OfertaDisciplina> ofertas) {
+        if (ofertas == null || ofertas.isEmpty()) {
+            return;
+        }
         Map<Long, Disciplina> disciplinasPorId = buscarDisciplinasPorIds(
                 ofertas.stream().map(OfertaDisciplina::getDisciplinaId).toList());
-
         Collator collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
         collator.setStrength(Collator.PRIMARY);
         ofertas.sort(Comparator.comparing((OfertaDisciplina oferta) -> {
@@ -314,9 +380,18 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
             }
             return oferta.getDiarioSuap() != null ? oferta.getDiarioSuap() : "";
         }, collator).thenComparing(OfertaDisciplina::getId, Comparator.nullsLast(Comparator.naturalOrder())));
+    }
 
-        log.info("Listando {} oferta(s) matriculada(s) para usuarioId={}", ofertas.size(), usuarioId);
-        return ofertas;
+    private Page<OfertaDisciplina> paginarLista(List<OfertaDisciplina> itens, Pageable pageable) {
+        if (itens == null || itens.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        if (pageable == null || pageable.isUnpaged()) {
+            return new PageImpl<>(itens, Pageable.unpaged(), itens.size());
+        }
+        int inicio = (int) Math.min(pageable.getOffset(), itens.size());
+        int fim = Math.min(inicio + pageable.getPageSize(), itens.size());
+        return new PageImpl<>(itens.subList(inicio, fim), pageable, itens.size());
     }
 
     private DiaSemanaEnum resolverDiaSemanaEfetivo(

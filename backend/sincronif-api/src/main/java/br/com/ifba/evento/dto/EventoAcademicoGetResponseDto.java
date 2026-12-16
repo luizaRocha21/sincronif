@@ -76,9 +76,17 @@ public class EventoAcademicoGetResponseDto {
     @JsonProperty("propagado_camada_2b")
     private Boolean propagadoCamada2b;
 
+    @JsonProperty("eh_minha_disciplina")
+    private Boolean ehMinhaDisciplina;
+
     @JsonProperty("criado_em")
     private OffsetDateTime criadoEm;
 
     @JsonProperty("atualizado_em")
     private OffsetDateTime atualizadoEm;
+
+    @JsonProperty("ehMinhaDisciplina")
+    public Boolean getEhMinhaDisciplinaCamel() {
+        return this.ehMinhaDisciplina;
+    }
 }

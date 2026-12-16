@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import {
+  listarCalendarioTurmasDocente,
   obterTokenAutenticacao,
   sanitizarMensagemErro,
 } from "../services/api.js";
@@ -311,6 +312,7 @@ async function buscarListaPaginada(endpoint, token) {
 export default function CalendarioQuatroCamadas({
   cursoIdInicial = "",
   token = null,
+  modoDocente = false,
   compromissosPessoaisIniciais = [],
   onSelecionarEvento,
   onNovoEvento,
@@ -333,7 +335,7 @@ export default function CalendarioQuatroCamadas({
     CAMADA_2A: true,
     CAMADA_2B: true,
     CAMADA_3: true,
-    CAMADA_4: true,
+    CAMADA_4: !modoDocente,
   });
 
   const [cursos, setCursos] = useState([]);
@@ -344,12 +346,22 @@ export default function CalendarioQuatroCamadas({
   const [sessoesAula, setSessoesAula] = useState([]);
   const [eventosCamada2B, setEventosCamada2B] = useState([]);
   const [eventosCamada3, setEventosCamada3] = useState([]);
+  const [itensDocenteApi, setItensDocenteApi] = useState([]);
+  const [mapaEventosAcademicosDocente, setMapaEventosAcademicosDocente] = useState({});
   const [compromissosPessoais, setCompromissosPessoais] = useState(
     Array.isArray(compromissosPessoaisIniciais) ? compromissosPessoaisIniciais : []
   );
 
   const [carregando, setCarregando] = useState(true);
   const [erroCarga, setErroCarga] = useState("");
+
+  const camadasVisiveisConfig = useMemo(
+    () =>
+      modoDocente
+        ? CONFIG_CAMADAS.filter((camada) => camada.id !== "CAMADA_4")
+        : CONFIG_CAMADAS,
+    [modoDocente]
+  );
 
   // Formulário rápido local para registrar compromisso privado na Camada 4
   const [exibirFormPessoal, setExibirFormPessoal] = useState(false);
@@ -368,6 +380,56 @@ export default function CalendarioQuatroCamadas({
   const carregarDadosCalendario = useCallback(async () => {
     setCarregando(true);
     setErroCarga("");
+
+    if (modoDocente) {
+      const resultadosDocente = await Promise.allSettled([
+        buscarListaPaginada("/cursos/findall?size=50", token),
+        listarCalendarioTurmasDocente({
+          ano: anoVisivel,
+          mes: mesVisivel + 1,
+          cursoId: cursoSelecionadoId || undefined,
+        }),
+        buscarListaPaginada("/eventos-academicos/findall?size=200", token),
+      ]);
+
+      const cursosLista =
+        resultadosDocente[0].status === "fulfilled"
+          ? resultadosDocente[0].value
+          : [];
+      setCursos(cursosLista);
+
+      if (cursosLista.length === 1 && !cursoSelecionadoId) {
+        setCursoSelecionadoId(String(cursosLista[0].id));
+      }
+
+      if (resultadosDocente[1].status === "fulfilled") {
+        const payload = resultadosDocente[1].value;
+        setItensDocenteApi(
+          Array.isArray(payload?.eventos) ? payload.eventos : []
+        );
+      } else {
+        setItensDocenteApi([]);
+        setErroCarga(
+          sanitizarMensagemErro(resultadosDocente[1].reason?.message) ||
+            "Não foi possível carregar o calendário das turmas agora."
+        );
+      }
+
+      if (resultadosDocente[2].status === "fulfilled") {
+        const mapa = {};
+        resultadosDocente[2].value.forEach((ev) => {
+          if (ev?.id != null) {
+            mapa[String(ev.id)] = ev;
+          }
+        });
+        setMapaEventosAcademicosDocente(mapa);
+      } else {
+        setMapaEventosAcademicosDocente({});
+      }
+
+      setCarregando(false);
+      return;
+    }
 
     const qsCurso = cursoSelecionadoId
       ? `&cursoId=${encodeURIComponent(cursoSelecionadoId)}`
@@ -429,7 +491,15 @@ export default function CalendarioQuatroCamadas({
     }
 
     setCarregando(false);
-  }, [cursoSelecionadoId, janelaMes.dataFim, janelaMes.dataInicio, token]);
+  }, [
+    anoVisivel,
+    cursoSelecionadoId,
+    janelaMes.dataFim,
+    janelaMes.dataInicio,
+    mesVisivel,
+    modoDocente,
+    token,
+  ]);
 
   useEffect(() => {
     carregarDadosCalendario();
@@ -443,6 +513,127 @@ export default function CalendarioQuatroCamadas({
 
   const itensUnificados = useMemo(() => {
     const lista = [];
+
+    if (modoDocente) {
+      const vistos = new Set();
+
+      itensDocenteApi.forEach((ev, idx) => {
+        const dataIso = ev?.dataEvento;
+        const camadaId = ev?.camada || "CAMADA_1";
+        if (!dataIso || camadaId === "CAMADA_4" || !camadasAtivas[camadaId]) {
+          return;
+        }
+
+        const chave = ev?.id || `doc-${camadaId}-${dataIso}-${idx}`;
+        if (vistos.has(chave)) {
+          return;
+        }
+        vistos.add(chave);
+
+        const cfgCamada =
+          CONFIG_CAMADAS.find((c) => c.id === camadaId) || CONFIG_CAMADAS[0];
+        const idStr = String(ev?.id || "");
+        const ehEventoAcademico =
+          ev?.origem === "ACADEMICO" || idStr.startsWith("evento-");
+        const idNumericoEvento = idStr.startsWith("evento-")
+          ? idStr.replace("evento-", "")
+          : null;
+        const eventoCompleto = idNumericoEvento
+          ? mapaEventosAcademicosDocente[idNumericoEvento]
+          : null;
+
+        const horario =
+          ev?.horaInicio && ev?.horaFim
+            ? `${formatarHoraCurta(ev.horaInicio)}–${formatarHoraCurta(ev.horaFim)}`
+            : ev?.horaInicio
+            ? formatarHoraCurta(ev.horaInicio)
+            : ev?.faixaHorarioCodigo || "";
+
+        const ehInstitucional = camadaId === "CAMADA_1" && !ehEventoAcademico;
+        const ehEventoDa = Boolean(ev?.origemEstudantilDa);
+        const ehMinhaDisciplina = Boolean(ev?.ehMinhaDisciplina);
+
+        let etiquetaDocente = null;
+        if (ehEventoDa) {
+          etiquetaDocente = {
+            texto: ev?.eventoDaConjunto
+              ? "DA Conjunto"
+              : ev?.cursoSigla
+              ? `DA de ${ev.cursoSigla}`
+              : "Evento DA",
+            ehMinha: false,
+          };
+        } else if (!ehInstitucional && camadaId !== "CAMADA_1") {
+          etiquetaDocente = ehMinhaDisciplina
+            ? { texto: "Minha turma", ehMinha: true }
+            : {
+                texto: ev?.cursoSigla
+                  ? `Outro docente · ${ev.cursoSigla}`
+                  : "Outro docente",
+                ehMinha: false,
+              };
+        }
+
+        const statusNormalizado =
+          ev?.tipoEvento === "SABADO_LETIVO"
+            ? "SABADO_REFERENCIA"
+            : ev?.status || "PREVISTO";
+
+        const subtitulo =
+          ev?.descricao ||
+          ev?.materiaNome ||
+          (ev?.tipoEvento ? formatarTipoEvento(ev.tipoEvento) : "") ||
+          (ev?.cursoNome || "");
+
+        const origemCompat =
+          eventoCompleto ||
+          (ehEventoAcademico && idNumericoEvento
+            ? {
+                id: Number(idNumericoEvento),
+                titulo: ev.titulo,
+                data_evento: ev.dataEvento,
+                tipo_evento: ev.tipoEvento,
+                status: ev.status,
+                descricao: ev.descricao,
+                oferta_disciplina_id: ev.ofertaDisciplinaId,
+              }
+            : ev);
+
+        lista.push({
+          chave,
+          camadaId,
+          camadaCodigo: cfgCamada.codigo,
+          camadaNome: cfgCamada.nome,
+          data: dataIso,
+          titulo: ev.titulo || "Evento acadêmico",
+          subtitulo,
+          status: statusNormalizado,
+          horario,
+          propagado2b: Boolean(eventoCompleto?.propagado_camada_2b),
+          possuiConflito: Boolean(eventoCompleto?.possui_conflito_detectado),
+          minutosExtensao: eventoCompleto?.minutos_extensao_prova || 0,
+          origem: origemCompat,
+          ehEventoAcademico,
+          ehMinhaDisciplina,
+          etiquetaDocente,
+        });
+      });
+
+      return lista
+        .filter((item) => {
+          if (filtroStatus === "TODOS") {
+            return true;
+          }
+          return item.status === filtroStatus;
+        })
+        .sort((a, b) => {
+          const cmpData = String(a.data).localeCompare(String(b.data));
+          if (cmpData !== 0) {
+            return cmpData;
+          }
+          return String(a.horario).localeCompare(String(b.horario));
+        });
+    }
 
     if (camadasAtivas.CAMADA_1) {
       diasBase.forEach((dia) => {
@@ -646,7 +837,10 @@ export default function CalendarioQuatroCamadas({
     eventosCamada3,
     eventosCampus,
     filtroStatus,
+    itensDocenteApi,
+    mapaEventosAcademicosDocente,
     mapaFaixas,
+    modoDocente,
     sabadosReferencia,
     sessoesAula,
   ]);
@@ -772,10 +966,12 @@ export default function CalendarioQuatroCamadas({
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[var(--border-subtle)]">
         <div>
           <h2 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-tight">
-            Calendário Acadêmico
+            {modoDocente ? "Calendário das Turmas" : "Calendário Acadêmico"}
           </h2>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Ative ou oculte eventos institucionais, aulas, eventos do curso, avaliações e agenda pessoal.
+            {modoDocente
+              ? "Visualize aulas, provas e eventos dos seus cursos para coordenar datas e evitar conflitos com outros docentes."
+              : "Ative ou oculte eventos institucionais, aulas, eventos do curso, avaliações e agenda pessoal."}
           </p>
         </div>
 
@@ -786,7 +982,11 @@ export default function CalendarioQuatroCamadas({
             onChange={handleAlterarCurso}
             className="min-h-[40px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--color-primary)]"
           >
-            <option value="">Todos os cursos</option>
+            {(!modoDocente || cursos.length > 1) && (
+              <option value="">
+                {modoDocente ? "Todos os meus cursos" : "Todos os cursos"}
+              </option>
+            )}
             {cursos.map((curso) => (
               <option key={curso.id} value={curso.id}>
                 {curso.sigla} — {curso.nome}
@@ -885,7 +1085,7 @@ export default function CalendarioQuatroCamadas({
           aria-label="Alternar visibilidade das categorias do calendário"
           className="flex flex-wrap items-center gap-2"
         >
-          {CONFIG_CAMADAS.map((camada) => {
+          {camadasVisiveisConfig.map((camada) => {
             const ativa = camadasAtivas[camada.id];
             return (
               <button
@@ -1069,17 +1269,19 @@ export default function CalendarioQuatroCamadas({
                   {formatarDataBr(dataSelecionada)}
                 </h4>
               </div>
-              <button
-                type="button"
-                onClick={() => setExibirFormPessoal((v) => !v)}
-                className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
-              >
-                <Lock className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
-                <span>+ Agenda Pessoal</span>
-              </button>
+              {!modoDocente && (
+                <button
+                  type="button"
+                  onClick={() => setExibirFormPessoal((v) => !v)}
+                  className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  <Lock className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+                  <span>+ Agenda Pessoal</span>
+                </button>
+              )}
             </div>
 
-            {exibirFormPessoal && (
+            {!modoDocente && exibirFormPessoal && (
               <form
                 onSubmit={handleAdicionarCompromissoPessoal}
                 className="p-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] space-y-3"
@@ -1191,6 +1393,17 @@ export default function CalendarioQuatroCamadas({
                               </span>
                             </>
                           )}
+                          {item.etiquetaDocente && (
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10.5px] font-semibold whitespace-nowrap ${
+                                item.etiquetaDocente.ehMinha
+                                  ? "border-[var(--color-success)] bg-[var(--color-success-soft)] text-[var(--color-primary)]"
+                                  : "border-[var(--border-strong)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]"
+                              }`}
+                            >
+                              {item.etiquetaDocente.texto}
+                            </span>
+                          )}
                         </div>
 
                         <button
@@ -1275,13 +1488,26 @@ export default function CalendarioQuatroCamadas({
                       {item.camadaNome}
                     </td>
                     <td className="py-3 px-4">
-                      <button
-                        type="button"
-                        onClick={() => handleCliqueItem(item)}
-                        className="font-medium text-[var(--text-primary)] hover:text-[var(--color-primary)] text-left cursor-pointer transition-colors"
-                      >
-                        {item.titulo}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleCliqueItem(item)}
+                          className="font-medium text-[var(--text-primary)] hover:text-[var(--color-primary)] text-left cursor-pointer transition-colors"
+                        >
+                          {item.titulo}
+                        </button>
+                        {item.etiquetaDocente && (
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10.5px] font-semibold whitespace-nowrap ${
+                              item.etiquetaDocente.ehMinha
+                                ? "border-[var(--color-success)] bg-[var(--color-success-soft)] text-[var(--color-primary)]"
+                                : "border-[var(--border-strong)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]"
+                            }`}
+                          >
+                            {item.etiquetaDocente.texto}
+                          </span>
+                        )}
+                      </div>
                       {item.subtitulo && (
                         <p className="text-xs text-[var(--text-muted)]">{item.subtitulo}</p>
                       )}

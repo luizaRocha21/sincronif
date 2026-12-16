@@ -7,7 +7,9 @@ import br.com.ifba.sessaoaula.dto.SessaoAulaAlterarStatusResponseDto;
 import br.com.ifba.sessaoaula.dto.SessaoAulaGetResponseDto;
 import br.com.ifba.sessaoaula.dto.SessaoAulaPostRequestDto;
 import br.com.ifba.sessaoaula.dto.SessaoAulaPutRequestDto;
+import br.com.ifba.sessaoaula.entity.AlertaDeslocamento;
 import br.com.ifba.sessaoaula.entity.SessaoAula;
+import br.com.ifba.sessaoaula.service.AlertaDeslocamentoIService;
 import br.com.ifba.sessaoaula.service.AlteracaoStatusSessaoResultado;
 import br.com.ifba.sessaoaula.service.SessaoAulaIService;
 import jakarta.validation.Valid;
@@ -30,6 +32,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Controlador REST para gerenciamento de sessões de aula (soft delete via excluidoEm)
@@ -43,10 +47,12 @@ import java.util.List;
 public class SessaoAulaController {
 
     private final SessaoAulaIService sessaoAulaService;
+    private final AlertaDeslocamentoIService alertaDeslocamentoService;
     private final ObjectMapperUtil objectMapperUtil;
 
     /**
-     * Lista sessões de aula ativas (não excluídas) de forma paginada, com filtros opcionais.
+     * Lista sessões de aula ativas (não excluídas) de forma paginada, com filtros opcionais
+     * e métricas de deslocamento calculadas em tempo real.
      *
      * @author Equipe SincronIF
      * @apiNote Criado na versão 1.0 (filtra automaticamente registros com excluidoEm IS NULL)
@@ -74,13 +80,21 @@ public class SessaoAulaController {
             sessoesPage = sessaoAulaService.findAll(pageable);
         }
 
+        List<LocalDate> datasPresentes = sessoesPage.getContent().stream()
+                .map(SessaoAula::getDataAula)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, AlertaDeslocamento> alertasPorSessaoId =
+                alertaDeslocamentoService.calcularAlertasTempoRealParaDatas(datasPresentes);
+
         Page<SessaoAulaGetResponseDto> page = sessoesPage
-                .map(sessao -> objectMapperUtil.map(sessao, SessaoAulaGetResponseDto.class));
+                .map(sessao -> toEnrichedDto(sessao, alertasPorSessaoId.get(sessao.getId())));
         return ResponseEntity.status(HttpStatus.OK).body(page);
     }
 
     /**
-     * Busca uma sessão de aula ativa pelo identificador único.
+     * Busca uma sessão de aula ativa pelo identificador único com métricas de deslocamento em tempo real.
      *
      * @author Equipe SincronIF
      * @apiNote Criado na versão 1.0
@@ -90,8 +104,29 @@ public class SessaoAulaController {
     @GetMapping(path = "/findbyid/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<SessaoAulaGetResponseDto> findById(@PathVariable Long id) {
         SessaoAula sessao = sessaoAulaService.findById(id);
+        Map<Long, AlertaDeslocamento> alertas = sessao.getDataAula() != null
+                ? alertaDeslocamentoService.calcularAlertasTempoRealParaDatas(List.of(sessao.getDataAula()))
+                : Map.of();
         return ResponseEntity.status(HttpStatus.OK)
-                .body(objectMapperUtil.map(sessao, SessaoAulaGetResponseDto.class));
+                .body(toEnrichedDto(sessao, alertas.get(sessao.getId())));
+    }
+
+    private SessaoAulaGetResponseDto toEnrichedDto(SessaoAula sessao, AlertaDeslocamento alerta) {
+        SessaoAulaGetResponseDto dto = objectMapperUtil.map(sessao, SessaoAulaGetResponseDto.class);
+        if (alerta != null) {
+            dto.setQtdAlunosTotal(alerta.getQtdAlunosTotal());
+            dto.setQtdAlunosDeslocamento(alerta.getQtdAlunosDeslocamento());
+            dto.setQtdAlunosAulaUnica(alerta.getQtdAlunosAulaUnica());
+            dto.setMenorHorarioSaida(alerta.getMenorHorarioSaida());
+            dto.setMenorSaidaAulaUnica(alerta.getMenorSaidaAulaUnica());
+            dto.setNivelAlerta(alerta.getNivelAlerta());
+        } else {
+            dto.setQtdAlunosTotal(0);
+            dto.setQtdAlunosDeslocamento(0);
+            dto.setQtdAlunosAulaUnica(0);
+        }
+        dto.setEhMinhaDisciplina(Boolean.TRUE);
+        return dto;
     }
 
     /**

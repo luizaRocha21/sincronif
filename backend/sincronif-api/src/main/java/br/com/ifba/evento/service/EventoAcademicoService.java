@@ -875,4 +875,27 @@ public class EventoAcademicoService implements EventoAcademicoIService {
                 "extensao-prova-" + prova.getId() + "-sessao-" + sessaoSeguinteId
         );
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> resolverOfertasDoDocenteAutenticado() {
+        final Long usuarioId = AuthContextHolder.getUsuarioId();
+        if (usuarioId == null) {
+            return Set.of();
+        }
+        Optional<Usuario> usuarioOpt = usuarioRepository.findById(usuarioId)
+                .filter(u -> Boolean.TRUE.equals(u.getAtivo()));
+        if (usuarioOpt.isEmpty() || usuarioOpt.get().getPapelPrincipal() != PapelUsuarioEnum.DOCENTE) {
+            return Set.of();
+        }
+        Optional<PerfilDocente> perfilOpt = perfilDocenteRepository.findByUsuarioId(usuarioId)
+                .filter(p -> Boolean.TRUE.equals(p.getAtivo()));
+        if (perfilOpt.isEmpty()) {
+            return Set.of();
+        }
+        return ofertaDisciplinaRepository.findAtivasPorDocente(perfilOpt.get().getId()).stream()
+                .map(OfertaDisciplina::getId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
+    }
 }

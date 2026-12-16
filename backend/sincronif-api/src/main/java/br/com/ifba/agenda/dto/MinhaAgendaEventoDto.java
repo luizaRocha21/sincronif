@@ -82,6 +82,9 @@ public record MinhaAgendaEventoDto(
         Boolean eventoDaConjunto,
 
         @JsonProperty("escopoDa")
-        String escopoDa
+        String escopoDa,
+
+        @JsonProperty("ehMinhaDisciplina")
+        Boolean ehMinhaDisciplina
 ) {
 }

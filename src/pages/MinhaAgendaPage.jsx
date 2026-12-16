@@ -688,7 +688,7 @@ function obterAtalhosPorPapel(chavePapel) {
         {
           id: "docente-confirmar",
           titulo: "Confirmar aulas de hoje",
-          descricao: "Abra o Painel do Dia e valide suas sessões em ADS e MIND.",
+          descricao: "Abra o Painel do Dia e valide suas sessões e horários dos alunos.",
           destinoView: "painel-dia",
           icone: ClipboardCheck,
         },
@@ -701,8 +701,8 @@ function obterAtalhosPorPapel(chavePapel) {
         },
         {
           id: "docente-turmas",
-          titulo: "Turmas & Classroom",
-          descricao: "Consulte eventos das disciplinas e materiais sincronizados.",
+          titulo: "Turmas & Materiais",
+          descricao: "Publique materiais das suas disciplinas e consulte o calendário das turmas.",
           destinoView: "turmas-classroom",
           icone: BookOpen,
         },
@@ -807,6 +807,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
   );
 
   const ehEstudante = ehPerfilEstudantil(usuario);
+  const ehDocente = chavePapel === "DOCENTE";
   const siglaCursoSessao = obterSiglaCursoEstudante(usuario);
 
   const [ano, setAno] = useState(() => hoje.getFullYear());
@@ -951,6 +952,26 @@ export default function MinhaAgendaPage({ onNavegar }) {
           if (siglaRetornadaApi) {
             setCursoSiglaAgendaApi(siglaRetornadaApi);
           }
+          if (
+            ehDocente &&
+            Array.isArray(respostaAutenticada.cursosDisponiveis) &&
+            respostaAutenticada.cursosDisponiveis.length > 0
+          ) {
+            const opcoesDocente = respostaAutenticada.cursosDisponiveis
+              .map((c) => ({
+                codigo: String(c?.sigla || c?.codigo || "")
+                  .trim()
+                  .toUpperCase(),
+                rotulo: c?.sigla || c?.codigo || c?.nome,
+              }))
+              .filter((item) => item.codigo);
+            if (opcoesDocente.length > 0) {
+              setCursosPermitidosOpcoes(opcoesDocente);
+              if (opcoesDocente.length === 1 && cursoCodigoFiltro !== opcoesDocente[0].codigo) {
+                setCursoCodigoFiltro(opcoesDocente[0].codigo);
+              }
+            }
+          }
           listaCombinada = respostaAutenticada.eventos.map((item) => {
             const ehClassroomItem =
               Boolean(item?.ehClassroom) ||
@@ -1089,6 +1110,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
     cursoCodigoFiltro,
     filtroInicialResolvido,
     ehEstudante,
+    ehDocente,
     siglaCursoEstudante,
     codigosCursosConhecidos,
     hojeIso,
@@ -1133,6 +1155,11 @@ export default function MinhaAgendaPage({ onNavegar }) {
   const eventosDoDia = useMemo(
     () => eventosPorDia.get(diaSelecionado) || [],
     [eventosPorDia, diaSelecionado]
+  );
+
+  const exibirLegendaPessoal = useMemo(
+    () => !ehDocente || eventos.some((evento) => ehEventoEstudoOuPessoal(evento)),
+    [ehDocente, eventos]
   );
 
   function tratarAlterarMesAno(novoMes, novoAno) {
@@ -1219,13 +1246,15 @@ export default function MinhaAgendaPage({ onNavegar }) {
             />
             <span>Alertas Acadêmicos</span>
           </span>
-          <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
-            <span
-              aria-hidden="true"
-              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-pessoal)]"
-            />
-            <span>Estudo / Pessoal</span>
-          </span>
+          {exibirLegendaPessoal && (
+            <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-pessoal)]"
+              />
+              <span>Estudo / Pessoal</span>
+            </span>
+          )}
           <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
             <span
               aria-hidden="true"
