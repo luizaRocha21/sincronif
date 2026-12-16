@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   BookOpen,
   CalendarClock,
+  CalendarDays,
   CheckCircle2,
   ClipboardCheck,
+  Clock,
   Loader2,
   RotateCcw,
   Save,
@@ -155,6 +157,137 @@ const ROTULOS_DIFICULDADE = {
 
 function formatarPrioridade(valor) {
   return ROTULOS_PRIORIDADE[valor] || "Média";
+}
+
+const TONS_FALLBACK_DISCIPLINA = [
+  "royal",
+  "emerald",
+  "purple",
+  "amber",
+  "pink",
+  "indigo",
+  "teal",
+];
+
+function normalizarChaveDisciplina(texto) {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toUpperCase();
+}
+
+function resolverTomCorDisciplina(chaveDisciplina) {
+  const norm = normalizarChaveDisciplina(chaveDisciplina);
+  if (!norm) {
+    return "slate";
+  }
+  if (norm.includes("PRG04") || norm.includes("PROGRAMACAO WEB")) {
+    return "royal";
+  }
+  if (norm.includes("SGT04")) {
+    return "emerald";
+  }
+  if (norm.includes("SGT05")) {
+    return "purple";
+  }
+  if (norm.includes("DIV06")) {
+    return "amber";
+  }
+  if (norm.includes("ECS01")) {
+    return "pink";
+  }
+  if (norm.includes("ENGENHARIA DE SOFTWARE") || norm.includes("ESW")) {
+    return "indigo";
+  }
+
+  let hash = 0;
+  for (let i = 0; i < norm.length; i += 1) {
+    hash = (hash * 31 + norm.charCodeAt(i)) >>> 0;
+  }
+  return TONS_FALLBACK_DISCIPLINA[hash % TONS_FALLBACK_DISCIPLINA.length];
+}
+
+function formatarDiaSemanaCurtoComData(dataIso) {
+  if (!dataIso) {
+    return "Data a definir";
+  }
+  const [anoStr, mesStr, diaStr] = String(dataIso).split("-");
+  const data = new Date(Number(anoStr), Number(mesStr) - 1, Number(diaStr));
+  if (Number.isNaN(data.getTime())) {
+    return dataIso;
+  }
+  const diaSemana = new Intl.DateTimeFormat("pt-BR", {
+    weekday: "long",
+  }).format(data);
+  const diaSemanaCap = diaSemana
+    ? diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1)
+    : "";
+  const dd = String(data.getDate()).padStart(2, "0");
+  const mm = String(data.getMonth() + 1).padStart(2, "0");
+  return `${diaSemanaCap} · ${dd}/${mm}`;
+}
+
+function extrairPrioridadeDaDescricao(descricao) {
+  const match = String(descricao || "").match(/Prioridade:\s*(ALTA|MEDIA|MÉDIA|BAIXA)/i);
+  if (!match) {
+    return null;
+  }
+  const val = normalizarChaveDisciplina(match[1]);
+  if (val === "ALTA" || val === "MEDIA" || val === "BAIXA") {
+    return val;
+  }
+  return null;
+}
+
+function resolverMetadadosDisciplinaBloco(bloco, ofertasPorId) {
+  const oferta =
+    bloco?.oferta_disciplina_id != null
+      ? ofertasPorId.get(String(bloco.oferta_disciplina_id))
+      : null;
+
+  if (oferta) {
+    const rotulo =
+      oferta.codigoDisciplina && oferta.nomeDisciplina
+        ? `${oferta.codigoDisciplina} · ${oferta.nomeDisciplina}`
+        : oferta.nomeDisciplina || oferta.codigoDisciplina || oferta.rotulo;
+    return {
+      rotulo,
+      chaveCor: `${oferta.codigoDisciplina} ${oferta.nomeDisciplina}`,
+    };
+  }
+
+  const nomeDireto = String(bloco?.disciplina_nome || "").trim();
+  if (nomeDireto) {
+    return { rotulo: nomeDireto, chaveCor: nomeDireto };
+  }
+
+  const titulo = String(bloco?.titulo || "").trim();
+  const matchCodigo = titulo.match(/\b([A-Z]{2,4}\d{2,3})\b/i);
+  if (matchCodigo) {
+    const codigo = matchCodigo[1].toUpperCase();
+    return { rotulo: codigo, chaveCor: codigo };
+  }
+
+  if (/engenharia de software/i.test(titulo)) {
+    return {
+      rotulo: "Engenharia de Software",
+      chaveCor: "Engenharia de Software",
+    };
+  }
+
+  return { rotulo: "Estudo Geral", chaveCor: titulo || "ESTUDO_GERAL" };
+}
+
+function obterClasseTagPrioridade(prioridade) {
+  const norm = normalizarChaveDisciplina(prioridade);
+  if (norm === "ALTA") {
+    return "sincronif-priority-alta";
+  }
+  if (norm === "BAIXA") {
+    return "sincronif-priority-baixa";
+  }
+  return "sincronif-priority-media";
 }
 
 function formatarTipoMaterial(valor) {
@@ -322,7 +455,8 @@ export default function CompanheiroEstudosIA() {
                 hora_inicio: formatarHoraCurta(ev.hora_inicio),
                 hora_fim: formatarHoraCurta(ev.hora_fim),
                 carga_horaria_horas: ev.carga_horaria_horas ?? 1.5,
-                prioridade: "MEDIA",
+                prioridade:
+                  extrairPrioridadeDaDescricao(ev.descricao) || "MEDIA",
                 motivo_agendamento: "",
                 lembrete_minutos_antes: ev.lembrete_minutos_antes ?? 30,
                 concluido: Boolean(ev.concluido),
@@ -620,6 +754,16 @@ export default function CompanheiroEstudosIA() {
     setSimuladoCorrigido(false);
   }
 
+  const ofertasPorId = useMemo(() => {
+    const mapa = new Map();
+    ofertas.forEach((oferta) => {
+      if (oferta?.ofertaDisciplinaId !== undefined && oferta?.ofertaDisciplinaId !== null) {
+        mapa.set(String(oferta.ofertaDisciplinaId), oferta);
+      }
+    });
+    return mapa;
+  }, [ofertas]);
+
   const questoesSimulado = Array.isArray(guiaRevisao?.simulado)
     ? guiaRevisao.simulado
     : [];
@@ -904,159 +1048,221 @@ export default function CompanheiroEstudosIA() {
                 agenda pessoal.
               </p>
             ) : (
-              <div className="divide-y divide-[var(--border-subtle)]">
-                {blocosPlano.map((bloco) => (
-                  <div key={bloco.localKey} className="space-y-3 py-4">
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-                      <div className="md:col-span-5">
-                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                          Título do Bloco
-                        </label>
-                        <input
-                          type="text"
-                          value={bloco.titulo}
-                          onChange={(e) =>
-                            handleBlocoFieldChange(
-                              bloco.localKey,
-                              "titulo",
-                              e.target.value
-                            )
-                          }
-                          className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
-                        />
-                      </div>
+              <div className="space-y-4">
+                {blocosPlano.map((bloco) => {
+                  const metaDisciplina = resolverMetadadosDisciplinaBloco(
+                    bloco,
+                    ofertasPorId
+                  );
+                  const tomDisciplina = resolverTomCorDisciplina(
+                    metaDisciplina.chaveCor
+                  );
+                  const rotuloDiaData = formatarDiaSemanaCurtoComData(
+                    bloco.data_evento
+                  );
+                  const faixaHora =
+                    bloco.hora_inicio && bloco.hora_fim
+                      ? `${bloco.hora_inicio} – ${bloco.hora_fim}`
+                      : bloco.hora_inicio || "";
+                  const classePrioridade = obterClasseTagPrioridade(
+                    bloco.prioridade
+                  );
 
-                      <div className="md:col-span-3">
-                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                          Data
-                        </label>
-                        <input
-                          type="date"
-                          value={bloco.data_evento}
-                          onChange={(e) =>
-                            handleBlocoFieldChange(
-                              bloco.localKey,
-                              "data_evento",
-                              e.target.value
-                            )
-                          }
-                          className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="md:col-span-2">
-                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                          Início
-                        </label>
-                        <input
-                          type="time"
-                          value={bloco.hora_inicio}
-                          onChange={(e) =>
-                            handleBlocoFieldChange(
-                              bloco.localKey,
-                              "hora_inicio",
-                              e.target.value
-                            )
-                          }
-                          className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="md:col-span-2">
-                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                          Fim
-                        </label>
-                        <input
-                          type="time"
-                          value={bloco.hora_fim}
-                          onChange={(e) =>
-                            handleBlocoFieldChange(
-                              bloco.localKey,
-                              "hora_fim",
-                              e.target.value
-                            )
-                          }
-                          className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-                      <div className="md:col-span-8">
-                        <input
-                          type="text"
-                          value={bloco.descricao}
-                          onChange={(e) =>
-                            handleBlocoFieldChange(
-                              bloco.localKey,
-                              "descricao",
-                              e.target.value
-                            )
-                          }
-                          placeholder="Plano de estudo / foco do bloco"
-                          className="min-h-[38px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-secondary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 md:col-span-4 md:justify-end">
-                        <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(bloco.concluido)}
-                            onChange={(e) =>
-                              handleBlocoFieldChange(
-                                bloco.localKey,
-                                "concluido",
-                                e.target.checked
-                              )
-                            }
-                            className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
-                          />
-                          <span>Concluído</span>
-                        </label>
-
-                        <button
-                          type="button"
-                          onClick={() => handleSalvarBlocoCamada4(bloco)}
-                          disabled={salvandoBlocoKey === bloco.localKey}
-                          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-3 text-xs font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
-                        >
-                          {salvandoBlocoKey === bloco.localKey ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Save className="h-3.5 w-3.5" />
-                          )}
-                          <span>
-                            {bloco.evento_pessoal_id
-                              ? "Salvar edição"
-                              : "Salvar na agenda"}
+                  return (
+                    <article
+                      key={bloco.localKey}
+                      data-study-tone={tomDisciplina}
+                      className={`sincronif-study-card overflow-hidden rounded-xl transition-colors ${
+                        bloco.concluido ? "opacity-80" : ""
+                      }`}
+                    >
+                      {/* Cabeçalho tintado do card com Dia da Semana + Data + Horário, Disciplina e Prioridade */}
+                      <div className="sincronif-study-card-header flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)] shadow-2xs">
+                            <CalendarDays
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]"
+                            />
+                            <span>{rotuloDiaData}</span>
                           </span>
-                        </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleRemoverBloco(bloco)}
-                          aria-label={`Remover bloco ${bloco.titulo}`}
-                          className="inline-flex min-h-[38px] items-center justify-center rounded-lg px-2 text-[var(--text-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
+                          {faixaHora && (
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-2 py-1 font-mono text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
+                              <Clock
+                                aria-hidden="true"
+                                className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
+                              />
+                              <span>{faixaHora}</span>
+                            </span>
+                          )}
+
+                          <span className="sincronif-study-discipline-pill inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold leading-none">
+                            <BookOpen
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 shrink-0"
+                            />
+                            <span className="truncate">
+                              {metaDisciplina.rotulo}
+                            </span>
+                          </span>
+                        </div>
+
+                        <span
+                          className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${classePrioridade}`}
                         >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                          Prioridade {formatarPrioridade(bloco.prioridade)}
+                        </span>
                       </div>
-                    </div>
 
-                    {(bloco.motivo_agendamento || bloco.disciplina_nome) && (
-                      <p className="text-xs text-[var(--text-muted)]">
-                        {bloco.disciplina_nome
-                          ? `${bloco.disciplina_nome} · `
-                          : ""}
-                        Prioridade {formatarPrioridade(bloco.prioridade)}
-                        {bloco.motivo_agendamento
-                          ? ` · ${bloco.motivo_agendamento}`
-                          : ""}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                      {/* Corpo editável do bloco */}
+                      <div className="space-y-3 p-4">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+                          <div className="md:col-span-5">
+                            <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                              Título do Bloco
+                            </label>
+                            <input
+                              type="text"
+                              value={bloco.titulo}
+                              onChange={(e) =>
+                                handleBlocoFieldChange(
+                                  bloco.localKey,
+                                  "titulo",
+                                  e.target.value
+                                )
+                              }
+                              className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+                            />
+                          </div>
+
+                          <div className="md:col-span-3">
+                            <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                              Data
+                            </label>
+                            <input
+                              type="date"
+                              value={bloco.data_evento}
+                              onChange={(e) =>
+                                handleBlocoFieldChange(
+                                  bloco.localKey,
+                                  "data_evento",
+                                  e.target.value
+                                )
+                              }
+                              className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+                            />
+                          </div>
+
+                          <div className="md:col-span-2">
+                            <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                              Início
+                            </label>
+                            <input
+                              type="time"
+                              value={bloco.hora_inicio}
+                              onChange={(e) =>
+                                handleBlocoFieldChange(
+                                  bloco.localKey,
+                                  "hora_inicio",
+                                  e.target.value
+                                )
+                              }
+                              className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+                            />
+                          </div>
+
+                          <div className="md:col-span-2">
+                            <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                              Fim
+                            </label>
+                            <input
+                              type="time"
+                              value={bloco.hora_fim}
+                              onChange={(e) =>
+                                handleBlocoFieldChange(
+                                  bloco.localKey,
+                                  "hora_fim",
+                                  e.target.value
+                                )
+                              }
+                              className="min-h-[40px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+                          <div className="md:col-span-8">
+                            <input
+                              type="text"
+                              value={bloco.descricao}
+                              onChange={(e) =>
+                                handleBlocoFieldChange(
+                                  bloco.localKey,
+                                  "descricao",
+                                  e.target.value
+                                )
+                              }
+                              placeholder="Plano de estudo / foco do bloco"
+                              className="min-h-[38px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-secondary)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none"
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 md:col-span-4 md:justify-end">
+                            <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(bloco.concluido)}
+                                onChange={(e) =>
+                                  handleBlocoFieldChange(
+                                    bloco.localKey,
+                                    "concluido",
+                                    e.target.checked
+                                  )
+                                }
+                                className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
+                              />
+                              <span>Concluído</span>
+                            </label>
+
+                            <button
+                              type="button"
+                              onClick={() => handleSalvarBlocoCamada4(bloco)}
+                              disabled={salvandoBlocoKey === bloco.localKey}
+                              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--color-primary)] px-3 text-xs font-semibold text-[var(--text-on-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer transition-colors"
+                            >
+                              {salvandoBlocoKey === bloco.localKey ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Save className="h-3.5 w-3.5" />
+                              )}
+                              <span>
+                                {bloco.evento_pessoal_id
+                                  ? "Salvar edição"
+                                  : "Salvar na agenda"}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleRemoverBloco(bloco)}
+                              aria-label={`Remover bloco ${bloco.titulo}`}
+                              className="inline-flex min-h-[38px] items-center justify-center rounded-lg px-2 text-[var(--text-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {bloco.motivo_agendamento && (
+                          <p className="text-xs text-[var(--text-muted)]">
+                            {bloco.motivo_agendamento}
+                          </p>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
           </div>

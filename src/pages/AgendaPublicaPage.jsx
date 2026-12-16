@@ -177,6 +177,7 @@ function classificarBordaCurso(evento) {
 }
 
 function classificarCategoriaVisual(evento) {
+  const camada = normalizarTexto(evento?.camada);
   const tipo = normalizarTexto(evento?.tipoEvento);
   const status = normalizarTexto(evento?.status);
   const tituloNorm = normalizarTexto(evento?.titulo);
@@ -192,39 +193,50 @@ function classificarCategoriaVisual(evento) {
     };
   }
 
-  // 2. Sessões de aula e itens "Aula Confirmada..." (verde Confirmação)
+  // 2. Sessões de aula individuais (verde Confirmação, ou âmbar se pendente/alerta)
   if (ehSessaoAulaIndividual(evento)) {
+    if (STATUS_ALERTA.has(status)) {
+      return {
+        chave: "alerta",
+        rotulo: "Alerta / Prova",
+        classeMarcador: "bg-[var(--agenda-cat-alerta)]",
+        classeFundo: "bg-[var(--agenda-cat-alerta-soft)]",
+        classeTexto: "text-[var(--agenda-cat-alerta-text)]",
+      };
+    }
     return {
       chave: "confirmacao",
       rotulo: "Confirmação",
-      classeMarcador: "bg-[var(--color-success)]",
-      classeFundo: "bg-[var(--color-success-soft)]",
-      classeTexto: "text-[var(--color-success)]",
+      classeMarcador: "bg-[var(--agenda-cat-confirmacao)]",
+      classeFundo: "bg-[var(--agenda-cat-confirmacao-soft)]",
+      classeTexto: "text-[var(--agenda-cat-confirmacao-text)]",
     };
   }
 
-  // 3. Sábado Letivo, Feriados, Recessos e Marcos Institucionais (verde)
+  // 3. Sábado Letivo, Feriados, Recessos e Marcos Institucionais (cinza-azulado / grafite)
   if (tipo === "SABADO_LETIVO" || tituloNorm.includes("SABADO LETIVO")) {
     return {
-      chave: "confirmacao",
-      rotulo: "Sábado Letivo",
-      classeMarcador: "bg-[var(--color-success)]",
-      classeFundo: "bg-[var(--color-success-soft)]",
-      classeTexto: "text-[var(--color-success)]",
+      chave: "institucional",
+      rotulo: "Institucional · Sábado Letivo",
+      classeMarcador: "bg-[var(--agenda-cat-institucional)]",
+      classeFundo: "bg-[var(--agenda-cat-institucional-soft)]",
+      classeTexto: "text-[var(--agenda-cat-institucional-text)]",
     };
   }
 
   if (
+    camada === "CAMADA_1" ||
     TIPOS_INSTITUCIONAIS.has(tipo) ||
     tituloNorm.includes("FERIADO") ||
-    tituloNorm.includes("RECESSO")
+    tituloNorm.includes("RECESSO") ||
+    tituloNorm.includes("NATAL")
   ) {
     return {
-      chave: "confirmacao",
+      chave: "institucional",
       rotulo: "Institucional",
-      classeMarcador: "bg-[var(--color-success)]",
-      classeFundo: "bg-[var(--color-success-soft)]",
-      classeTexto: "text-[var(--color-success)]",
+      classeMarcador: "bg-[var(--agenda-cat-institucional)]",
+      classeFundo: "bg-[var(--agenda-cat-institucional-soft)]",
+      classeTexto: "text-[var(--agenda-cat-institucional-text)]",
     };
   }
 
@@ -250,13 +262,13 @@ function classificarCategoriaVisual(evento) {
     };
   }
 
-  // 6. Padrão institucional (verde)
+  // 6. Padrão institucional (cinza-azulado / grafite)
   return {
-    chave: "confirmacao",
+    chave: "institucional",
     rotulo: "Institucional",
-    classeMarcador: "bg-[var(--color-success)]",
-    classeFundo: "bg-[var(--color-success-soft)]",
-    classeTexto: "text-[var(--color-success)]",
+    classeMarcador: "bg-[var(--agenda-cat-institucional)]",
+    classeFundo: "bg-[var(--agenda-cat-institucional-soft)]",
+    classeTexto: "text-[var(--agenda-cat-institucional-text)]",
   };
 }
 
@@ -481,9 +493,16 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
               <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
                 <span
                   aria-hidden="true"
-                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-success)]"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-confirmacao)]"
                 />
-                <span>Confirmações / Institucional</span>
+                <span>Confirmações</span>
+              </span>
+              <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-institucional)]"
+                />
+                <span>Institucional</span>
               </span>
               <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
                 <span

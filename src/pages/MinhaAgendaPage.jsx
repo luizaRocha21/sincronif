@@ -84,6 +84,18 @@ function obterUrlExternaSegura(url) {
   }
 }
 
+const TIPOS_INSTITUCIONAIS = new Set([
+  "SABADO_LETIVO",
+  "FERIADO_NACIONAL",
+  "FERIADO_ESTADUAL",
+  "FERIADO_MUNICIPAL",
+  "PONTO_FACULTATIVO",
+  "RECESSO_ACADEMICO",
+  "CONSELHO_CLASSE",
+  "EVENTO_INSTITUCIONAL",
+  "LETIVO",
+]);
+
 const TIPOS_ALERTA_PROVA = new Set([
   "PROVA_PRESENCIAL",
   "ENTREGA_TRABALHO",
@@ -94,7 +106,14 @@ const TIPOS_ALERTA_PROVA = new Set([
 
 const STATUS_ALERTA = new Set(["PENDENTE", "EM_ALINHAMENTO", "REMARCADO"]);
 
-const TIPOS_EVENTO_DA = new Set(["EVENTO_ESTUDANTIL", "EVENTO_CURSO"]);
+const TIPOS_EVENTO_DA = new Set([
+  "EVENTO_ESTUDANTIL",
+  "EVENTO_CURSO",
+  "EVENTO_DA",
+  "PALESTRA",
+  "RODA_CONVERSA",
+  "CONFRATERNIZACAO",
+]);
 
 const TIPOS_CANCELAMENTO = new Set([
   "CANCELADA_DOCENTE",
@@ -105,6 +124,41 @@ const PADRAO_TITULO_EVENTO_DA =
   /\b(da\b|diret[óo]rio acad[êe]mico|palestra|roda de conversa|confraterniza[çc][ãa]o|encontro estudantil|semana acad[êe]mica|acolhimento|calourada)\b/i;
 
 const CURSOS_CONHECIDOS_BASE = new Set(["ADS", "MIND"]);
+
+function normalizarTextoAgenda(valor) {
+  return String(valor || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toUpperCase();
+}
+
+function formatarRotuloCompactoClassroom(evento) {
+  const titulo = String(evento?.titulo || "Atividade do Classroom").trim();
+  const materiaBruta = String(
+    evento?.materiaNome || evento?.cursoNome || evento?.cursoCodigo || ""
+  ).trim();
+  const materiaNorm = normalizarTextoAgenda(materiaBruta);
+
+  if (!materiaBruta || materiaNorm === "CLASSROOM" || materiaNorm === "CAMPUS") {
+    return titulo;
+  }
+
+  const matchCodigo = materiaBruta.match(/\b([A-Z]{2,5}\d{2,3})\b/i);
+  const prefixo = matchCodigo
+    ? matchCodigo[1].toUpperCase()
+    : materiaBruta.split(/\s+[-—–·:]\s+/)[0].trim().slice(0, 14);
+
+  if (!prefixo) {
+    return titulo;
+  }
+
+  if (normalizarTextoAgenda(titulo).startsWith(normalizarTextoAgenda(prefixo))) {
+    return titulo;
+  }
+
+  return `${prefixo} · ${titulo}`;
+}
 
 function formatarIsoLocal(ano, mes, dia) {
   return `${String(ano).padStart(4, "0")}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
@@ -186,10 +240,41 @@ function gerarDiasSemanaDaData(dataIso) {
   return dias;
 }
 
+function ehSessaoAulaAgenda(evento) {
+  const camada = normalizarTextoAgenda(evento?.camada);
+  const tipo = normalizarTextoAgenda(evento?.tipoEvento);
+  const idTexto = String(evento?.id || "").toLowerCase();
+  const tituloNorm = normalizarTextoAgenda(evento?.titulo);
+
+  return (
+    camada === "CAMADA_2A" ||
+    tipo === "AULA" ||
+    idTexto.startsWith("sessao-") ||
+    tituloNorm.startsWith("AULA CONFIRMADA")
+  );
+}
+
+function ehEventoInstitucionalAgenda(evento) {
+  const camada = normalizarTextoAgenda(evento?.camada);
+  const tipo = normalizarTextoAgenda(evento?.tipoEvento);
+  const tituloNorm = normalizarTextoAgenda(evento?.titulo);
+
+  return (
+    camada === "CAMADA_1" ||
+    TIPOS_INSTITUCIONAIS.has(tipo) ||
+    tituloNorm.includes("FERIADO") ||
+    tituloNorm.includes("RECESSO") ||
+    tituloNorm.includes("SABADO LETIVO") ||
+    tituloNorm.includes("NATAL") ||
+    tituloNorm.includes("CONSELHO DE CLASSE")
+  );
+}
+
 function classificarEventoAgenda(evento) {
-  const tipo = String(evento?.tipoEvento || "").toUpperCase();
-  const status = String(evento?.status || "").toUpperCase();
+  const tipo = normalizarTextoAgenda(evento?.tipoEvento);
+  const status = normalizarTextoAgenda(evento?.status);
   const titulo = String(evento?.titulo || "");
+  const tituloNorm = normalizarTextoAgenda(titulo);
 
   if (
     TIPOS_CANCELAMENTO.has(tipo) ||
@@ -197,6 +282,7 @@ function classificarEventoAgenda(evento) {
     status === "NEGADA"
   ) {
     return {
+      chave: "cancelamento",
       rotulo: "Cancelamento",
       classeMarcador: "bg-[var(--agenda-cat-cancelado)]",
       classeFundo: "bg-[var(--agenda-cat-cancelado-soft)]",
@@ -211,16 +297,11 @@ function classificarEventoAgenda(evento) {
     tipo === "CLASSROOM"
   ) {
     return {
-      rotulo: "Classroom",
-      classeMarcador:
-        status === "ENTREGUE"
-          ? "bg-[var(--color-success)]"
-          : "bg-[var(--color-primary)]",
-      classeFundo:
-        status === "ENTREGUE"
-          ? "bg-[var(--color-success-soft)]"
-          : "bg-[var(--color-sage-soft)]",
-      classeTexto: "text-[var(--text-primary)]",
+      chave: "classroom",
+      rotulo: "Google Classroom",
+      classeMarcador: "sincronif-classroom-dot",
+      classeFundo: "sincronif-classroom-chip",
+      classeTexto: "sincronif-classroom-link",
     };
   }
 
@@ -229,6 +310,7 @@ function classificarEventoAgenda(evento) {
     (evento?.camada === "CAMADA_2B" && PADRAO_TITULO_EVENTO_DA.test(titulo))
   ) {
     return {
+      chave: "evento_da",
       rotulo: "Evento / DA",
       classeMarcador: "bg-[var(--agenda-cat-evento)]",
       classeFundo: "bg-[var(--agenda-cat-evento-soft)]",
@@ -238,6 +320,7 @@ function classificarEventoAgenda(evento) {
 
   if (TIPOS_ALERTA_PROVA.has(tipo) || STATUS_ALERTA.has(status)) {
     return {
+      chave: "alerta",
       rotulo: "Alerta / Prova",
       classeMarcador: "bg-[var(--agenda-cat-alerta)]",
       classeFundo: "bg-[var(--agenda-cat-alerta-soft)]",
@@ -245,14 +328,50 @@ function classificarEventoAgenda(evento) {
     };
   }
 
+  if (ehEventoInstitucionalAgenda(evento)) {
+    const ehSabadoLetivo =
+      tipo === "SABADO_LETIVO" || tituloNorm.includes("SABADO LETIVO");
+    return {
+      chave: "institucional",
+      rotulo: ehSabadoLetivo
+        ? "Institucional · Sábado Letivo"
+        : "Institucional",
+      classeMarcador: "bg-[var(--agenda-cat-institucional)]",
+      classeFundo: "bg-[var(--agenda-cat-institucional-soft)]",
+      classeTexto: "text-[var(--agenda-cat-institucional-text)]",
+    };
+  }
+
+  if (
+    ehSessaoAulaAgenda(evento) ||
+    status === "CONFIRMADA" ||
+    status === "CONFIRMADO"
+  ) {
+    return {
+      chave: "confirmacao",
+      rotulo: "Confirmação",
+      classeMarcador: "bg-[var(--agenda-cat-confirmacao)]",
+      classeFundo: "bg-[var(--agenda-cat-confirmacao-soft)]",
+      classeTexto: "text-[var(--agenda-cat-confirmacao-text)]",
+    };
+  }
+
+  if (evento?.camada === "CAMADA_4") {
+    return {
+      chave: "pessoal",
+      rotulo: "Compromisso Pessoal",
+      classeMarcador: "bg-[var(--color-primary)]",
+      classeFundo: "bg-[var(--color-sage-soft)]",
+      classeTexto: "text-[var(--color-primary)]",
+    };
+  }
+
   return {
-    rotulo:
-      evento?.camada === "CAMADA_4"
-        ? "Compromisso Pessoal"
-        : "Confirmação / Institucional",
-    classeMarcador: "bg-[var(--color-success)]",
-    classeFundo: "bg-[var(--color-success-soft)]",
-    classeTexto: "text-[var(--text-primary)]",
+    chave: "institucional",
+    rotulo: "Institucional",
+    classeMarcador: "bg-[var(--agenda-cat-institucional)]",
+    classeFundo: "bg-[var(--agenda-cat-institucional-soft)]",
+    classeTexto: "text-[var(--agenda-cat-institucional-text)]",
   };
 }
 
@@ -809,9 +928,16 @@ export default function MinhaAgendaPage({ onNavegar }) {
           <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
             <span
               aria-hidden="true"
-              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-success)]"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-confirmacao)]"
             />
-            <span>Confirmações / Institucional</span>
+            <span>Confirmações</span>
+          </span>
+          <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-institucional)]"
+            />
+            <span>Institucional</span>
           </span>
           <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
             <span
@@ -834,6 +960,12 @@ export default function MinhaAgendaPage({ onNavegar }) {
             />
             <span>Cancelamentos</span>
           </span>
+          {ehEstudante && (
+            <span className="sincronif-classroom-chip inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 leading-none">
+              <BookOpen aria-hidden="true" className="h-3 w-3 shrink-0" />
+              <span>Classroom</span>
+            </span>
+          )}
         </div>
       </section>
 
@@ -1052,6 +1184,23 @@ export default function MinhaAgendaPage({ onNavegar }) {
                           <div className="hidden sm:flex sm:flex-col sm:gap-1">
                             {listaDia.slice(0, 2).map((evento) => {
                               const cat = classificarEventoAgenda(evento);
+                              if (evento.ehClassroom) {
+                                return (
+                                  <span
+                                    key={evento.id}
+                                    title={`${evento.materiaNome ? `${evento.materiaNome} — ` : ""}${evento.titulo}`}
+                                    className="sincronif-classroom-chip flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-[11px] font-medium"
+                                  >
+                                    <BookOpen
+                                      aria-hidden="true"
+                                      className="h-3 w-3 shrink-0"
+                                    />
+                                    <span className="truncate">
+                                      {formatarRotuloCompactoClassroom(evento)}
+                                    </span>
+                                  </span>
+                                );
+                              }
                               return (
                                 <span
                                   key={evento.id}
@@ -1064,11 +1213,6 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                   <span className="truncate">
                                     {evento.titulo}
                                   </span>
-                                  {evento.ehClassroom && (
-                                    <span className="ml-auto shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 text-[9px] font-semibold text-[var(--color-primary)]">
-                                      Classroom
-                                    </span>
-                                  )}
                                 </span>
                               );
                             })}
@@ -1128,6 +1272,23 @@ export default function MinhaAgendaPage({ onNavegar }) {
                       ) : (
                         listaDia.slice(0, 3).map((evento) => {
                           const cat = classificarEventoAgenda(evento);
+                          if (evento.ehClassroom) {
+                            return (
+                              <span
+                                key={evento.id}
+                                title={`${evento.materiaNome ? `${evento.materiaNome} — ` : ""}${evento.titulo}`}
+                                className="sincronif-classroom-chip flex items-center gap-1 truncate rounded px-1.5 py-1 text-[11px] font-medium"
+                              >
+                                <BookOpen
+                                  aria-hidden="true"
+                                  className="h-3 w-3 shrink-0"
+                                />
+                                <span className="truncate">
+                                  {formatarRotuloCompactoClassroom(evento)}
+                                </span>
+                              </span>
+                            );
+                          }
                           return (
                             <span
                               key={evento.id}
@@ -1138,11 +1299,6 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                 className={`h-2 w-2 shrink-0 rounded-xs ${cat.classeMarcador}`}
                               />
                               <span className="truncate">{evento.titulo}</span>
-                              {evento.ehClassroom && (
-                                <span className="ml-auto shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 text-[9px] font-semibold text-[var(--color-primary)]">
-                                  Classroom
-                                </span>
-                              )}
                             </span>
                           );
                         })
@@ -1195,34 +1351,99 @@ export default function MinhaAgendaPage({ onNavegar }) {
               Nenhum evento registrado nesta data para o filtro atual.
             </p>
           ) : (
-            <ul className="mt-4 divide-y divide-[var(--border-subtle)]">
+            <ul className="mt-4 space-y-3">
               {eventosDoDia.map((evento) => {
                 const cat = classificarEventoAgenda(evento);
                 const rotuloOrigem =
                   ROTULOS_ORIGEM[evento.camada] || "Agenda";
+                const statusNorm = normalizarTextoAgenda(evento.status);
                 const rotuloStatus =
                   ROTULOS_STATUS[evento.status] || "Confirmado";
                 const linkClassroomSeguro = evento.ehClassroom
                   ? obterUrlExternaSegura(evento.linkClassroom)
                   : null;
 
-                return (
-                  <li key={evento.id} className="py-3.5 first:pt-0 last:pb-0">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-semibold">
-                        <span
-                          aria-hidden="true"
-                          className={`h-2.5 w-2.5 rounded-full ${cat.classeMarcador}`}
-                        />
-                        {evento.ehClassroom ? (
-                          <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--color-sage-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-primary)]">
-                            Classroom
+                if (evento.ehClassroom) {
+                  const ehEntregue = statusNorm === "ENTREGUE";
+                  return (
+                    <li
+                      key={evento.id}
+                      className="sincronif-classroom-detail-card rounded-xl p-3.5 transition-colors duration-150"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="sincronif-classroom-badge inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold leading-none">
+                            <BookOpen
+                              aria-hidden="true"
+                              className="h-3 w-3 shrink-0"
+                            />
+                            <span>Google Classroom</span>
                           </span>
-                        ) : (
-                          <span className={cat.classeTexto || "text-[var(--text-primary)]"}>
-                            {cat.rotulo}
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none ${
+                              ehEntregue
+                                ? "sincronif-classroom-status-entregue"
+                                : "sincronif-classroom-status-pendente"
+                            }`}
+                          >
+                            {ehEntregue ? "Entregue" : "Pendente"}
+                          </span>
+                        </div>
+
+                        {evento.faixaHorarioCodigo && (
+                          <span className="inline-flex items-center gap-1 font-[var(--font-mono)] text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
+                            <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                            <span>{evento.faixaHorarioCodigo}</span>
                           </span>
                         )}
+                      </div>
+
+                      <h3 className="mt-2 font-[var(--font-display)] text-sm font-bold text-[var(--text-primary)]">
+                        {evento.titulo}
+                      </h3>
+
+                      {(evento.materiaNome || evento.cursoCodigo) && (
+                        <p className="mt-1 text-xs font-medium text-[var(--text-secondary)]">
+                          {evento.materiaNome || evento.cursoCodigo}
+                        </p>
+                      )}
+
+                      {linkClassroomSeguro && (
+                        <div className="mt-2.5">
+                          <a
+                            href={linkClassroomSeguro}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="sincronif-classroom-link inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
+                          >
+                            <span>Abrir no Classroom</span>
+                            <ExternalLink
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 shrink-0"
+                            />
+                          </a>
+                        </div>
+                      )}
+                    </li>
+                  );
+                }
+
+                return (
+                  <li
+                    key={evento.id}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 transition-colors duration-150"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span
+                        className={`inline-flex items-center gap-1.5 font-semibold ${
+                          cat.classeTexto || "text-[var(--text-primary)]"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-2.5 w-2.5 shrink-0 rounded-xs ${cat.classeMarcador}`}
+                        />
+                        <span>{cat.rotulo}</span>
                       </span>
 
                       {evento.faixaHorarioCodigo && (
@@ -1233,7 +1454,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
                       )}
                     </div>
 
-                    <h3 className="mt-1 font-[var(--font-display)] text-sm font-bold text-[var(--text-primary)]">
+                    <h3 className="mt-1.5 font-[var(--font-display)] text-sm font-bold text-[var(--text-primary)]">
                       {evento.titulo}
                     </h3>
 
@@ -1246,23 +1467,6 @@ export default function MinhaAgendaPage({ onNavegar }) {
                       <span aria-hidden="true">·</span>
                       <span>{rotuloStatus}</span>
                     </div>
-
-                    {linkClassroomSeguro && (
-                      <div className="mt-2">
-                        <a
-                          href={linkClassroomSeguro}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-primary)] hover:underline"
-                        >
-                          <span>Abrir no Classroom</span>
-                          <ExternalLink
-                            aria-hidden="true"
-                            className="h-3.5 w-3.5 shrink-0"
-                          />
-                        </a>
-                      </div>
-                    )}
                   </li>
                 );
               })}

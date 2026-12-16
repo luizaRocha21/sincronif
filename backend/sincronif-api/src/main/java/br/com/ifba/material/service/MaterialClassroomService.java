@@ -1,6 +1,7 @@
 package br.com.ifba.material.service;
 
 import br.com.ifba.client.GeminiWebClient;
+import br.com.ifba.estudante.entity.PerfilEstudante;
 import br.com.ifba.estudante.repository.PerfilEstudanteRepository;
 import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
 import br.com.ifba.infrastructure.enums.StatusMatriculaEnum;
@@ -34,6 +35,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -96,8 +98,9 @@ public class MaterialClassroomService implements MaterialClassroomIService {
     @Transactional(readOnly = true)
     public Page<MaterialClassroom> findByOfertaDisciplinaId(Long ofertaDisciplinaId, Pageable pageable) {
         final Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        final Usuario usuario = obterUsuarioAtivo(usuarioAutenticadoId);
         OfertaDisciplina oferta = obterOfertaExistente(ofertaDisciplinaId);
-        scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, oferta.getCursoId());
+        validarPermissaoLeituraOferta(usuario, oferta);
 
         log.info("Listando materiais do Classroom por ofertaDisciplinaId={}", ofertaDisciplinaId);
         Page<MaterialClassroom> page = materialClassroomRepository.findByOfertaDisciplinaId(ofertaDisciplinaId, pageable);
@@ -263,18 +266,7 @@ public class MaterialClassroomService implements MaterialClassroomIService {
 
         if (ofertaDisciplinaId != null) {
             OfertaDisciplina oferta = obterOfertaExistente(ofertaDisciplinaId);
-            scopedRbacService.validarAcessoAoCurso(usuarioAutenticadoId, oferta.getCursoId());
-
-            if (ehSomenteEstudante(usuario)
-                    && !scopedRbacService.possuiPermissaoAdminCurso(usuarioAutenticadoId, oferta.getCursoId())
-                    && !scopedRbacService.possuiPermissaoDocenteNoCurso(usuarioAutenticadoId, oferta.getCursoId())) {
-                Set<Long> ofertasCursando = obterOfertasCursandoDoEstudante(usuarioAutenticadoId);
-                if (!ofertasCursando.contains(ofertaDisciplinaId)) {
-                    throw new BusinessException(
-                            "Acesso negado: estudante não possui matrícula ativa (CURSANDO) na oferta de disciplina ID: "
-                                    + ofertaDisciplinaId);
-                }
-            }
+            validarPermissaoLeituraOferta(usuario, oferta);
 
             List<Double> vetorConsulta = geminiWebClient.embedContent(consultaLimpa, "RETRIEVAL_QUERY").block();
             String vetorPg = geminiWebClient.formatarPgVector(vetorConsulta);
@@ -285,24 +277,23 @@ public class MaterialClassroomService implements MaterialClassroomIService {
                 List<Double> vetorConsulta = geminiWebClient.embedContent(consultaLimpa, "RETRIEVAL_QUERY").block();
                 String vetorPg = geminiWebClient.formatarPgVector(vetorConsulta);
                 resultados = materialClassroomRepository.buscarSemanticaGlobal(vetorPg, limiteEfetivo);
-            } else if (ehSomenteEstudante(usuario)) {
-                Set<Long> ofertasCursando = obterOfertasCursandoDoEstudante(usuarioAutenticadoId);
-                if (ofertasCursando.isEmpty()) {
-                    return List.of();
-                }
-                List<Double> vetorConsulta = geminiWebClient.embedContent(consultaLimpa, "RETRIEVAL_QUERY").block();
-                String vetorPg = geminiWebClient.formatarPgVector(vetorConsulta);
-                resultados = materialClassroomRepository.buscarSemanticaPorOfertas(
-                        ofertasCursando, vetorPg, limiteEfetivo);
             } else {
                 Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
-                if (cursosPermitidos.isEmpty()) {
+                Set<Long> ofertasCursando = ehSomenteEstudante(usuario)
+                        ? obterOfertasCursandoDoEstudante(usuarioAutenticadoId)
+                        : Set.of();
+                if (cursosPermitidos.isEmpty() && ofertasCursando.isEmpty()) {
                     return List.of();
                 }
                 List<Double> vetorConsulta = geminiWebClient.embedContent(consultaLimpa, "RETRIEVAL_QUERY").block();
                 String vetorPg = geminiWebClient.formatarPgVector(vetorConsulta);
-                resultados = materialClassroomRepository.buscarSemanticaPorCursos(
-                        cursosPermitidos, vetorPg, limiteEfetivo);
+                if (!cursosPermitidos.isEmpty()) {
+                    resultados = materialClassroomRepository.buscarSemanticaPorCursos(
+                            cursosPermitidos, vetorPg, limiteEfetivo);
+                } else {
+                    resultados = materialClassroomRepository.buscarSemanticaPorOfertas(
+                            ofertasCursando, vetorPg, limiteEfetivo);
+                }
             }
         }
 
@@ -435,6 +426,30 @@ public class MaterialClassroomService implements MaterialClassroomIService {
         return limpo;
     }
 
+    private void validarPermissaoLeituraOferta(Usuario usuario, OfertaDisciplina oferta) {
+        if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            return;
+        }
+        Long usuarioId = usuario.getId();
+        if (scopedRbacService.possuiAcessoAoCurso(usuarioId, oferta.getCursoId())) {
+            return;
+        }
+        Optional<PerfilEstudante> perfilOpt = perfilEstudanteRepository.findByUsuarioId(usuarioId)
+                .filter(perfil -> !Boolean.FALSE.equals(perfil.getAtivo()));
+        if (perfilOpt.isPresent()) {
+            PerfilEstudante perfil = perfilOpt.get();
+            boolean mesmoCurso = oferta.getCursoId() != null && oferta.getCursoId().equals(perfil.getCursoId());
+            boolean matriculado = perfil.getId() != null
+                    && matriculaRepository.existsByOfertaDisciplinaIdAndPerfilEstudanteId(
+                            oferta.getId(), perfil.getId());
+            if (mesmoCurso || matriculado) {
+                return;
+            }
+        }
+        throw new BusinessException(
+                "Acesso negado: usuário não possui matrícula na oferta nem vínculo ativo com o curso da disciplina informada.");
+    }
+
     private boolean ehSomenteEstudante(Usuario usuario) {
         PapelUsuarioEnum papel = usuario.getPapelPrincipal();
         return papel == PapelUsuarioEnum.ESTUDANTE
@@ -444,7 +459,7 @@ public class MaterialClassroomService implements MaterialClassroomIService {
 
     private Set<Long> obterOfertasCursandoDoEstudante(Long usuarioId) {
         return perfilEstudanteRepository.findByUsuarioId(usuarioId)
-                .filter(perfil -> Boolean.TRUE.equals(perfil.getAtivo()))
+                .filter(perfil -> !Boolean.FALSE.equals(perfil.getAtivo()))
                 .map(perfil -> matriculaRepository
                         .findByPerfilEstudanteIdAndStatus(perfil.getId(), StatusMatriculaEnum.CURSANDO)
                         .stream()
