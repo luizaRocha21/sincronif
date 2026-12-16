@@ -729,7 +729,9 @@ export default function CalendarioQuatroCamadas({
           idStr.startsWith("sessao-");
         const ehInstitucional = camadaId === "CAMADA_1" && !ehEventoAcademico;
         const ehEventoDa = Boolean(ev?.origemEstudantilDa);
-        const ehMinhaDisciplina = Boolean(ev?.ehMinhaDisciplina);
+        const ehMinhaDisciplina = Boolean(
+          ev?.ehMinhaDisciplina ?? ev?.eh_minha_disciplina
+        );
 
         const docenteNome =
           ev?.docenteNome ||
@@ -878,6 +880,13 @@ export default function CalendarioQuatroCamadas({
           origemBase && typeof origemBase === "object"
             ? {
                 ...origemBase,
+                ehMinhaDisciplina,
+                eh_minha_disciplina: ehMinhaDisciplina,
+                qtd_alunos_impactados:
+                  qtdAlunosImpactados ??
+                  origemBase.qtd_alunos_impactados ??
+                  origemBase.qtdAlunosImpactados ??
+                  null,
                 abrangencia_impacto:
                   origemBase.abrangencia_impacto || abrangenciaImpacto || null,
                 todos_alunos_impactados:
@@ -1798,20 +1807,64 @@ export default function CalendarioQuatroCamadas({
                         item.camadaId === "CAMADA_3" ||
                         (modoDocente && item.todosAlunosImpactados)) && (
                         <div className="pt-1">
-                          <button
-                            type="button"
-                            onClick={() => onAbrirVisibilidadeCruzada(item.origem)}
-                            className="text-xs font-semibold text-[var(--color-primary)] hover:underline inline-flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <Users className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>
-                              Ver alunos impactados
-                              {typeof item.qtdAlunosImpactados === "number" &&
-                              !item.todosAlunosImpactados
-                                ? ` (${item.qtdAlunosImpactados})`
-                                : ""}
-                            </span>
-                          </button>
+                          {modoDocente ? (
+                            item.ehMinhaDisciplina ? (
+                              <button
+                                type="button"
+                                onClick={() => onAbrirVisibilidadeCruzada(item.origem)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-primary)] bg-[var(--bg-surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-[var(--text-on-primary)] transition-colors cursor-pointer"
+                              >
+                                <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>
+                                  Ver alunos da turma
+                                  {typeof item.qtdAlunosImpactados === "number"
+                                    ? ` (${item.qtdAlunosImpactados})`
+                                    : ""}
+                                </span>
+                              </button>
+                            ) : typeof item.qtdAlunosImpactados === "number" &&
+                              item.qtdAlunosImpactados === 0 ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                                <CheckCircle2
+                                  className="w-3 h-3 shrink-0 text-[var(--text-muted)]"
+                                  aria-hidden="true"
+                                />
+                                <span>Sem choque com suas turmas neste horário</span>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => onAbrirVisibilidadeCruzada(item.origem)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:opacity-90 transition-opacity cursor-pointer"
+                              >
+                                <Users
+                                  className="w-3.5 h-3.5 text-[var(--color-warning)]"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  Ver alunos impactados
+                                  {typeof item.qtdAlunosImpactados === "number"
+                                    ? ` (${item.qtdAlunosImpactados})`
+                                    : ""}
+                                </span>
+                              </button>
+                            )
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onAbrirVisibilidadeCruzada(item.origem)}
+                              className="text-xs font-semibold text-[var(--color-primary)] hover:underline inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>
+                                Ver alunos impactados
+                                {typeof item.qtdAlunosImpactados === "number" &&
+                                !item.todosAlunosImpactados
+                                  ? ` (${item.qtdAlunosImpactados})`
+                                  : ""}
+                              </span>
+                            </button>
+                          )}
                         </div>
                       )}
                   </li>

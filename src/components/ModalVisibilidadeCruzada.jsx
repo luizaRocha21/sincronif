@@ -153,8 +153,10 @@ export default function ModalVisibilidadeCruzada({
   useEffect(() => {
     if (!aberto) {
       setErro("");
-      setFiltroOfertaId("TODAS");
     }
+    setFiltroOfertaId("TODAS");
+    setFiltroSobreposicao("TODOS");
+    setTermoBusca("");
   }, [aberto, idEventoResolvido]);
 
   // Fechamento acessível via tecla Escape
@@ -480,6 +482,11 @@ export default function ModalVisibilidadeCruzada({
         "Docente autenticado"
     );
 
+  const ehEventoPropriaTurma = Boolean(
+    ehPerfilDocente &&
+      (evento?.ehMinhaDisciplina ?? evento?.eh_minha_disciplina)
+  );
+
   return (
     <div
       role="dialog"
@@ -494,7 +501,9 @@ export default function ModalVisibilidadeCruzada({
           <div>
             <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
               <span className="font-semibold text-[var(--color-primary)]">
-                Estudantes Impactados
+                {ehEventoPropriaTurma
+                  ? "Estudantes da turma"
+                  : "Estudantes Impactados"}
               </span>
               {dataEventoExibicao && (
                 <>
@@ -614,30 +623,32 @@ export default function ModalVisibilidadeCruzada({
               </select>
             )}
 
-            <div
-              role="group"
-              aria-label="Filtrar por tipo de impacto"
-              className="inline-flex items-center p-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] self-start"
-            >
-              {[
-                { id: "TODOS", rotulo: "Todos" },
-                { id: "MESMO_HORARIO", rotulo: "Choque de horário" },
-                { id: "MESMO_DIA", rotulo: "Sem choque" },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFiltroSobreposicao(tab.id)}
-                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                    filtroSobreposicao === tab.id
-                      ? "bg-[var(--color-primary)] text-[var(--text-on-primary)] font-semibold"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
-                  }`}
-                >
-                  {tab.rotulo}
-                </button>
-              ))}
-            </div>
+            {!ehEventoPropriaTurma && (
+              <div
+                role="group"
+                aria-label="Filtrar por tipo de impacto"
+                className="inline-flex items-center p-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] self-start"
+              >
+                {[
+                  { id: "TODOS", rotulo: "Todos" },
+                  { id: "MESMO_HORARIO", rotulo: "Choque de horário" },
+                  { id: "MESMO_DIA", rotulo: "Sem choque" },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFiltroSobreposicao(tab.id)}
+                    className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                      filtroSobreposicao === tab.id
+                        ? "bg-[var(--color-primary)] text-[var(--text-on-primary)] font-semibold"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+                    }`}
+                  >
+                    {tab.rotulo}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <button
               type="button"
@@ -687,7 +698,9 @@ export default function ModalVisibilidadeCruzada({
             <div className="border border-[var(--border-subtle)] rounded-xl p-8 text-center space-y-1.5">
               <Users className="w-5 h-5 mx-auto text-[var(--text-muted)]" aria-hidden="true" />
               <p className="text-sm font-medium text-[var(--text-primary)]">
-                Nenhum estudante impactado encontrado para os filtros aplicados.
+                {ehEventoPropriaTurma
+                  ? "Nenhum estudante matriculado encontrado para os filtros aplicados."
+                  : "Nenhum estudante impactado encontrado para os filtros aplicados."}
               </p>
               <p className="text-xs text-[var(--text-muted)]">
                 Ajuste a busca ou limpe o filtro de horário para ver todos os vínculos.
@@ -702,7 +715,9 @@ export default function ModalVisibilidadeCruzada({
                     <th className="py-2.5 px-4">Matrícula SUAP</th>
                     <th className="py-2.5 px-4">Oferta / Turma</th>
                     <th className="py-2.5 px-4">Faixa horária</th>
-                    <th className="py-2.5 px-4 text-right">Sobreposição</th>
+                    <th className="py-2.5 px-4 text-right">
+                      {ehEventoPropriaTurma ? "Vínculo" : "Sobreposição"}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
@@ -740,25 +755,35 @@ export default function ModalVisibilidadeCruzada({
                         </span>
                       </td>
                       <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] ${
-                            aluno.mesmo_horario_evento
-                              ? "bg-[var(--color-danger-soft)] border-[var(--color-danger)] font-semibold text-[var(--text-primary)]"
-                              : "bg-[var(--bg-surface-muted)] border-[var(--border-subtle)] font-medium text-[var(--text-secondary)]"
-                          }`}
-                        >
+                        {ehEventoPropriaTurma ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border bg-[var(--color-success-soft)] border-[var(--color-success)] text-[11px] font-medium text-[var(--text-primary)]">
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-[var(--color-success)]"
+                              aria-hidden="true"
+                            />
+                            Matriculado na turma
+                          </span>
+                        ) : (
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] ${
                               aluno.mesmo_horario_evento
-                                ? "bg-[var(--color-danger)]"
-                                : "bg-[var(--text-muted)]"
+                                ? "bg-[var(--color-danger-soft)] border-[var(--color-danger)] font-semibold text-[var(--text-primary)]"
+                                : "bg-[var(--bg-surface-muted)] border-[var(--border-subtle)] font-medium text-[var(--text-secondary)]"
                             }`}
-                            aria-hidden="true"
-                          />
-                          {aluno.mesmo_horario_evento
-                            ? "Choque de horário"
-                            : "Sem choque de horário"}
-                        </span>
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                aluno.mesmo_horario_evento
+                                  ? "bg-[var(--color-danger)]"
+                                  : "bg-[var(--text-muted)]"
+                              }`}
+                              aria-hidden="true"
+                            />
+                            {aluno.mesmo_horario_evento
+                              ? "Choque de horário"
+                              : "Sem choque de horário"}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}
