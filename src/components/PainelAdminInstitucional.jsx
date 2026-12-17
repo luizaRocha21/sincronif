@@ -10,6 +10,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import ConfirmDeleteModal from "./ConfirmDeleteModal.jsx";
 import {
   excluirCurso,
   excluirFaixaHorario,
@@ -77,6 +78,8 @@ export default function PainelAdminInstitucional() {
   const [erroGeral, setErroGeral] = useState("");
   const [errosCampos, setErrosCampos] = useState({});
   const [mensagemSucesso, setMensagemSucesso] = useState("");
+  const [itemParaExcluir, setItemParaExcluir] = useState(null);
+  const [excluindoItem, setExcluindoItem] = useState(false);
 
   // Dados institucionais carregados da API
   const [modalidades, setModalidades] = useState([]);
@@ -258,14 +261,40 @@ export default function PainelAdminInstitucional() {
     }
   }
 
-  async function handleExcluirCurso(id) {
+  async function handleConfirmarExclusaoItem() {
+    if (!itemParaExcluir) {
+      return;
+    }
+    setExcluindoItem(true);
     limparMensagens();
     try {
-      await excluirCurso(id);
-      setMensagemSucesso(`Curso #${id} removido com sucesso.`);
+      if (itemParaExcluir.tipo === "CURSO") {
+        await excluirCurso(itemParaExcluir.id);
+        setMensagemSucesso(`Curso "${itemParaExcluir.rotulo}" removido com sucesso.`);
+      } else if (itemParaExcluir.tipo === "FAIXA") {
+        await excluirFaixaHorario(itemParaExcluir.id);
+        setMensagemSucesso(`Faixa de horário "${itemParaExcluir.rotulo}" removida.`);
+      } else if (itemParaExcluir.tipo === "OFERTA") {
+        await excluirOfertaDisciplina(itemParaExcluir.id);
+        setMensagemSucesso(`Oferta "${itemParaExcluir.rotulo}" removida.`);
+      } else if (itemParaExcluir.tipo === "MANDATO") {
+        await excluirMandatoDa(itemParaExcluir.id);
+        setMensagemSucesso(`Mandato "${itemParaExcluir.rotulo}" removido.`);
+      }
+      setItemParaExcluir(null);
       await carregarDadosInstitucionais();
     } catch (erro) {
-      tratarErroApi(erro, "Não foi possível remover o curso.");
+      const mensagemFallback =
+        itemParaExcluir.tipo === "CURSO"
+          ? "Não foi possível remover o curso."
+          : itemParaExcluir.tipo === "FAIXA"
+          ? "Não foi possível remover a faixa de horário."
+          : itemParaExcluir.tipo === "OFERTA"
+          ? "Não foi possível remover a oferta."
+          : "Não foi possível remover o mandato do DA.";
+      tratarErroApi(erro, mensagemFallback);
+    } finally {
+      setExcluindoItem(false);
     }
   }
 
@@ -325,16 +354,7 @@ export default function PainelAdminInstitucional() {
     }
   }
 
-  async function handleExcluirFaixa(id) {
-    limparMensagens();
-    try {
-      await excluirFaixaHorario(id);
-      setMensagemSucesso(`Faixa de horário #${id} removida.`);
-      await carregarDadosInstitucionais();
-    } catch (erro) {
-      tratarErroApi(erro, "Não foi possível remover a faixa de horário.");
-    }
-  }
+
 
   // --- Handlers: Ofertas ---
   function handleAlterarOfertaCampo(event) {
@@ -401,16 +421,7 @@ export default function PainelAdminInstitucional() {
     }
   }
 
-  async function handleExcluirOferta(id) {
-    limparMensagens();
-    try {
-      await excluirOfertaDisciplina(id);
-      setMensagemSucesso(`Oferta #${id} removida.`);
-      await carregarDadosInstitucionais();
-    } catch (erro) {
-      tratarErroApi(erro, "Não foi possível remover a oferta.");
-    }
-  }
+
 
   // --- Handlers: Mandatos do DA ---
   function handleAlterarMandatoCampo(event) {
@@ -454,16 +465,7 @@ export default function PainelAdminInstitucional() {
     }
   }
 
-  async function handleExcluirMandato(id) {
-    limparMensagens();
-    try {
-      await excluirMandatoDa(id);
-      setMensagemSucesso(`Mandato #${id} removido.`);
-      await carregarDadosInstitucionais();
-    } catch (erro) {
-      tratarErroApi(erro, "Não foi possível remover o mandato do DA.");
-    }
-  }
+
 
   // --- Handlers: Upload CSV de Matrículas ---
   function handleSelecionarArquivoCsv(event) {
@@ -740,7 +742,18 @@ export default function PainelAdminInstitucional() {
                       <td className="py-3 px-4 text-right">
                         <button
                           type="button"
-                          onClick={() => handleExcluirCurso(curso.id)}
+                          onClick={() =>
+                            setItemParaExcluir({
+                              tipo: "CURSO",
+                              id: curso.id,
+                              tituloModal: "Excluir curso",
+                              mensagemModal:
+                                "Tem certeza que deseja excluir este curso? Esta ação não poderá ser desfeita.",
+                              rotulo: [curso.sigla, curso.nome]
+                                .filter(Boolean)
+                                .join(" — "),
+                            })
+                          }
                           aria-label={`Excluir curso ${curso.sigla}`}
                           className="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
@@ -957,7 +970,18 @@ export default function PainelAdminInstitucional() {
                       <td className="py-3 px-4 text-right">
                         <button
                           type="button"
-                          onClick={() => handleExcluirFaixa(faixa.id)}
+                          onClick={() =>
+                            setItemParaExcluir({
+                              tipo: "FAIXA",
+                              id: faixa.id,
+                              tituloModal: "Excluir faixa de horário",
+                              mensagemModal:
+                                "Tem certeza que deseja excluir esta faixa de horário do campus? Esta ação não poderá ser desfeita.",
+                              rotulo: `${faixa.codigo} (${formatarHora(
+                                faixa.horaInicio
+                              )}–${formatarHora(faixa.horaFim)})`,
+                            })
+                          }
                           className="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1176,7 +1200,16 @@ export default function PainelAdminInstitucional() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleExcluirOferta(oferta.id)}
+                            onClick={() =>
+                              setItemParaExcluir({
+                                tipo: "OFERTA",
+                                id: oferta.id,
+                                tituloModal: "Excluir oferta de disciplina",
+                                mensagemModal:
+                                  "Tem certeza que deseja excluir esta oferta de disciplina? Esta ação não poderá ser desfeita.",
+                                rotulo: oferta.diario_suap || `Oferta #${oferta.id}`,
+                              })
+                            }
                             className="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1363,7 +1396,18 @@ export default function PainelAdminInstitucional() {
                       <td className="py-3 px-4 text-right">
                         <button
                           type="button"
-                          onClick={() => handleExcluirMandato(mandato.id)}
+                          onClick={() =>
+                            setItemParaExcluir({
+                              tipo: "MANDATO",
+                              id: mandato.id,
+                              tituloModal: "Excluir mandato do DA",
+                              mensagemModal:
+                                "Tem certeza que deseja excluir este mandato do Diretório Acadêmico? Esta ação não poderá ser desfeita.",
+                              rotulo: [mandato.nomeGestao, mandato.cargo]
+                                .filter(Boolean)
+                                .join(" · "),
+                            })
+                          }
                           className="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1509,6 +1553,24 @@ export default function PainelAdminInstitucional() {
           )}
         </div>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(itemParaExcluir)}
+        title={itemParaExcluir?.tituloModal || "Confirmar exclusão"}
+        message={
+          itemParaExcluir?.mensagemModal ||
+          "Esta ação não poderá ser desfeita. Deseja realmente excluir este item?"
+        }
+        itemName={itemParaExcluir?.rotulo || ""}
+        confirmLabel="Excluir"
+        loading={excluindoItem}
+        onConfirm={handleConfirmarExclusaoItem}
+        onCancel={() => {
+          if (!excluindoItem) {
+            setItemParaExcluir(null);
+          }
+        }}
+      />
     </section>
   );
 }

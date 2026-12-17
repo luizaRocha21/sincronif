@@ -14,6 +14,7 @@ import {
 import {
   obterTokenAutenticacao,
   sanitizarMensagemErro,
+  verificarSessaoExpiradaResposta,
 } from "../services/api.js";
 
 const API_BASE_URL = (
@@ -240,18 +241,34 @@ export default function FormEventoAcademico({
     async function carregarCatalogos() {
       const headers = montarHeaders(token, false);
       const [cursosRes, ofertasRes, turmasRes, faixasRes] = await Promise.allSettled([
-        fetch(`${API_BASE_URL}/cursos/findall?size=50`, { headers }).then((r) =>
-          r.ok ? r.json() : { content: [] }
-        ),
-        fetch(`${API_BASE_URL}/ofertas-disciplina/findall?size=100`, { headers }).then((r) =>
-          r.ok ? r.json() : { content: [] }
-        ),
-        fetch(`${API_BASE_URL}/turmas-base/findall?size=100`, { headers }).then((r) =>
-          r.ok ? r.json() : { content: [] }
-        ),
-        fetch(`${API_BASE_URL}/faixas-horario/findall?size=50`, { headers }).then((r) =>
-          r.ok ? r.json() : { content: [] }
-        ),
+        fetch(`${API_BASE_URL}/cursos/findall?size=50`, { headers }).then((r) => {
+          if (!r.ok) {
+            verificarSessaoExpiradaResposta(r);
+            return { content: [] };
+          }
+          return r.json();
+        }),
+        fetch(`${API_BASE_URL}/ofertas-disciplina/findall?size=100`, { headers }).then((r) => {
+          if (!r.ok) {
+            verificarSessaoExpiradaResposta(r);
+            return { content: [] };
+          }
+          return r.json();
+        }),
+        fetch(`${API_BASE_URL}/turmas-base/findall?size=100`, { headers }).then((r) => {
+          if (!r.ok) {
+            verificarSessaoExpiradaResposta(r);
+            return { content: [] };
+          }
+          return r.json();
+        }),
+        fetch(`${API_BASE_URL}/faixas-horario/findall?size=50`, { headers }).then((r) => {
+          if (!r.ok) {
+            verificarSessaoExpiradaResposta(r);
+            return { content: [] };
+          }
+          return r.json();
+        }),
       ]);
 
       if (!ativo) {
@@ -371,6 +388,7 @@ export default function FormEventoAcademico({
       });
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         setErroConflito(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
@@ -532,6 +550,7 @@ export default function FormEventoAcademico({
     }
 
     if (!resposta.ok) {
+      verificarSessaoExpiradaResposta(resposta);
       throw new Error(
         sanitizarMensagemErro(data?.error || data?.message, resposta.status)
       );
@@ -591,6 +610,7 @@ export default function FormEventoAcademico({
       });
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         throw new Error(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
@@ -695,6 +715,7 @@ export default function FormEventoAcademico({
         );
       }
       if (!resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         throw new Error(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );

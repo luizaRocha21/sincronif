@@ -1,6 +1,7 @@
 package br.com.ifba.sessaoaula.dto;
 
 import br.com.ifba.infrastructure.enums.StatusSessaoAulaEnum;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -28,6 +29,7 @@ public class SessaoAulaAlterarStatusRequestDto {
     private StatusSessaoAulaEnum status;
 
     @JsonProperty("comentario_docente")
+    @JsonAlias({"comentarioDocente", "justificativa"})
     @Size(max = 1000, message = "O comentário docente deve ter no máximo 1000 caracteres.")
     private String comentarioDocente;
 }

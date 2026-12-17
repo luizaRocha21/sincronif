@@ -71,6 +71,8 @@ import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -266,7 +268,8 @@ class DocenteIsolamentoEDeslocamentoTest {
         SessaoAulaService sessaoService = new SessaoAulaService(
                 sessaoAulaRepository, alertaService, cursoRepository,
                 ofertaDisciplinaRepository, horarioOfertaRepository,
-                faixaHorarioCampusRepository, perfilDocenteRepository, usuarioRepository);
+                faixaHorarioCampusRepository, perfilDocenteRepository, usuarioRepository,
+                perfilEstudanteRepository, matriculaRepository);
 
         Page<SessaoAula> sessoesDia = sessaoService.findByDataAula(hoje, PageRequest.of(0, 50));
         assertEquals(1, sessoesDia.getTotalElements());
@@ -497,16 +500,18 @@ class DocenteIsolamentoEDeslocamentoTest {
         vinculoAds.setCursoId(1L);
         vinculoAds.setAtivo(Boolean.TRUE);
 
+        YearMonth mesFuturo = YearMonth.now(ZoneId.of("America/Bahia")).plusMonths(1);
+
         SabadoReferencia sabRef = new SabadoReferencia();
         sabRef.setId(301L);
         sabRef.setModalidadeId(10L);
-        sabRef.setDataSabado(LocalDate.of(2026, 12, 19));
+        sabRef.setDataSabado(mesFuturo.atDay(19));
         sabRef.setDiaSemanaReferencia(DiaSemanaEnum.QUARTA);
 
         DiaCalendarioBase diaSabadoDuplicado = new DiaCalendarioBase();
         diaSabadoDuplicado.setId(302L);
         diaSabadoDuplicado.setModalidadeId(10L);
-        diaSabadoDuplicado.setDataReferencia(LocalDate.of(2026, 12, 19));
+        diaSabadoDuplicado.setDataReferencia(mesFuturo.atDay(19));
         diaSabadoDuplicado.setTipoDia(TipoDiaCalendarioEnum.SABADO_LETIVO);
         diaSabadoDuplicado.setTitulo("Sábado Letivo");
 
@@ -519,7 +524,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         minhaProva.setTipoEvento(TipoEventoAcademicoEnum.PROVA_PRESENCIAL);
         minhaProva.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
         minhaProva.setTitulo("Prova PRG04");
-        minhaProva.setDataEvento(LocalDate.of(2026, 12, 17));
+        minhaProva.setDataEvento(mesFuturo.atDay(17));
 
         EventoAcademico provaOutroDocenteAds = new EventoAcademico();
         provaOutroDocenteAds.setId(402L);
@@ -530,7 +535,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         provaOutroDocenteAds.setTipoEvento(TipoEventoAcademicoEnum.PROVA_PRESENCIAL);
         provaOutroDocenteAds.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
         provaOutroDocenteAds.setTitulo("Prova SGT04");
-        provaOutroDocenteAds.setDataEvento(LocalDate.of(2026, 12, 17));
+        provaOutroDocenteAds.setDataEvento(mesFuturo.atDay(17));
 
         EventoAcademico eventoMind = new EventoAcademico();
         eventoMind.setId(403L);
@@ -539,7 +544,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         eventoMind.setTipoEvento(TipoEventoAcademicoEnum.EVENTO_CURSO);
         eventoMind.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
         eventoMind.setTitulo("Evento MIND");
-        eventoMind.setDataEvento(LocalDate.of(2026, 12, 18));
+        eventoMind.setDataEvento(mesFuturo.atDay(18));
 
         when(docenteCursoRepository.findByPerfilDocenteIdAndAtivoTrue(100L)).thenReturn(List.of(vinculoAds));
         when(ofertaDisciplinaRepository.findAtivasPorDocente(100L)).thenReturn(List.of(ofertaPrg04));
@@ -552,12 +557,13 @@ class DocenteIsolamentoEDeslocamentoTest {
         when(sessaoAulaRepository.findByDataAulaBetweenAndExcluidoEmIsNull(any(), any()))
                 .thenReturn(List.of());
 
-        CalendarioTurmasDocenteResponseDto cal = service.consultarCalendarioTurmas(10L, 2026, 12, null);
+        CalendarioTurmasDocenteResponseDto cal = service.consultarCalendarioTurmas(
+                10L, mesFuturo.getYear(), mesFuturo.getMonthValue(), null);
         assertEquals(1, cal.getCursosDisponiveis().size());
         assertEquals("ADS", cal.getCursosDisponiveis().get(0).sigla());
 
         long qtdSabados = cal.getEventos().stream()
-                .filter(e -> LocalDate.of(2026, 12, 19).equals(e.dataEvento()))
+                .filter(e -> mesFuturo.atDay(19).equals(e.dataEvento()))
                 .count();
         assertEquals(1, qtdSabados, "Sábado Letivo não deve aparecer duplicado");
 
@@ -673,6 +679,8 @@ class DocenteIsolamentoEDeslocamentoTest {
         m1Sgt.setPerfilEstudanteId(1001L);
         m1Sgt.setStatus(StatusMatriculaEnum.CURSANDO);
 
+        YearMonth mesFuturo = YearMonth.now(ZoneId.of("America/Bahia")).plusMonths(1);
+
         // Dia 16: Evento geral do campus (confraternização DA conjunta) na mesma faixa N12 -> impacta aula do Jonatas em N12
         EventoAcademico eventoCampus = new EventoAcademico();
         eventoCampus.setId(601L);
@@ -681,7 +689,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         eventoCampus.setTipoEvento(TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL);
         eventoCampus.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
         eventoCampus.setTitulo("Confraternização dos Cursos Superiores (DA)");
-        eventoCampus.setDataEvento(LocalDate.of(2026, 12, 16));
+        eventoCampus.setDataEvento(mesFuturo.atDay(16));
         eventoCampus.setFaixaHorarioId(1L);
 
         SessaoAula aulaDiaCampus = new SessaoAula();
@@ -690,7 +698,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         aulaDiaCampus.setOfertaDisciplinaId(1L);
         aulaDiaCampus.setDocenteEfetivoId(100L);
         aulaDiaCampus.setFaixaHorarioId(1L);
-        aulaDiaCampus.setDataAula(LocalDate.of(2026, 12, 16));
+        aulaDiaCampus.setDataAula(mesFuturo.atDay(16));
         aulaDiaCampus.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
 
         // Dia 17: Prova estendida (+30min) de Rafael em N12 -> impacta aula de Jonatas em N34 com aluno em comum
@@ -703,7 +711,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         provaRafaelAnterior.setTipoEvento(TipoEventoAcademicoEnum.PROVA_PRESENCIAL);
         provaRafaelAnterior.setStatus(StatusEventoAcademicoEnum.CONFIRMADO);
         provaRafaelAnterior.setTitulo("Prova 1 SGT04");
-        provaRafaelAnterior.setDataEvento(LocalDate.of(2026, 12, 17));
+        provaRafaelAnterior.setDataEvento(mesFuturo.atDay(17));
         provaRafaelAnterior.setFaixaHorarioId(1L);
         provaRafaelAnterior.setImpactaOutrosHorarios(Boolean.TRUE);
         provaRafaelAnterior.setMinutosExtensaoProva(30);
@@ -715,7 +723,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         sessaoRedundanteSgt.setOfertaDisciplinaId(2L);
         sessaoRedundanteSgt.setDocenteEfetivoId(200L);
         sessaoRedundanteSgt.setFaixaHorarioId(1L);
-        sessaoRedundanteSgt.setDataAula(LocalDate.of(2026, 12, 17));
+        sessaoRedundanteSgt.setDataAula(mesFuturo.atDay(17));
         sessaoRedundanteSgt.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
 
         SessaoAula aulaJonatasAposProva = new SessaoAula();
@@ -724,7 +732,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         aulaJonatasAposProva.setOfertaDisciplinaId(1L);
         aulaJonatasAposProva.setDocenteEfetivoId(100L);
         aulaJonatasAposProva.setFaixaHorarioId(2L);
-        aulaJonatasAposProva.setDataAula(LocalDate.of(2026, 12, 17));
+        aulaJonatasAposProva.setDataAula(mesFuturo.atDay(17));
         aulaJonatasAposProva.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
 
         // Dia 18: Aula normal do Jonatas sem nenhum conflito -> aulaImpactada = false
@@ -734,7 +742,7 @@ class DocenteIsolamentoEDeslocamentoTest {
         aulaSemImpacto.setOfertaDisciplinaId(1L);
         aulaSemImpacto.setDocenteEfetivoId(100L);
         aulaSemImpacto.setFaixaHorarioId(1L);
-        aulaSemImpacto.setDataAula(LocalDate.of(2026, 12, 18));
+        aulaSemImpacto.setDataAula(mesFuturo.atDay(18));
         aulaSemImpacto.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
 
         when(usuarioRepository.findById(10L)).thenReturn(Optional.of(jonatas));
@@ -766,7 +774,8 @@ class DocenteIsolamentoEDeslocamentoTest {
                 diaCalendarioBaseRepository, sabadoReferenciaRepository,
                 faixaHorarioCampusRepository, turmaBaseRepository, scopedRbacService);
 
-        CalendarioTurmasDocenteResponseDto cal = service.consultarCalendarioTurmas(10L, 2026, 12, null);
+        CalendarioTurmasDocenteResponseDto cal = service.consultarCalendarioTurmas(
+                10L, mesFuturo.getYear(), mesFuturo.getMonthValue(), null);
 
         // Evento de campus tem abrangenciaImpacto = CAMPUS, todosAlunosImpactados = true e qtd = 1 (apenas est1 da aula PRG04 em N12, unificado com o modal)
         MinhaAgendaEventoDto dtoCampus = cal.getEventos().stream()

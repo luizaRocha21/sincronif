@@ -1,16 +1,19 @@
 package br.com.ifba.infrastructure.security;
 
 import br.com.ifba.auditoria.service.AuditoriaLogIService;
+import br.com.ifba.auth.dto.GoogleLoginRequestDto;
 import br.com.ifba.curso.entity.Curso;
 import br.com.ifba.curso.repository.CursoRepository;
 import br.com.ifba.estudante.entity.PerfilEstudante;
 import br.com.ifba.estudante.repository.PerfilEstudanteRepository;
 import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
+import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.security.dto.LoginRequestDto;
 import br.com.ifba.infrastructure.security.dto.LoginResponseDto;
 import br.com.ifba.infrastructure.security.dto.TokenValidacaoResponseDto;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.repository.UsuarioRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +21,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.time.Instant;
@@ -25,7 +30,9 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -159,5 +166,78 @@ class AuthServiceCursoSiglaTest {
         assertNull(validarResp.getCursoSigla());
         assertNull(validarResp.getCursoNome());
         assertNull(validarResp.getCidadeResidencia());
+    }
+
+    @Test
+    @DisplayName("Autenticação aceita tanto login quanto e-mail completo em qualquer capitalização (case-insensitive)")
+    void deveAutenticarComLoginOuEmailCaseInsensitive() {
+        final Usuario gabriel = new Usuario();
+        gabriel.setId(11L);
+        gabriel.setLogin("gabriel.santos");
+        gabriel.setEmail("gabriel.santos@aluno.ifba.edu.br");
+        gabriel.setNomeCompleto("Gabriel Santos");
+        gabriel.setHashAcesso("$2a$10$hashgabriel");
+        gabriel.setPapelPrincipal(PapelUsuarioEnum.ESTUDANTE);
+        gabriel.setAtivo(Boolean.TRUE);
+
+        when(usuarioRepository.findByLoginIgnoreCase("GABRIEL.SANTOS")).thenReturn(Optional.of(gabriel));
+        when(usuarioRepository.findByLoginIgnoreCase("Gabriel.Santos@ALUNO.IFBA.EDU.BR")).thenReturn(Optional.empty());
+        when(usuarioRepository.findByLogin("Gabriel.Santos@ALUNO.IFBA.EDU.BR")).thenReturn(Optional.empty());
+        when(usuarioRepository.findByEmailIgnoreCase("Gabriel.Santos@ALUNO.IFBA.EDU.BR")).thenReturn(Optional.of(gabriel));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(passwordHashService.verificarSenha("Ifba@2026", "$2a$10$hashgabriel")).thenReturn(true);
+        when(jwtService.gerarToken(gabriel)).thenReturn("jwt-gabriel");
+        when(jwtService.getExpirationSeconds()).thenReturn(3600L);
+        when(scopedRbacService.obterCursosPermitidos(11L)).thenReturn(Set.of(1L));
+        when(scopedRbacService.obterCursosComMandatoDaVigente(11L)).thenReturn(Set.of());
+        when(perfilEstudanteRepository.findByUsuarioId(11L)).thenReturn(Optional.empty());
+
+        final LoginRequestDto reqLogin = new LoginRequestDto();
+        reqLogin.setLogin("  GABRIEL.SANTOS  ");
+        reqLogin.setSenha("Ifba@2026");
+
+        final LoginResponseDto respLogin = authService.autenticar(reqLogin, "127.0.0.1");
+        assertEquals(11L, respLogin.getUsuarioId());
+        assertEquals("gabriel.santos", respLogin.getLogin());
+
+        final LoginRequestDto reqEmail = new LoginRequestDto();
+        reqEmail.setLogin("Gabriel.Santos@ALUNO.IFBA.EDU.BR");
+        reqEmail.setSenha("Ifba@2026");
+
+        final LoginResponseDto respEmail = authService.autenticar(reqEmail, "127.0.0.1");
+        assertEquals(11L, respEmail.getUsuarioId());
+        assertEquals("gabriel.santos", respEmail.getLogin());
+    }
+
+    @Test
+    @DisplayName("Login com Google rejeita e-mail em texto puro ou token fora do padrão JWT compacto")
+    void deveRejeitarEmailEmTextoPuroNoLoginGoogle() {
+        final GoogleLoginRequestDto reqEmailPuro = new GoogleLoginRequestDto("gabriel.santos@aluno.ifba.edu.br");
+        assertThrows(BusinessException.class,
+                () -> authService.autenticarComGoogle(reqEmailPuro, "127.0.0.1"));
+    }
+
+    @Test
+    @DisplayName("JwtAuthenticationInterceptor bloqueia rota protegida com X-User-Email/query email sem Bearer JWT válido")
+    void deveBloquearAutenticacaoPorCabecalhoOuQueryEmailSemBearerJwt() throws Exception {
+        final JwtService jwtServiceReal = new JwtService(
+                "chave-secreta-de-teste-com-mais-de-32-caracteres-2026",
+                3600000L,
+                new MockEnvironment()
+        );
+        final JwtAuthenticationInterceptor interceptor = new JwtAuthenticationInterceptor(
+                jwtServiceReal, usuarioRepository, new ObjectMapper());
+
+        final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/estudantes/meu-perfil");
+        request.addHeader("X-User-Email", "gabriel.santos@aluno.ifba.edu.br");
+        request.addHeader("X-User-Login", "gabriel.santos");
+        request.setParameter("email", "gabriel.santos@aluno.ifba.edu.br");
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+
+        final boolean permitido = interceptor.preHandle(request, response, new Object());
+
+        assertFalse(permitido);
+        assertEquals(401, response.getStatus());
+        assertNull(AuthContextHolder.getUsuarioId());
     }
 }

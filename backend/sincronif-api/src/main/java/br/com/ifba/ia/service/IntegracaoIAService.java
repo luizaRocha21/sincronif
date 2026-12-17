@@ -43,6 +43,7 @@ import br.com.ifba.infrastructure.enums.DiaSemanaEnum;
 import br.com.ifba.infrastructure.enums.OrigemMatriculaEnum;
 import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
 import br.com.ifba.infrastructure.enums.StatusMatriculaEnum;
+import br.com.ifba.infrastructure.enums.StatusSessaoAulaEnum;
 import br.com.ifba.infrastructure.enums.TipoDiaCalendarioEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.security.ScopedRbacService;
@@ -93,6 +94,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -199,6 +201,12 @@ public class IntegracaoIAService implements IntegracaoIAIService {
             PapelUsuarioEnum.REPRESENTANTE_TURMA,
             PapelUsuarioEnum.MEMBRO_DA,
             PapelUsuarioEnum.ESTUDANTE
+    );
+
+    private static final Set<PapelUsuarioEnum> PAPEIS_ESTUDANTIS_SUAP = Set.of(
+            PapelUsuarioEnum.ESTUDANTE,
+            PapelUsuarioEnum.REPRESENTANTE_TURMA,
+            PapelUsuarioEnum.MEMBRO_DA
     );
 
     private static final int MAX_CHARS_MATERIAL_RAG = 1800;
@@ -412,6 +420,19 @@ public class IntegracaoIAService implements IntegracaoIAIService {
                             + "Envie um print nítido da tela de horários/diários.");
         }
 
+        List<OfertaDisciplina> ofertasAtivasCatalogo = ofertaDisciplinaRepository.findAll().stream()
+                .filter(o -> o != null && o.getId() != null && !Boolean.FALSE.equals(o.getAtiva()))
+                .toList();
+        Set<Long> disciplinaIdsCatalogo = ofertasAtivasCatalogo.stream()
+                .map(OfertaDisciplina::getDisciplinaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, Disciplina> disciplinasCatalogoPorId = disciplinaIdsCatalogo.isEmpty()
+                ? Map.of()
+                : disciplinaRepository.findAllById(disciplinaIdsCatalogo).stream()
+                        .filter(d -> d != null && d.getId() != null)
+                        .collect(Collectors.toMap(Disciplina::getId, d -> d, (a, b) -> a));
+
         List<ItemPrintSuapProcessadoDto> itensProcessados = new ArrayList<>();
         int totalOficiaisCriadas = 0;
         int totalOficiaisExistentes = 0;
@@ -433,7 +454,14 @@ public class IntegracaoIAService implements IntegracaoIAIService {
             List<HorarioFaixaResolvidaDto> horariosResolvidos = resolverHorariosDoItem(
                     itemNode, sala, faixasPorCodigo, codigosNaoReconhecidos);
 
-            Optional<OfertaDisciplina> ofertaOficialOpt = localizarOfertaOficial(diarioSuap);
+            Optional<OfertaDisciplina> ofertaOficialOpt = localizarOfertaOficial(
+                    diarioSuap,
+                    codigoDisciplina,
+                    nomeDisciplina,
+                    perfilEstudante.getCursoId(),
+                    ofertasAtivasCatalogo,
+                    disciplinasCatalogoPorId
+            );
 
             ItemPrintSuapProcessadoDto itemDto = new ItemPrintSuapProcessadoDto();
             itemDto.setDiarioSuap(diarioSuap);
@@ -445,6 +473,9 @@ public class IntegracaoIAService implements IntegracaoIAIService {
 
             if (ofertaOficialOpt.isPresent()) {
                 OfertaDisciplina oferta = ofertaOficialOpt.get();
+                Disciplina disciplinaOficial = oferta.getDisciplinaId() != null
+                        ? disciplinasCatalogoPorId.get(oferta.getDisciplinaId())
+                        : null;
                 if (oferta.getCursoId() == null || !oferta.getCursoId().equals(perfilEstudante.getCursoId())) {
                     itemDto.setHorariosResolvidos(horariosResolvidos);
                     itemDto.setOfertaDisciplinaId(null);
@@ -465,60 +496,77 @@ public class IntegracaoIAService implements IntegracaoIAIService {
                     if (itemDto.getDiarioSuap() == null) {
                         itemDto.setDiarioSuap(oferta.getDiarioSuap());
                     }
+                    if (itemDto.getCodigoDisciplina() == null && disciplinaOficial != null) {
+                        String codOficial = (disciplinaOficial.getCodigo() != null && !disciplinaOficial.getCodigo().isBlank())
+                                ? disciplinaOficial.getCodigo()
+                                : disciplinaOficial.getSigla();
+                        itemDto.setCodigoDisciplina(codOficial);
+                    }
+                    if (itemDto.getNomeDisciplina() == null && disciplinaOficial != null) {
+                        itemDto.setNomeDisciplina(disciplinaOficial.getNome());
+                    }
 
                     Optional<Matricula> oficialExistente = matriculaRepository
                             .findByOfertaDisciplinaIdAndPerfilEstudanteId(oferta.getId(), perfilEstudante.getId());
 
                     if (oficialExistente.isPresent()) {
                         Matricula existente = oficialExistente.get();
+                        if (existente.getStatus() != StatusMatriculaEnum.CURSANDO) {
+                            existente.setStatus(StatusMatriculaEnum.CURSANDO);
+                            existente.setMesclavel(Boolean.FALSE);
+                            existente = matriculaRepository.save(existente);
+                            totalOficiaisCriadas++;
+                        } else {
+                            totalOficiaisExistentes++;
+                        }
                         itemDto.setMatriculaId(existente.getId());
                         itemDto.setOrigemMatricula(existente.getOrigemMatricula());
                         itemDto.setMesclavel(Boolean.FALSE);
                         itemDto.setTipoRegistro("JA_MATRICULADO_OFICIAL");
-                        totalOficiaisExistentes++;
                     } else {
                         String diarioReferencia = oferta.getDiarioSuap() != null ? oferta.getDiarioSuap() : diarioSuap;
                         String chaveLocal = construirChaveDiarioLocal(diarioReferencia, codigoDisciplina, nomeDisciplina);
                         String horariosJson = serializarHorariosLocais(horariosResolvidos);
-                        String nomeLocal = nomeDisciplina != null ? nomeDisciplina : chaveLocal;
+                        String nomeLocal = itemDto.getNomeDisciplina() != null ? itemDto.getNomeDisciplina() : chaveLocal;
 
                         Optional<Matricula> localPendente = buscarLocalMesclavel(
-                                perfilEstudante.getId(), oferta.getDiarioSuap(), diarioSuap, codigoDisciplina);
+                                perfilEstudante.getId(), oferta.getDiarioSuap(), diarioSuap, itemDto.getCodigoDisciplina());
                         if (localPendente.isEmpty()) {
                             localPendente = matriculaRepository
                                     .findByPerfilEstudanteIdAndDiarioSuapLocalIgnoreCaseAndOrigemMatricula(
                                             perfilEstudante.getId(), chaveLocal, OrigemMatriculaEnum.PRINT_SUAP_LOCAL);
                         }
 
-                        Matricula rascunhoLocal;
+                        Matricula matriculaOficial;
                         if (localPendente.isPresent()) {
-                            rascunhoLocal = localPendente.get();
-                            rascunhoLocal.setOfertaDisciplinaId(null);
-                            rascunhoLocal.setOrigemMatricula(OrigemMatriculaEnum.PRINT_SUAP_LOCAL);
-                            rascunhoLocal.setDisciplinaNomeLocal(nomeLocal);
-                            rascunhoLocal.setHorariosLocaisJson(horariosJson);
-                            rascunhoLocal.setMesclavel(Boolean.TRUE);
-                            rascunhoLocal = matriculaRepository.save(rascunhoLocal);
+                            matriculaOficial = localPendente.get();
+                            matriculaOficial.setOfertaDisciplinaId(oferta.getId());
+                            matriculaOficial.setStatus(StatusMatriculaEnum.CURSANDO);
+                            matriculaOficial.setDiarioSuapLocal(diarioReferencia != null ? diarioReferencia : chaveLocal);
+                            matriculaOficial.setDisciplinaNomeLocal(nomeLocal);
+                            matriculaOficial.setHorariosLocaisJson(horariosJson);
+                            matriculaOficial.setMesclavel(Boolean.FALSE);
+                            matriculaOficial = matriculaRepository.save(matriculaOficial);
+                            totalLocaisMescladas++;
+                            itemDto.setTipoRegistro("OFICIAL_MESCLADA");
                         } else {
-                            Matricula novoRascunho = new Matricula();
-                            novoRascunho.setOfertaDisciplinaId(null);
-                            novoRascunho.setPerfilEstudanteId(perfilEstudante.getId());
-                            novoRascunho.setOrigemMatricula(OrigemMatriculaEnum.PRINT_SUAP_LOCAL);
-                            novoRascunho.setStatus(StatusMatriculaEnum.CURSANDO);
-                            novoRascunho.setDiarioSuapLocal(chaveLocal);
-                            novoRascunho.setDisciplinaNomeLocal(nomeLocal);
-                            novoRascunho.setHorariosLocaisJson(horariosJson);
-                            novoRascunho.setMesclavel(Boolean.TRUE);
-                            rascunhoLocal = matriculaRepository.save(novoRascunho);
-                            totalLocaisCriadas++;
+                            Matricula novaOficial = new Matricula();
+                            novaOficial.setOfertaDisciplinaId(oferta.getId());
+                            novaOficial.setPerfilEstudanteId(perfilEstudante.getId());
+                            novaOficial.setOrigemMatricula(OrigemMatriculaEnum.PRINT_SUAP_LOCAL);
+                            novaOficial.setStatus(StatusMatriculaEnum.CURSANDO);
+                            novaOficial.setDiarioSuapLocal(diarioReferencia != null ? diarioReferencia : chaveLocal);
+                            novaOficial.setDisciplinaNomeLocal(nomeLocal);
+                            novaOficial.setHorariosLocaisJson(horariosJson);
+                            novaOficial.setMesclavel(Boolean.FALSE);
+                            matriculaOficial = matriculaRepository.save(novaOficial);
+                            totalOficiaisCriadas++;
+                            itemDto.setTipoRegistro("OFICIAL_VINCULADA");
                         }
 
-                        itemDto.setMatriculaId(rascunhoLocal.getId());
-                        itemDto.setOrigemMatricula(OrigemMatriculaEnum.PRINT_SUAP_LOCAL);
-                        itemDto.setMesclavel(Boolean.TRUE);
-                        itemDto.setTipoRegistro("PROPOSTA_PENDENTE_REVISAO");
-                        avisos.add("Diário '" + chaveLocal
-                                + "' corresponde a uma oferta oficial do curso e foi salvo como rascunho local pendente de revisão/confirmação humana.");
+                        itemDto.setMatriculaId(matriculaOficial.getId());
+                        itemDto.setOrigemMatricula(matriculaOficial.getOrigemMatricula());
+                        itemDto.setMesclavel(Boolean.FALSE);
                     }
                 }
             } else {
@@ -574,15 +622,20 @@ public class IntegracaoIAService implements IntegracaoIAIService {
             throw new BusinessException("Nenhum diário válido pôde ser processado a partir do print do SUAP.");
         }
 
-        auditoriaLogService.registrar(
-                usuarioAutenticadoId,
-                perfilEstudante.getCursoId(),
-                null,
-                AcaoAuditoriaEnum.CREATE,
-                "MATRICULA_EXTRACAO_PRINT_SUAP",
-                perfilEstudante.getId(),
-                null
-        );
+        try {
+            auditoriaLogService.registrar(
+                    usuarioAutenticadoId,
+                    perfilEstudante.getCursoId(),
+                    null,
+                    AcaoAuditoriaEnum.CREATE,
+                    "MATRICULA_EXTRACAO_PRINT_SUAP",
+                    perfilEstudante.getId(),
+                    null
+            );
+        } catch (Exception auditEx) {
+            log.warn("Falha não bloqueante ao registrar auditoria da extração RF07 para estudanteId={}: {}",
+                    perfilEstudante.getId(), auditEx.getMessage());
+        }
 
         log.info("Extração RF07 concluída - estudanteId={} total={} oficiaisCriadas={} jaExistentes={} locaisCriadas={} mescladas={}",
                 perfilEstudante.getId(),
@@ -629,7 +682,8 @@ public class IntegracaoIAService implements IntegracaoIAIService {
         boolean salvarNaCamada4 = request == null || !Boolean.FALSE.equals(request.getSalvarNaCamada4());
         boolean substituirBlocosIa = request == null || !Boolean.FALSE.equals(request.getSubstituirBlocosIaSemana());
 
-        Optional<PerfilEstudante> perfilOpt = perfilEstudanteRepository.findByUsuarioId(usuarioAutenticadoId);
+        Optional<PerfilEstudante> perfilOpt = perfilEstudanteRepository.findByUsuarioId(usuarioAutenticadoId)
+                .filter(p -> Boolean.TRUE.equals(p.getAtivo()));
         Map<Long, OfertaDisciplina> ofertasMatriculadas = new LinkedHashMap<>();
         Map<Long, Disciplina> disciplinasPorId = new HashMap<>();
         List<Matricula> matriculasLocais = new ArrayList<>();
@@ -669,7 +723,14 @@ public class IntegracaoIAService implements IntegracaoIAIService {
         List<SessaoAula> sessoesSemana = ofertasMatriculadas.isEmpty()
                 ? List.of()
                 : sessaoAulaRepository.findByOfertaDisciplinaIdInAndDataAulaBetweenAndExcluidoEmIsNull(
-                        ofertasMatriculadas.keySet(), dataInicioSemana, dataFimSemana);
+                                ofertasMatriculadas.keySet(), dataInicioSemana, dataFimSemana)
+                        .stream()
+                        .filter(s -> s.getStatus() != StatusSessaoAulaEnum.NEGADA
+                                && s.getStatus() != StatusSessaoAulaEnum.CANCELADA_DOCENTE
+                                && s.getStatus() != StatusSessaoAulaEnum.CANCELADA_INSTITUCIONAL
+                                && s.getStatus() != StatusSessaoAulaEnum.ASSINCRONA
+                                && s.getStatus() != StatusSessaoAulaEnum.LIBERADA_ACORDO)
+                        .toList();
 
         LocalDate limitePrazos = dataInicioSemana.plusDays(HORIZONTE_PRAZOS_DIAS);
         Long cursoEstudanteId = perfilOpt.map(PerfilEstudante::getCursoId).orElse(null);
@@ -1492,9 +1553,22 @@ public class IntegracaoIAService implements IntegracaoIAIService {
             Long perfilEstudanteId,
             Long usuarioAutenticadoId) {
         if (perfilEstudanteId == null) {
-            return perfilEstudanteRepository.findByUsuarioId(usuarioAutenticadoId)
-                    .orElseThrow(() -> new BusinessException(
-                            "Nenhum perfil de estudante encontrado para o usuário autenticado."));
+            Optional<PerfilEstudante> existenteOpt = perfilEstudanteRepository.findByUsuarioId(usuarioAutenticadoId);
+            if (existenteOpt.isPresent()) {
+                PerfilEstudante existente = existenteOpt.get();
+                if (!Boolean.TRUE.equals(existente.getAtivo())) {
+                    existente.setAtivo(Boolean.TRUE);
+                    return perfilEstudanteRepository.save(existente);
+                }
+                return existente;
+            }
+            Usuario usuario = validarUsuarioAtivo(usuarioAutenticadoId);
+            if (usuario.getPapelPrincipal() == null
+                    || !PAPEIS_ESTUDANTIS_SUAP.contains(usuario.getPapelPrincipal())) {
+                throw new BusinessException(
+                        "Nenhum perfil de estudante encontrado para o usuário autenticado.");
+            }
+            return criarPerfilEstudanteAutomaticoParaSuap(usuario);
         }
 
         PerfilEstudante perfil = perfilEstudanteRepository.findById(perfilEstudanteId)
@@ -1509,6 +1583,45 @@ public class IntegracaoIAService implements IntegracaoIAIService {
             );
         }
         return perfil;
+    }
+
+    private PerfilEstudante criarPerfilEstudanteAutomaticoParaSuap(Usuario usuario) {
+        Long cursoPadraoId = ofertaDisciplinaRepository.findAll().stream()
+                .filter(o -> o != null && o.getCursoId() != null && !Boolean.FALSE.equals(o.getAtiva()))
+                .map(OfertaDisciplina::getCursoId)
+                .findFirst()
+                .or(() -> disciplinaRepository.findAll().stream()
+                        .filter(d -> d != null && d.getCursoId() != null)
+                        .map(Disciplina::getCursoId)
+                        .findFirst())
+                .orElse(1L);
+
+        LocalDate hoje = LocalDate.now();
+        String semestreAtualStr = hoje.getYear() + "." + (hoje.getMonthValue() <= 6 ? 1 : 2);
+        String matriculaBase = truncar("EST-" + usuario.getId(), 40);
+        String matriculaFinal = matriculaBase;
+        if (perfilEstudanteRepository.existsByMatriculaSuapIgnoreCase(matriculaFinal)) {
+            matriculaFinal = truncar("EST-" + usuario.getId() + "-" + UUID.randomUUID().toString().substring(0, 6), 40);
+        }
+
+        PerfilEstudante novo = new PerfilEstudante();
+        novo.setUsuarioId(usuario.getId());
+        novo.setCursoId(cursoPadraoId);
+        novo.setMatriculaSuap(matriculaFinal);
+        novo.setSemestreIngresso(semestreAtualStr);
+        novo.setSemestreAtual(1);
+        novo.setCidadeResidencia("Irecê");
+        novo.setUtilizaTransporteIntermunicipal(Boolean.FALSE);
+        novo.setTempoMedioDeslocamentoMin(15);
+        novo.setAcompanhamentoNapne(Boolean.FALSE);
+        novo.setEhRepresentanteTurma(Boolean.valueOf(
+                usuario.getPapelPrincipal() == PapelUsuarioEnum.REPRESENTANTE_TURMA));
+        novo.setAtivo(Boolean.TRUE);
+
+        PerfilEstudante salvo = perfilEstudanteRepository.save(novo);
+        log.info("PerfilEstudante provisionado automaticamente durante importação de print SUAP - usuarioId={} perfilId={} cursoId={}",
+                usuario.getId(), salvo.getId(), cursoPadraoId);
+        return salvo;
     }
 
     private Map<String, Object> construirSchemaPrintSuap() {
@@ -1755,15 +1868,189 @@ public class IntegracaoIAService implements IntegracaoIAIService {
         ));
     }
 
-    private Optional<OfertaDisciplina> localizarOfertaOficial(String diarioSuap) {
-        if (diarioSuap == null || diarioSuap.isBlank()) {
+    private Optional<OfertaDisciplina> localizarOfertaOficial(
+            String diarioSuap,
+            String codigoDisciplina,
+            String nomeDisciplina,
+            Long cursoIdEstudante,
+            List<OfertaDisciplina> ofertasAtivasCatalogo,
+            Map<Long, Disciplina> disciplinasCatalogoPorId) {
+        if (diarioSuap != null && !diarioSuap.isBlank()) {
+            Optional<OfertaDisciplina> porDiario = ofertaDisciplinaRepository.findByDiarioSuapIgnoreCase(diarioSuap);
+            if (porDiario.isPresent()) {
+                return porDiario;
+            }
+            Optional<OfertaDisciplina> porCodigoOferta = ofertaDisciplinaRepository.findByCodigoOfertaIgnoreCase(diarioSuap);
+            if (porCodigoOferta.isPresent()) {
+                return porCodigoOferta;
+            }
+        }
+
+        if (ofertasAtivasCatalogo == null || ofertasAtivasCatalogo.isEmpty()) {
             return Optional.empty();
         }
-        Optional<OfertaDisciplina> porDiario = ofertaDisciplinaRepository.findByDiarioSuapIgnoreCase(diarioSuap);
-        if (porDiario.isPresent()) {
-            return porDiario;
+
+        List<OfertaDisciplina> candidatasOrdenadas = ofertasAtivasCatalogo.stream()
+                .sorted(Comparator.comparing((OfertaDisciplina o) ->
+                        cursoIdEstudante != null && cursoIdEstudante.equals(o.getCursoId()) ? 0 : 1))
+                .toList();
+
+        // 1. Correspondência por código/sigla da disciplina (ex.: PRG04, DIV06, SGT04, SGT05, POO, ECS01)
+        Set<String> codigosBusca = extrairCodigosBuscaNormalizados(diarioSuap, codigoDisciplina, nomeDisciplina);
+        if (!codigosBusca.isEmpty()) {
+            for (OfertaDisciplina oferta : candidatasOrdenadas) {
+                Disciplina disciplina = oferta.getDisciplinaId() != null
+                        ? disciplinasCatalogoPorId.get(oferta.getDisciplinaId())
+                        : null;
+                if (correspondePorCodigoOuSigla(oferta, disciplina, codigosBusca)) {
+                    return Optional.of(oferta);
+                }
+            }
         }
-        return ofertaDisciplinaRepository.findByCodigoOfertaIgnoreCase(diarioSuap);
+
+        // 2. Correspondência aproximada por nome normalizado da disciplina (sem acentos/pontuação)
+        String nomeBuscaNorm = normalizarTextoBusca(nomeDisciplina);
+        if (nomeBuscaNorm.length() >= 4) {
+            OfertaDisciplina melhorOferta = null;
+            double melhorScore = 0.0;
+
+            for (OfertaDisciplina oferta : candidatasOrdenadas) {
+                Disciplina disciplina = oferta.getDisciplinaId() != null
+                        ? disciplinasCatalogoPorId.get(oferta.getDisciplinaId())
+                        : null;
+                if (disciplina == null || disciplina.getNome() == null) {
+                    continue;
+                }
+                String nomeOficialNorm = normalizarTextoBusca(disciplina.getNome());
+                if (nomeOficialNorm.isEmpty()) {
+                    continue;
+                }
+
+                double score = calcularSimilaridadeNomeDisciplina(nomeBuscaNorm, nomeOficialNorm);
+                boolean mesmoCurso = cursoIdEstudante != null && cursoIdEstudante.equals(oferta.getCursoId());
+                if (mesmoCurso && score >= 0.60) {
+                    score += 0.15;
+                }
+                if (score > melhorScore && score >= 0.60) {
+                    melhorScore = score;
+                    melhorOferta = oferta;
+                }
+            }
+
+            if (melhorOferta != null) {
+                return Optional.of(melhorOferta);
+            }
+        }
+
+        return Optional.empty();
+    }
+
+    private Set<String> extrairCodigosBuscaNormalizados(
+            String diarioSuap, String codigoDisciplina, String nomeDisciplina) {
+        Set<String> codigos = new LinkedHashSet<>();
+        adicionarCodigoNormalizado(codigos, codigoDisciplina);
+        adicionarCodigoNormalizado(codigos, diarioSuap);
+        if (diarioSuap != null) {
+            for (String parte : diarioSuap.split("[.\\s/_-]+")) {
+                adicionarCodigoNormalizado(codigos, parte);
+            }
+        }
+        if (nomeDisciplina != null) {
+            String[] tokens = nomeDisciplina.trim().split("[\\s\\-–—:/()]+");
+            for (String token : tokens) {
+                String limpo = token.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+                if (limpo.length() >= 3 && limpo.length() <= 10
+                        && (limpo.matches("^[A-Z]{2,5}[0-9]{1,3}$") || "POO".equals(limpo))) {
+                    codigos.add(limpo);
+                }
+            }
+        }
+        return codigos;
+    }
+
+    private void adicionarCodigoNormalizado(Set<String> destino, String bruto) {
+        if (bruto == null || bruto.isBlank()) {
+            return;
+        }
+        String limpo = bruto.trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+        if (limpo.length() >= 3 && limpo.length() <= 20) {
+            destino.add(limpo);
+        }
+    }
+
+    private boolean correspondePorCodigoOuSigla(
+            OfertaDisciplina oferta,
+            Disciplina disciplina,
+            Set<String> codigosBusca) {
+        List<String> chavesOferta = new ArrayList<>();
+        if (disciplina != null) {
+            adicionarChaveSimples(chavesOferta, disciplina.getCodigo());
+            adicionarChaveSimples(chavesOferta, disciplina.getSigla());
+        }
+        adicionarChaveSimples(chavesOferta, oferta.getCodigoOferta());
+        adicionarChaveSimples(chavesOferta, oferta.getDiarioSuap());
+
+        for (String chave : chavesOferta) {
+            if (codigosBusca.contains(chave)) {
+                return true;
+            }
+            for (String busca : codigosBusca) {
+                if (busca.length() >= 3 && chave.length() >= 3
+                        && (chave.endsWith(busca) || chave.startsWith(busca))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void adicionarChaveSimples(List<String> lista, String valor) {
+        if (valor != null && !valor.isBlank()) {
+            String limpo = valor.trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+            if (!limpo.isEmpty()) {
+                lista.add(limpo);
+            }
+        }
+    }
+
+    private String normalizarTextoBusca(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return "";
+        }
+        return Normalizer.normalize(texto, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", " ")
+                .trim();
+    }
+
+    private double calcularSimilaridadeNomeDisciplina(String busca, String oficial) {
+        if (busca.equals(oficial)) {
+            return 1.0;
+        }
+        if (busca.length() >= 6 && oficial.length() >= 6
+                && (oficial.contains(busca) || busca.contains(oficial))) {
+            return 0.85;
+        }
+        Set<String> tokensBusca = extrairTokensSignificativos(busca);
+        Set<String> tokensOficial = extrairTokensSignificativos(oficial);
+        if (tokensBusca.isEmpty() || tokensOficial.isEmpty()) {
+            return 0.0;
+        }
+        long comuns = tokensBusca.stream().filter(tokensOficial::contains).count();
+        int denominador = Math.min(tokensBusca.size(), tokensOficial.size());
+        return denominador > 0 ? ((double) comuns / denominador) : 0.0;
+    }
+
+    private Set<String> extrairTokensSignificativos(String textoNormalizado) {
+        Set<String> stopwords = Set.of("de", "da", "do", "das", "dos", "em", "para", "com", "e", "a", "o", "na", "no");
+        Set<String> tokens = new LinkedHashSet<>();
+        for (String token : textoNormalizado.split("\\s+")) {
+            if (token.length() >= 3 && !stopwords.contains(token)) {
+                tokens.add(token);
+            }
+        }
+        return tokens;
     }
 
     private Optional<Matricula> buscarLocalMesclavel(
@@ -1828,7 +2115,8 @@ public class IntegracaoIAService implements IntegracaoIAIService {
         if (codigoDisciplina != null && !codigoDisciplina.isBlank()) {
             return truncar("LOCAL-" + codigoDisciplina.trim().toUpperCase(Locale.ROOT), 60);
         }
-        String normalizado = Normalizer.normalize(nomeDisciplina, Normalizer.Form.NFD)
+        String textoBase = nomeDisciplina != null ? nomeDisciplina : "";
+        String normalizado = Normalizer.normalize(textoBase, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "")
                 .toUpperCase(Locale.ROOT)
                 .replaceAll("[^A-Z0-9]+", "-")
@@ -1903,13 +2191,37 @@ public class IntegracaoIAService implements IntegracaoIAIService {
         if (json == null || json.isBlank()) {
             throw new BusinessException("A IA retornou resposta vazia ao extrair " + contexto + ".");
         }
+        String limpo = limparJsonComMarkdown(json);
         try {
-            return objectMapper.readTree(json);
+            return objectMapper.readTree(limpo);
         } catch (Exception ex) {
             log.error("Falha ao interpretar JSON retornado pela IA para {}: {}", contexto, ex.getMessage());
             throw new BusinessException(
                     "Não foi possível interpretar o JSON estruturado retornado pela IA para " + contexto + ".");
         }
+    }
+
+    private String limparJsonComMarkdown(String texto) {
+        String resultado = texto != null ? texto.trim() : "";
+        int inicioBloco = resultado.indexOf("```");
+        if (inicioBloco >= 0) {
+            int fimLinha = resultado.indexOf('\n', inicioBloco);
+            int inicioConteudo = fimLinha >= 0 ? fimLinha + 1 : inicioBloco + 3;
+            int fimBloco = resultado.indexOf("```", inicioConteudo);
+            if (fimBloco > inicioConteudo) {
+                resultado = resultado.substring(inicioConteudo, fimBloco).trim();
+            } else {
+                resultado = resultado.substring(inicioConteudo).trim();
+            }
+        }
+        if (!resultado.startsWith("{") && !resultado.startsWith("[")) {
+            int primeiraChave = resultado.indexOf('{');
+            int ultimaChave = resultado.lastIndexOf('}');
+            if (primeiraChave >= 0 && ultimaChave > primeiraChave) {
+                resultado = resultado.substring(primeiraChave, ultimaChave + 1).trim();
+            }
+        }
+        return resultado;
     }
 
     private LocalDate parseDataIso(String valor, String campo, List<String> avisos) {

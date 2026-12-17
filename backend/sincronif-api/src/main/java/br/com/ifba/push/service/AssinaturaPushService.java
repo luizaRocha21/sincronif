@@ -1,8 +1,11 @@
 package br.com.ifba.push.service;
 
+import br.com.ifba.infrastructure.enums.PapelUsuarioEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.security.AuthContextHolder;
 import br.com.ifba.push.entity.AssinaturaPush;
 import br.com.ifba.push.repository.AssinaturaPushRepository;
+import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -20,7 +23,8 @@ import java.util.Locale;
 
 /**
  * Implementação do serviço de regras de negócio para AssinaturaPush com validação estrita
- * de endpoint HTTPS público (proteção contra SSRF) (padrão PRG04).
+ * de endpoint HTTPS público e isolamento de titularidade derivado exclusivamente do JWT
+ * (padrão PRG04).
  *
  * @author Equipe SincronIF
  */
@@ -35,14 +39,24 @@ public class AssinaturaPushService implements AssinaturaPushIService {
     @Override
     @Transactional(readOnly = true)
     public Page<AssinaturaPush> findAll(Pageable pageable) {
+        Usuario autenticado = obterUsuarioAutenticadoAtivo();
         log.info("Listando assinaturas push paginadas: pagina={}, tamanho={}",
                 pageable.getPageNumber(), pageable.getPageSize());
-        return assinaturaPushRepository.findAll(pageable);
+        if (autenticado.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
+            return assinaturaPushRepository.findAll(pageable);
+        }
+        return assinaturaPushRepository.findByUsuarioId(autenticado.getId(), pageable);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<AssinaturaPush> findByUsuarioId(Long usuarioId, Pageable pageable) {
+        Usuario autenticado = obterUsuarioAutenticadoAtivo();
+        if (autenticado.getPapelPrincipal() != PapelUsuarioEnum.SUPER_ADMIN
+                && !autenticado.getId().equals(usuarioId)) {
+            throw new BusinessException(
+                    "Acesso negado: o usuário só pode consultar as próprias assinaturas Web Push.");
+        }
         if (usuarioId == null || !usuarioRepository.existsById(usuarioId)) {
             throw new BusinessException("Usuário não encontrado para o id: " + usuarioId);
         }
@@ -61,14 +75,25 @@ public class AssinaturaPushService implements AssinaturaPushIService {
     @Override
     @Transactional(readOnly = true)
     public AssinaturaPush findById(Long id) {
-        return assinaturaPushRepository.findById(id)
+        Usuario autenticado = obterUsuarioAutenticadoAtivo();
+        AssinaturaPush assinatura = assinaturaPushRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(
                         "Assinatura push não encontrada para o id: " + id));
+        validarTitularidadeOuSuperAdmin(autenticado, assinatura.getUsuarioId());
+        return assinatura;
     }
 
     @Override
     @Transactional
     public AssinaturaPush save(AssinaturaPush assinatura) {
+        Usuario autenticado = obterUsuarioAutenticadoAtivo();
+        if (autenticado.getPapelPrincipal() != PapelUsuarioEnum.SUPER_ADMIN) {
+            if (assinatura.getUsuarioId() != null && !autenticado.getId().equals(assinatura.getUsuarioId())) {
+                throw new BusinessException(
+                        "Acesso negado: o usuário só pode registrar assinatura Web Push para a própria conta.");
+            }
+            assinatura.setUsuarioId(autenticado.getId());
+        }
         normalizarCampos(assinatura);
         validarRegrasNegocio(assinatura, false);
         log.info("Registrando assinatura push para usuarioId={}", assinatura.getUsuarioId());
@@ -82,9 +107,18 @@ public class AssinaturaPushService implements AssinaturaPushIService {
             throw new BusinessException(
                     "O identificador da assinatura push é obrigatório para atualização.");
         }
+        Usuario autenticado = obterUsuarioAutenticadoAtivo();
         AssinaturaPush existente = assinaturaPushRepository.findById(assinatura.getId())
                 .orElseThrow(() -> new BusinessException(
                         "Assinatura push não encontrada para o id: " + assinatura.getId()));
+        validarTitularidadeOuSuperAdmin(autenticado, existente.getUsuarioId());
+        if (autenticado.getPapelPrincipal() != PapelUsuarioEnum.SUPER_ADMIN) {
+            if (assinatura.getUsuarioId() != null && !autenticado.getId().equals(assinatura.getUsuarioId())) {
+                throw new BusinessException(
+                        "Acesso negado: não é permitido transferir assinatura Web Push para outro usuário.");
+            }
+            assinatura.setUsuarioId(autenticado.getId());
+        }
 
         normalizarCampos(assinatura);
         validarRegrasNegocio(assinatura, true);
@@ -99,9 +133,11 @@ public class AssinaturaPushService implements AssinaturaPushIService {
     @Override
     @Transactional
     public void delete(Long id) {
+        Usuario autenticado = obterUsuarioAutenticadoAtivo();
         AssinaturaPush existente = assinaturaPushRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(
                         "Assinatura push não encontrada para o id: " + id));
+        validarTitularidadeOuSuperAdmin(autenticado, existente.getUsuarioId());
         log.info("Removendo assinatura push id={}", existente.getId());
         assinaturaPushRepository.delete(existente);
     }
@@ -113,6 +149,24 @@ public class AssinaturaPushService implements AssinaturaPushIService {
             assinatura.setUltimoEnvioEm(OffsetDateTime.now());
             assinaturaPushRepository.save(assinatura);
         });
+    }
+
+    private Usuario obterUsuarioAutenticadoAtivo() {
+        Long usuarioAutenticadoId = AuthContextHolder.getUsuarioIdObrigatorio();
+        Usuario autenticado = usuarioRepository.findById(usuarioAutenticadoId)
+                .orElseThrow(() -> new BusinessException("Usuário autenticado não encontrado."));
+        if (!Boolean.TRUE.equals(autenticado.getAtivo())) {
+            throw new BusinessException("Conta de usuário inativa.");
+        }
+        return autenticado;
+    }
+
+    private void validarTitularidadeOuSuperAdmin(Usuario autenticado, Long titularUsuarioId) {
+        if (autenticado.getPapelPrincipal() != PapelUsuarioEnum.SUPER_ADMIN
+                && !autenticado.getId().equals(titularUsuarioId)) {
+            throw new BusinessException(
+                    "Acesso negado: o usuário só pode gerenciar as próprias assinaturas Web Push.");
+        }
     }
 
     private void normalizarCampos(AssinaturaPush assinatura) {

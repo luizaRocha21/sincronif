@@ -45,6 +45,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -65,6 +66,12 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Log4j2
 public class OfertaDisciplinaService implements OfertaDisciplinaIService {
+
+    private static final EnumSet<PapelUsuarioEnum> PAPEIS_ESTUDANTIS = EnumSet.of(
+            PapelUsuarioEnum.ESTUDANTE,
+            PapelUsuarioEnum.REPRESENTANTE_TURMA,
+            PapelUsuarioEnum.MEMBRO_DA
+    );
 
     private final OfertaDisciplinaRepository ofertaDisciplinaRepository;
     private final HorarioOfertaRepository horarioOfertaRepository;
@@ -90,6 +97,11 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
             List<OfertaDisciplina> minhasOfertas = listarOfertasAtivasDoDocente(docenteUsuarioOpt.get().getId());
             return paginarLista(minhasOfertas, pageable);
         }
+        Optional<Usuario> estudanteUsuarioOpt = resolverUsuarioEstudanteAutenticado();
+        if (estudanteUsuarioOpt.isPresent()) {
+            List<OfertaDisciplina> matriculadas = listarOfertasMatriculadasDoEstudante(estudanteUsuarioOpt.get().getId());
+            return paginarLista(matriculadas, pageable);
+        }
         return ofertaDisciplinaRepository.findAll(pageable);
     }
 
@@ -107,6 +119,14 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
                     .toList();
             return paginarLista(filtradas, pageable);
         }
+        Optional<Usuario> estudanteUsuarioOpt = resolverUsuarioEstudanteAutenticado();
+        if (estudanteUsuarioOpt.isPresent()) {
+            List<OfertaDisciplina> filtradas = listarOfertasMatriculadasDoEstudante(estudanteUsuarioOpt.get().getId())
+                    .stream()
+                    .filter(oferta -> cursoId.equals(oferta.getCursoId()))
+                    .toList();
+            return paginarLista(filtradas, pageable);
+        }
         return ofertaDisciplinaRepository.findByCursoId(cursoId, pageable);
     }
 
@@ -120,6 +140,14 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
         Optional<Usuario> docenteUsuarioOpt = resolverUsuarioDocenteAutenticado();
         if (docenteUsuarioOpt.isPresent()) {
             List<OfertaDisciplina> filtradas = listarOfertasAtivasDoDocente(docenteUsuarioOpt.get().getId()).stream()
+                    .filter(oferta -> periodoLetivoId.equals(oferta.getPeriodoLetivoId()))
+                    .toList();
+            return paginarLista(filtradas, pageable);
+        }
+        Optional<Usuario> estudanteUsuarioOpt = resolverUsuarioEstudanteAutenticado();
+        if (estudanteUsuarioOpt.isPresent()) {
+            List<OfertaDisciplina> filtradas = listarOfertasMatriculadasDoEstudante(estudanteUsuarioOpt.get().getId())
+                    .stream()
                     .filter(oferta -> periodoLetivoId.equals(oferta.getPeriodoLetivoId()))
                     .toList();
             return paginarLista(filtradas, pageable);
@@ -319,8 +347,36 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
             return ofertasDocente;
         }
 
-        PerfilEstudante perfil = perfilEstudanteRepository.findByUsuarioId(usuarioId).orElse(null);
-        if (perfil == null) {
+        List<OfertaDisciplina> ofertas = listarOfertasMatriculadasDoEstudante(usuarioId);
+        log.info("Listando {} oferta(s) matriculada(s) para usuarioId={}", ofertas.size(), usuarioId);
+        return ofertas;
+    }
+
+    private Optional<Usuario> resolverUsuarioDocenteAutenticado() {
+        Long usuarioId = AuthContextHolder.getUsuarioId();
+        if (usuarioId == null) {
+            return Optional.empty();
+        }
+        return usuarioRepository.findById(usuarioId)
+                .filter(u -> Boolean.TRUE.equals(u.getAtivo()))
+                .filter(u -> u.getPapelPrincipal() == PapelUsuarioEnum.DOCENTE);
+    }
+
+    private Optional<Usuario> resolverUsuarioEstudanteAutenticado() {
+        Long usuarioId = AuthContextHolder.getUsuarioId();
+        if (usuarioId == null) {
+            return Optional.empty();
+        }
+        return usuarioRepository.findById(usuarioId)
+                .filter(u -> Boolean.TRUE.equals(u.getAtivo()))
+                .filter(u -> u.getPapelPrincipal() != null && PAPEIS_ESTUDANTIS.contains(u.getPapelPrincipal()));
+    }
+
+    private List<OfertaDisciplina> listarOfertasMatriculadasDoEstudante(Long usuarioId) {
+        PerfilEstudante perfil = perfilEstudanteRepository.findByUsuarioId(usuarioId)
+                .filter(p -> Boolean.TRUE.equals(p.getAtivo()))
+                .orElse(null);
+        if (perfil == null || perfil.getId() == null) {
             return List.of();
         }
 
@@ -337,19 +393,7 @@ public class OfertaDisciplinaService implements OfertaDisciplinaIService {
 
         List<OfertaDisciplina> ofertas = new ArrayList<>(ofertaDisciplinaRepository.findAllById(ofertaIds));
         ordenarOfertasPorDisciplina(ofertas);
-
-        log.info("Listando {} oferta(s) matriculada(s) para usuarioId={}", ofertas.size(), usuarioId);
         return ofertas;
-    }
-
-    private Optional<Usuario> resolverUsuarioDocenteAutenticado() {
-        Long usuarioId = AuthContextHolder.getUsuarioId();
-        if (usuarioId == null) {
-            return Optional.empty();
-        }
-        return usuarioRepository.findById(usuarioId)
-                .filter(u -> Boolean.TRUE.equals(u.getAtivo()))
-                .filter(u -> u.getPapelPrincipal() == PapelUsuarioEnum.DOCENTE);
     }
 
     private List<OfertaDisciplina> listarOfertasAtivasDoDocente(Long usuarioId) {

@@ -9,11 +9,13 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
+import ConfirmDeleteModal from "./ConfirmDeleteModal.jsx";
 import {
   alterarConcluidoEventoPessoal,
   listarDocentes,
   listarDocentesAtivos,
   sanitizarMensagemErro,
+  verificarSessaoExpiradaResposta,
 } from "../services/api.js";
 
 const API_BASE_URL = (
@@ -100,6 +102,7 @@ function normalizarListaDocentes(bruto) {
 }
 
 async function extrairRespostaErro(response) {
+  verificarSessaoExpiradaResposta(response);
   const texto = await response.text();
   let corpo = null;
   try {
@@ -164,6 +167,8 @@ export default function AgendaPessoalCamada4() {
     descricao: "",
   });
   const [salvandoMarcoManual, setSalvandoMarcoManual] = useState(false);
+  const [itemParaExcluir, setItemParaExcluir] = useState(null);
+  const [excluindoItem, setExcluindoItem] = useState(false);
 
   function montarHeaders(comJson = false) {
     const headers = { Accept: "application/json" };
@@ -215,7 +220,9 @@ export default function AgendaPessoalCamada4() {
           `${API_BASE_URL}/periodos-letivos/findall?size=30`,
           { method: "GET", headers: montarHeaders() }
         );
-        if (respPeriodos.ok && ativo) {
+        if (!respPeriodos.ok) {
+          verificarSessaoExpiradaResposta(respPeriodos);
+        } else if (ativo) {
           const data = await respPeriodos.json();
           const lista = Array.isArray(data?.content) ? data.content : [];
           setPeriodosLetivos(lista);
@@ -356,11 +363,15 @@ export default function AgendaPessoalCamada4() {
     }
   }
 
-  async function handleExcluirEvento(id) {
+  async function handleConfirmarExclusaoEvento() {
+    if (!itemParaExcluir) {
+      return;
+    }
+    setExcluindoItem(true);
     setErroGeral("");
     try {
       const response = await fetch(
-        `${API_BASE_URL}/eventos-pessoais/delete/${id}`,
+        `${API_BASE_URL}/eventos-pessoais/delete/${itemParaExcluir.id}`,
         { method: "DELETE", headers: montarHeaders() }
       );
       if (!response.ok) {
@@ -368,12 +379,15 @@ export default function AgendaPessoalCamada4() {
         setErroGeral(erro.mensagem);
         return;
       }
+      setItemParaExcluir(null);
       setMensagemSucesso("Evento removido da agenda pessoal.");
       await carregarEventos(abaAtiva === "TCC" ? "" : filtroCategoria);
     } catch {
       setErroGeral(
         "Não foi possível remover o compromisso pessoal agora. Tente novamente em alguns instantes."
       );
+    } finally {
+      setExcluindoItem(false);
     }
   }
 
@@ -821,7 +835,7 @@ export default function AgendaPessoalCamada4() {
 
                       <button
                         type="button"
-                        onClick={() => handleExcluirEvento(item.id)}
+                        onClick={() => setItemParaExcluir(item)}
                         aria-label={`Excluir ${item.titulo}`}
                         className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-lg px-2 text-[var(--text-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
                       >
@@ -1158,7 +1172,7 @@ export default function AgendaPessoalCamada4() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleExcluirEvento(marco.id)}
+                      onClick={() => setItemParaExcluir(marco)}
                       aria-label={`Remover marco ${marco.titulo}`}
                       className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-lg px-2 text-[var(--text-muted)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
                     >
@@ -1171,6 +1185,29 @@ export default function AgendaPessoalCamada4() {
           </div>
         </div>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(itemParaExcluir)}
+        title={
+          itemParaExcluir?.categoria === "MARCO_TCC"
+            ? "Excluir marco de TCC"
+            : "Excluir compromisso pessoal"
+        }
+        message={
+          itemParaExcluir?.categoria === "MARCO_TCC"
+            ? "Tem certeza que deseja excluir este marco do seu cronograma de TCC? Esta ação não poderá ser desfeita."
+            : "Tem certeza que deseja excluir este compromisso da sua agenda pessoal? Esta ação não poderá ser desfeita."
+        }
+        itemName={itemParaExcluir?.titulo || ""}
+        confirmLabel="Excluir"
+        loading={excluindoItem}
+        onConfirm={handleConfirmarExclusaoEvento}
+        onCancel={() => {
+          if (!excluindoItem) {
+            setItemParaExcluir(null);
+          }
+        }}
+      />
     </section>
   );
 }

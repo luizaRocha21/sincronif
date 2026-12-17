@@ -108,21 +108,26 @@ public class IntegracaoIAController {
     )
     public ResponseEntity<PrintSuapExtracaoResponseDto> extrairPrintSuap(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
-            @RequestParam("arquivo") MultipartFile arquivo,
+            @RequestParam(name = "arquivo", required = false) MultipartFile arquivo,
+            @RequestParam(name = "file", required = false) MultipartFile file,
+            @RequestParam(name = "imagem", required = false) MultipartFile imagem,
             @RequestParam(name = "perfilEstudanteId", required = false) Long perfilEstudanteId) {
         Long usuarioAutenticadoId = extrairUsuarioAutenticadoId(authorizationHeader);
-        if (arquivo == null || arquivo.isEmpty()) {
+        MultipartFile arquivoEfetivo = (arquivo != null && !arquivo.isEmpty())
+                ? arquivo
+                : ((file != null && !file.isEmpty()) ? file : imagem);
+        if (arquivoEfetivo == null || arquivoEfetivo.isEmpty()) {
             throw new BusinessException("A imagem do print do SUAP é obrigatória.");
         }
-        if (arquivo.getSize() > MAX_IMAGEM_BYTES) {
+        if (arquivoEfetivo.getSize() > MAX_IMAGEM_BYTES) {
             throw new BusinessException("A imagem enviada excede o limite máximo permitido de 10 MB.");
         }
 
         try {
             PrintSuapExtracaoResponseDto response = integracaoIAService.extrairPrintSuap(
                     perfilEstudanteId,
-                    arquivo.getBytes(),
-                    arquivo.getOriginalFilename(),
+                    arquivoEfetivo.getBytes(),
+                    arquivoEfetivo.getOriginalFilename(),
                     usuarioAutenticadoId
             );
             return ResponseEntity.status(HttpStatus.CREATED).body(response);

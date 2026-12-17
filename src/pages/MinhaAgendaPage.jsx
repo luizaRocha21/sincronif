@@ -70,6 +70,11 @@ const ROTULOS_STATUS = {
   ANTECIPACAO: "Antecipação",
   LIBERADA_ACORDO: "Liberada em acordo",
   ASSINCRONA: "Assíncrona",
+  NEGADA: "Negada",
+  CANCELADA: "Cancelada",
+  CANCELADO: "Cancelado",
+  CANCELADA_DOCENTE: "Cancelada pelo docente",
+  CANCELADA_INSTITUCIONAL: "Cancelada institucionalmente",
   PESSOAL: "Agenda privada",
 };
 
@@ -265,11 +270,33 @@ function ehSessaoAulaAgenda(evento) {
 
   return (
     origem === "AULA" ||
+    origem === "AULAS" ||
     camada === "CAMADA_2A" ||
     tipo === "AULA" ||
     idTexto.startsWith("sessao-") ||
     tituloNorm.startsWith("AULA CONFIRMADA")
   );
+}
+
+function obterRotuloDisciplinaAgenda(evento) {
+  const codigo = String(
+    evento?.disciplinaCodigo || evento?.disciplina_codigo || ""
+  ).trim();
+  const nome = String(
+    evento?.disciplinaNome ||
+      evento?.disciplina_nome ||
+      evento?.materiaNome ||
+      evento?.materia_nome ||
+      ""
+  ).trim();
+
+  if (codigo && nome) {
+    if (normalizarTextoAgenda(nome).startsWith(normalizarTextoAgenda(codigo))) {
+      return nome;
+    }
+    return `${codigo} · ${nome}`;
+  }
+  return nome || codigo || "";
 }
 
 function ehEventoInstitucionalAgenda(evento) {
@@ -375,38 +402,23 @@ function ehItemAtrasadoPendente(evento, hojeIso) {
   return false;
 }
 
-function filtrarPassadosConcluidosParaEstudante(lista, ehEstudante, hojeIso) {
-  if (!ehEstudante || !hojeIso) {
+function filtrarEventosPassadosAgenda(lista, ehEstudante, hojeIso) {
+  if (!hojeIso) {
     return lista;
   }
   return lista.filter((evento) => {
-    if (!evento?.dataEvento) {
+    const dataIso = String(evento?.dataEvento || "").slice(0, 10);
+    if (!dataIso) {
+      return false;
+    }
+    if (dataIso >= hojeIso) {
       return true;
     }
-    if (evento.dataEvento >= hojeIso) {
-      return true;
+    if (ehEstudante) {
+      return ehItemAtrasadoPendente(evento, hojeIso);
     }
-    return ehItemAtrasadoPendente(evento, hojeIso);
+    return false;
   });
-}
-
-function ehSabadoLetivoPassadoDocente(evento, hojeIso) {
-  if (!evento || !hojeIso) {
-    return false;
-  }
-  const dataIso = String(evento.dataEvento || "").slice(0, 10);
-  if (!dataIso || dataIso >= hojeIso) {
-    return false;
-  }
-  const tipo = normalizarTextoAgenda(evento.tipoEvento);
-  const tituloNorm = normalizarTextoAgenda(evento.titulo);
-  const idTexto = String(evento.id || "").toLowerCase();
-  return (
-    tipo === "SABADO_LETIVO" ||
-    tipo === "SABADO_REFERENCIA" ||
-    tituloNorm.includes("SABADO LETIVO") ||
-    idTexto.startsWith("sabado-")
-  );
 }
 
 function resolverTagAvaliacaoDocente(tipo, tituloNorm) {
@@ -602,6 +614,58 @@ function classificarEventoAgenda(evento, ehDocente = false) {
   const titulo = String(evento?.titulo || "");
   const tituloNorm = normalizarTextoAgenda(titulo);
 
+  // 1. Sessões de aula: NUNCA recebem "Alerta · Avaliação" ou "Alerta · Prova"
+  if (ehSessaoAulaAgenda(evento)) {
+    if (
+      TIPOS_CANCELAMENTO.has(tipo) ||
+      status.includes("CANCELAD") ||
+      status === "NEGADA"
+    ) {
+      return {
+        chave: "aula_cancelada",
+        rotulo: "Aula · Cancelada",
+        classeMarcador: "bg-[var(--agenda-cat-aula-cancelada)]",
+        classeFundo: "bg-[var(--agenda-cat-aula-cancelada-soft)]",
+        classeTexto: "text-[var(--agenda-cat-aula-cancelada-text)]",
+      };
+    }
+
+    if (status === "ASSINCRONA") {
+      return {
+        chave: "aula_assincrona",
+        rotulo: "Aula · Assíncrona",
+        classeMarcador: "bg-[var(--agenda-cat-aula-assincrona)]",
+        classeFundo: "bg-[var(--agenda-cat-aula-assincrona-soft)]",
+        classeTexto: "text-[var(--agenda-cat-aula-assincrona-text)]",
+      };
+    }
+
+    if (
+      status === "PENDENTE" ||
+      status === "PREVISTO" ||
+      status === "LIBERADA_ACORDO" ||
+      STATUS_ALERTA.has(status)
+    ) {
+      return {
+        chave: "aula_pendente",
+        rotulo: "Aula · Aguardando confirmação",
+        iconeRelogio: true,
+        classeMarcador: "bg-[var(--agenda-cat-aula-pendente)]",
+        classeFundo: "bg-[var(--agenda-cat-aula-pendente-soft)]",
+        classeTexto: "text-[var(--agenda-cat-aula-pendente-text)]",
+      };
+    }
+
+    return {
+      chave: "aula_confirmada",
+      rotulo: "Aula · Confirmada",
+      classeMarcador: "bg-[var(--agenda-cat-aula-confirmada)]",
+      classeFundo: "bg-[var(--agenda-cat-aula-confirmada-soft)]",
+      classeTexto: "text-[var(--agenda-cat-aula-confirmada-text)]",
+    };
+  }
+
+  // 2. Cancelamentos de outros eventos
   if (
     TIPOS_CANCELAMENTO.has(tipo) ||
     status.includes("CANCELAD") ||
@@ -609,10 +673,7 @@ function classificarEventoAgenda(evento, ehDocente = false) {
   ) {
     return {
       chave: "cancelamento",
-      rotulo:
-        ehDocente && ehSessaoAulaAgenda(evento)
-          ? "Aula · Cancelada"
-          : "Cancelamento",
+      rotulo: "Cancelamento",
       classeMarcador: "bg-[var(--agenda-cat-cancelado)]",
       classeFundo: "bg-[var(--agenda-cat-cancelado-soft)]",
       classeTexto: "text-[var(--agenda-cat-cancelado-text)]",
@@ -658,21 +719,11 @@ function classificarEventoAgenda(evento, ehDocente = false) {
     };
   }
 
-  if (ehDocente && ehSessaoAulaAgenda(evento) && status === "PENDENTE") {
-    return {
-      chave: "aula_pendente",
-      rotulo: "Aula · Aguardando confirmação",
-      classeMarcador: "bg-[var(--color-warning)]",
-      classeFundo: "bg-[var(--color-warning-soft)]",
-      classeTexto: "text-[var(--text-primary)]",
-    };
-  }
-
   if (ehDocente && ehProvaOuApresentacaoDocente(evento)) {
     const tagAvaliacao = resolverTagAvaliacaoDocente(tipo, tituloNorm);
     return {
       chave: "avaliacao_docente",
-      rotulo: tagAvaliacao,
+      rotulo: resolverRotuloAlertaAcademico(tipo, tituloNorm),
       tagAvaliacao,
       ehAvaliacaoDocente: true,
       classeMarcador: "bg-[var(--agenda-cat-alerta)]",
@@ -681,7 +732,11 @@ function classificarEventoAgenda(evento, ehDocente = false) {
     };
   }
 
-  if (TIPOS_ALERTA_PROVA.has(tipo) || STATUS_ALERTA.has(status)) {
+  if (
+    TIPOS_ALERTA_PROVA.has(tipo) ||
+    tipo === "AVALIACAO" ||
+    STATUS_ALERTA.has(status)
+  ) {
     return {
       chave: "alerta",
       rotulo: resolverRotuloAlertaAcademico(tipo, tituloNorm),
@@ -705,17 +760,10 @@ function classificarEventoAgenda(evento, ehDocente = false) {
     };
   }
 
-  if (
-    ehSessaoAulaAgenda(evento) ||
-    status === "CONFIRMADA" ||
-    status === "CONFIRMADO"
-  ) {
+  if (status === "CONFIRMADA" || status === "CONFIRMADO") {
     return {
       chave: "confirmacao",
-      rotulo:
-        ehDocente && ehSessaoAulaAgenda(evento)
-          ? "Aula · Confirmada"
-          : "Confirmação",
+      rotulo: "Confirmado",
       classeMarcador: "bg-[var(--agenda-cat-confirmacao)]",
       classeFundo: "bg-[var(--agenda-cat-confirmacao-soft)]",
       classeTexto: "text-[var(--agenda-cat-confirmacao-text)]",
@@ -1196,16 +1244,11 @@ export default function MinhaAgendaPage({ onNavegar }) {
         siglaProtecao,
         codigosCursosConhecidos
       );
-      const listaVisivelBase = filtrarPassadosConcluidosParaEstudante(
+      const listaVisivel = filtrarEventosPassadosAgenda(
         listaProtegida,
         ehEstudante,
         hojeIso
       );
-      const listaVisivel = ehDocente
-        ? listaVisivelBase.filter(
-            (item) => !ehSabadoLetivoPassadoDocente(item, hojeIso)
-          )
-        : listaVisivelBase;
 
       setEventos(listaVisivel);
     } catch (err) {
@@ -1350,7 +1393,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
           </p>
         </div>
 
-        {/* Legenda semântica padronizada */}
+        {/* Legenda semântica padronizada: Aulas vs Provas / Entregas */}
         <div
           aria-label="Legenda de cores da agenda"
           className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-3.5 py-2.5 text-[12.5px] font-medium text-[var(--text-primary)] shadow-[var(--shadow-surface)]"
@@ -1358,27 +1401,30 @@ export default function MinhaAgendaPage({ onNavegar }) {
           <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
             <span
               aria-hidden="true"
-              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-confirmacao)]"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-aula-confirmada)]"
             />
-            <span>{ehDocente ? "Aulas confirmadas" : "Confirmações"}</span>
+            <span>Aulas · Confirmadas</span>
           </span>
-          {ehDocente && (
-            <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
-              <span
-                aria-hidden="true"
-                className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-warning)]"
-              />
-              <span>Aguardando confirmação</span>
-            </span>
-          )}
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
+            <Clock
+              aria-hidden="true"
+              className="h-3 w-3 shrink-0 text-[var(--agenda-cat-aula-pendente)]"
+            />
+            <span>Aulas · Aguardando</span>
+          </span>
+          <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-aula-assincrona)]"
+            />
+            <span>Aulas · Assíncronas</span>
+          </span>
           <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
             <span
               aria-hidden="true"
               className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-alerta)]"
             />
-            <span>
-              {ehDocente ? "Provas e Apresentações" : "Alertas Acadêmicos"}
-            </span>
+            <span>Provas / Entregas</span>
           </span>
           <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
             <span
@@ -1408,7 +1454,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
               aria-hidden="true"
               className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-cancelado)]"
             />
-            <span>{ehDocente ? "Aulas canceladas" : "Cancelamentos"}</span>
+            <span>Aulas canceladas</span>
           </span>
           {ehEstudante && (
             <span className="sincronif-classroom-chip inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 leading-none">
@@ -1719,6 +1765,11 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                       aria-hidden="true"
                                       className={`h-3 w-3 shrink-0 ${cat.classeTexto}`}
                                     />
+                                  ) : cat.iconeRelogio ? (
+                                    <Clock
+                                      aria-hidden="true"
+                                      className={`h-3 w-3 shrink-0 ${cat.classeTexto}`}
+                                    />
                                   ) : (
                                     <span
                                       aria-hidden="true"
@@ -1858,6 +1909,11 @@ export default function MinhaAgendaPage({ onNavegar }) {
                             >
                               {ehAvaliacaoDocente ? (
                                 <FileText
+                                  aria-hidden="true"
+                                  className={`h-3 w-3 shrink-0 ${cat.classeTexto}`}
+                                />
+                              ) : cat.iconeRelogio ? (
+                                <Clock
                                   aria-hidden="true"
                                   className={`h-3 w-3 shrink-0 ${cat.classeTexto}`}
                                 />
@@ -2030,6 +2086,12 @@ export default function MinhaAgendaPage({ onNavegar }) {
                 const ehEventoDa = cat.chave === "evento_da";
                 const ehDaConjunto = ehEventoDa && cat.escopoDa === "CONJUNTO";
                 const ehAvaliacaoDocente = Boolean(cat.ehAvaliacaoDocente);
+                const ehAvaliacaoOuAlerta =
+                  ehAvaliacaoDocente || cat.chave === "alerta";
+                const disciplinaRotulo = obterRotuloDisciplinaAgenda(evento);
+                const rotuloOrigemCard = ehAvaliacaoOuAlerta
+                  ? "Avaliação"
+                  : rotuloOrigem;
                 const ehAulaDocente = ehDocente && ehSessaoAulaAgenda(evento);
                 const aulaImpactadaRaw =
                   evento.aulaImpactada ?? evento.aula_impactada;
@@ -2046,7 +2108,7 @@ export default function MinhaAgendaPage({ onNavegar }) {
                     className={`rounded-xl p-3.5 transition-colors duration-150 ${
                       ehDaConjunto
                         ? "bg-[var(--bg-surface)] border-[1.5px] border-[var(--da-conjunto-borda-suave)] border-l-4 border-l-[var(--da-conjunto-borda-forte)]"
-                        : ehAvaliacaoDocente
+                        : ehAvaliacaoOuAlerta
                         ? "border border-[var(--agenda-cat-alerta)] bg-[var(--agenda-cat-alerta-soft)]/55"
                         : "bg-[var(--bg-surface)] border border-[var(--border-subtle)]"
                     }`}
@@ -2060,6 +2122,11 @@ export default function MinhaAgendaPage({ onNavegar }) {
                         >
                           {ehAvaliacaoDocente ? (
                             <FileText
+                              aria-hidden="true"
+                              className={`h-3.5 w-3.5 shrink-0 ${cat.classeTexto}`}
+                            />
+                          ) : cat.iconeRelogio ? (
+                            <Clock
                               aria-hidden="true"
                               className={`h-3.5 w-3.5 shrink-0 ${cat.classeTexto}`}
                             />
@@ -2090,6 +2157,12 @@ export default function MinhaAgendaPage({ onNavegar }) {
                       {evento.titulo}
                     </h3>
 
+                    {disciplinaRotulo && (
+                      <p className="mt-1 text-xs font-semibold text-[var(--text-secondary)]">
+                        {disciplinaRotulo}
+                      </p>
+                    )}
+
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
                       {ehEventoDa ? (
                         <>
@@ -2099,13 +2172,12 @@ export default function MinhaAgendaPage({ onNavegar }) {
                         </>
                       ) : (
                         <>
-                          <span>{rotuloOrigem}</span>
+                          <span>{rotuloOrigemCard}</span>
                           <span aria-hidden="true">·</span>
                           <span>
-                            {evento.materiaNome ||
-                              evento.cursoSigla ||
+                            {evento.cursoSigla ||
                               evento.cursoCodigo ||
-                              "Campus"}
+                              (disciplinaRotulo ? "Disciplina" : "Campus")}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span>{rotuloStatus}</span>

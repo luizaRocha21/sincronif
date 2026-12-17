@@ -16,11 +16,19 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     Optional<Usuario> findByLogin(String login);
 
+    Optional<Usuario> findByLoginIgnoreCase(String login);
+
     Optional<Usuario> findByEmail(String email);
+
+    Optional<Usuario> findByEmailIgnoreCase(String email);
 
     boolean existsByLogin(String login);
 
+    boolean existsByLoginIgnoreCase(String login);
+
     boolean existsByEmail(String email);
+
+    boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByLoginAndIdNot(String login, Long id);
 

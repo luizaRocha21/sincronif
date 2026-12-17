@@ -10,6 +10,7 @@ export const API_BASE_URL = (
 ).replace(/\/+$/, "");
 
 let authTokenEmMemoria = null;
+let callbackSessaoExpirada = null;
 
 export function definirTokenAutenticacao(token) {
   authTokenEmMemoria = token && typeof token === "string" ? token : null;
@@ -17,6 +18,30 @@ export function definirTokenAutenticacao(token) {
 
 export function obterTokenAutenticacao() {
   return authTokenEmMemoria;
+}
+
+export function registrarCallbackSessaoExpirada(callback) {
+  callbackSessaoExpirada = typeof callback === "function" ? callback : null;
+  return () => {
+    if (callbackSessaoExpirada === callback) {
+      callbackSessaoExpirada = null;
+    }
+  };
+}
+
+export function notificarSessaoExpirada() {
+  definirTokenAutenticacao(null);
+  if (typeof callbackSessaoExpirada === "function") {
+    callbackSessaoExpirada();
+  }
+}
+
+export function verificarSessaoExpiradaResposta(response) {
+  if (response && response.status === 401) {
+    notificarSessaoExpirada();
+    return true;
+  }
+  return false;
 }
 
 export class ApiError extends Error {
@@ -50,7 +75,7 @@ async function parseJsonSafe(response) {
 const MENSAGEM_ERRO_CONEXAO =
   "Não foi possível carregar as informações agora. O servidor pode estar iniciando — tente novamente em alguns instantes.";
 const MENSAGEM_ERRO_NAO_AUTENTICADO =
-  "Sua sessão expirou ou requer acesso. Entre novamente para continuar.";
+  "Sua sessão expirou. Entre novamente.";
 const MENSAGEM_ERRO_SEM_PERMISSAO =
   "Você não tem permissão para acessar esta área.";
 const MENSAGEM_ERRO_INSTABILIDADE =
@@ -195,6 +220,9 @@ export async function apiRequest(endpoint, options = {}) {
 
   // 401 Não autenticado / sessão expirada
   if (response.status === 401) {
+    if (!omitirAuth) {
+      notificarSessaoExpirada();
+    }
     throw new ApiError(MENSAGEM_ERRO_NAO_AUTENTICADO, {
       status: 401,
       fields: data?.fields || {},
@@ -662,6 +690,9 @@ const api = {
   ApiError,
   definirTokenAutenticacao,
   obterTokenAutenticacao,
+  registrarCallbackSessaoExpirada,
+  notificarSessaoExpirada,
+  verificarSessaoExpiradaResposta,
   apiRequest,
   listarAgendaPublicaMes,
   listarMinhaAgendaMes,

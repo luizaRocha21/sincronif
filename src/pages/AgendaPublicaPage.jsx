@@ -112,16 +112,40 @@ function obterHojeIso() {
 
 function ehSessaoAulaIndividual(evento) {
   const camada = normalizarTexto(evento?.camada);
+  const origem = normalizarTexto(evento?.origem);
   const tipo = normalizarTexto(evento?.tipoEvento);
   const idTexto = String(evento?.id || "").toLowerCase();
   const tituloNorm = normalizarTexto(evento?.titulo);
 
   return (
+    origem === "AULA" ||
+    origem === "AULAS" ||
     camada === "CAMADA_2A" ||
     tipo === "AULA" ||
     idTexto.startsWith("sessao-") ||
     tituloNorm.startsWith("AULA CONFIRMADA")
   );
+}
+
+function obterRotuloDisciplinaPublico(evento) {
+  const codigo = String(
+    evento?.disciplinaCodigo || evento?.disciplina_codigo || ""
+  ).trim();
+  const nome = String(
+    evento?.disciplinaNome ||
+      evento?.disciplina_nome ||
+      evento?.materiaNome ||
+      evento?.materia_nome ||
+      ""
+  ).trim();
+
+  if (codigo && nome) {
+    if (normalizarTexto(nome).startsWith(normalizarTexto(codigo))) {
+      return nome;
+    }
+    return `${codigo} · ${nome}`;
+  }
+  return nome || codigo || "";
 }
 
 function ehEventoDaExplicito(evento, tipo, tituloNorm) {
@@ -363,7 +387,51 @@ function classificarCategoriaVisual(evento) {
   const status = normalizarTexto(evento?.status);
   const tituloNorm = normalizarTexto(evento?.titulo);
 
-  // 1. Cancelamentos (vermelho)
+  // 1. Sessões de aula individuais (nunca recebem rótulo de "Alerta · Prova/Avaliação")
+  if (ehSessaoAulaIndividual(evento)) {
+    if (STATUS_CANCELAMENTO.has(status) || status.startsWith("CANCELAD")) {
+      return {
+        chave: "aula_cancelada",
+        rotulo: "Aula · Cancelada",
+        classeMarcador: "bg-[var(--agenda-cat-aula-cancelada)]",
+        classeFundo: "bg-[var(--agenda-cat-aula-cancelada-soft)]",
+        classeTexto: "text-[var(--agenda-cat-aula-cancelada-text)]",
+      };
+    }
+    if (status === "ASSINCRONA") {
+      return {
+        chave: "aula_assincrona",
+        rotulo: "Aula · Assíncrona",
+        classeMarcador: "bg-[var(--agenda-cat-aula-assincrona)]",
+        classeFundo: "bg-[var(--agenda-cat-aula-assincrona-soft)]",
+        classeTexto: "text-[var(--agenda-cat-aula-assincrona-text)]",
+      };
+    }
+    if (
+      status === "PENDENTE" ||
+      status === "PREVISTO" ||
+      status === "LIBERADA_ACORDO" ||
+      STATUS_ALERTA.has(status)
+    ) {
+      return {
+        chave: "aula_pendente",
+        rotulo: "Aula · Aguardando confirmação",
+        iconeRelogio: true,
+        classeMarcador: "bg-[var(--agenda-cat-aula-pendente)]",
+        classeFundo: "bg-[var(--agenda-cat-aula-pendente-soft)]",
+        classeTexto: "text-[var(--agenda-cat-aula-pendente-text)]",
+      };
+    }
+    return {
+      chave: "aula_confirmada",
+      rotulo: "Aula · Confirmada",
+      classeMarcador: "bg-[var(--agenda-cat-aula-confirmada)]",
+      classeFundo: "bg-[var(--agenda-cat-aula-confirmada-soft)]",
+      classeTexto: "text-[var(--agenda-cat-aula-confirmada-text)]",
+    };
+  }
+
+  // 2. Cancelamentos de eventos gerais (vermelho)
   if (STATUS_CANCELAMENTO.has(status) || status.startsWith("CANCELAD")) {
     return {
       chave: "cancelamento",
@@ -371,26 +439,6 @@ function classificarCategoriaVisual(evento) {
       classeMarcador: "bg-[var(--agenda-cat-cancelado)]",
       classeFundo: "bg-[var(--agenda-cat-cancelado-soft)]",
       classeTexto: "text-[var(--agenda-cat-cancelado-text)]",
-    };
-  }
-
-  // 2. Sessões de aula individuais (verde Confirmação, ou âmbar se pendente/alerta)
-  if (ehSessaoAulaIndividual(evento)) {
-    if (STATUS_ALERTA.has(status)) {
-      return {
-        chave: "alerta",
-        rotulo: resolverRotuloAlertaAcademico(tipo, tituloNorm),
-        classeMarcador: "bg-[var(--agenda-cat-alerta)]",
-        classeFundo: "bg-[var(--agenda-cat-alerta-soft)]",
-        classeTexto: "text-[var(--agenda-cat-alerta-text)]",
-      };
-    }
-    return {
-      chave: "confirmacao",
-      rotulo: "Confirmação",
-      classeMarcador: "bg-[var(--agenda-cat-confirmacao)]",
-      classeFundo: "bg-[var(--agenda-cat-confirmacao-soft)]",
-      classeTexto: "text-[var(--agenda-cat-confirmacao-text)]",
     };
   }
 
@@ -628,9 +676,19 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
 
   const celulasMes = useMemo(() => gerarCelulasMes(ano, mes), [ano, mes]);
 
+  const eventosVisiveis = useMemo(() => {
+    return eventos.filter((evento) => {
+      const dataIso = String(evento?.dataEvento || "").slice(0, 10);
+      if (!dataIso) {
+        return false;
+      }
+      return dataIso >= hojeIso;
+    });
+  }, [eventos, hojeIso]);
+
   const eventosPorDia = useMemo(() => {
     const mapa = new Map();
-    eventos.forEach((evento) => {
+    eventosVisiveis.forEach((evento) => {
       const data = evento?.dataEvento;
       if (!data) {
         return;
@@ -640,7 +698,7 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
       mapa.set(data, lista);
     });
     return mapa;
-  }, [eventos]);
+  }, [eventosVisiveis]);
 
   const eventosDoDia = useMemo(
     () => eventosPorDia.get(diaSelecionado) || [],
@@ -721,9 +779,30 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
               <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
                 <span
                   aria-hidden="true"
-                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-confirmacao)]"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-aula-confirmada)]"
                 />
-                <span>Confirmações</span>
+                <span>Aulas</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
+                <Clock
+                  aria-hidden="true"
+                  className="h-3 w-3 shrink-0 text-[var(--agenda-cat-aula-pendente)]"
+                />
+                <span>Aguardando confirmação</span>
+              </span>
+              <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-aula-assincrona)]"
+                />
+                <span>Assíncrona</span>
+              </span>
+              <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-alerta)]"
+                />
+                <span>Provas / Entregas</span>
               </span>
               <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
                 <span
@@ -731,13 +810,6 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                   className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-institucional)]"
                 />
                 <span>Institucional</span>
-              </span>
-              <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
-                <span
-                  aria-hidden="true"
-                  className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--agenda-cat-alerta)]"
-                />
-                <span>Alertas Acadêmicos</span>
               </span>
               <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/80 px-2.5 py-1 leading-none">
                 <span
@@ -869,8 +941,10 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
               <span className="text-xs font-medium tabular-nums text-[var(--text-muted)]">
                 {carregando
                   ? "Carregando eventos..."
-                  : `${eventos.length} ${
-                      eventos.length === 1 ? "evento no mês" : "eventos no mês"
+                  : `${eventosVisiveis.length} ${
+                      eventosVisiveis.length === 1
+                        ? "evento no mês"
+                        : "eventos no mês"
                     }`}
               </span>
             </div>
@@ -1076,8 +1150,11 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                 {eventosDoDia.map((evento) => {
                   const categoria = classificarCategoriaVisual(evento);
                   const bordaCurso = classificarBordaCurso(evento, categoria);
-                  const rotuloOrigem =
-                    ROTULOS_ORIGEM[evento.camada] || "Calendário do Campus";
+                  const disciplinaRotulo = obterRotuloDisciplinaPublico(evento);
+                  const ehAlertaAvaliacao = categoria.chave === "alerta";
+                  const rotuloOrigem = ehAlertaAvaliacao
+                    ? "Avaliação"
+                    : ROTULOS_ORIGEM[evento.camada] || "Calendário do Campus";
                   const rotuloStatus =
                     ROTULOS_STATUS[evento.status] || "Confirmado";
                   const ehEventoDa = categoria.chave === "evento_da";
@@ -1094,10 +1171,17 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                         <span
                           className={`inline-flex items-center gap-1.5 font-semibold ${categoria.classeTexto}`}
                         >
-                          <span
-                            aria-hidden="true"
-                            className={`h-2.5 w-2.5 shrink-0 rounded-xs ${categoria.classeMarcador}`}
-                          />
+                          {categoria.iconeRelogio ? (
+                            <Clock
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 shrink-0"
+                            />
+                          ) : (
+                            <span
+                              aria-hidden="true"
+                              className={`h-2.5 w-2.5 shrink-0 rounded-xs ${categoria.classeMarcador}`}
+                            />
+                          )}
                           <span>{categoria.rotulo}</span>
                         </span>
 
@@ -1113,6 +1197,12 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                         {evento.titulo}
                       </h4>
 
+                      {disciplinaRotulo && (
+                        <p className="mt-1 text-xs font-semibold text-[var(--text-secondary)]">
+                          {disciplinaRotulo}
+                        </p>
+                      )}
+
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
                         {ehEventoDa ? (
                           <>
@@ -1127,7 +1217,7 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                             <span>
                               {evento.cursoSigla ||
                                 evento.cursoCodigo ||
-                                "Campus"}
+                                (disciplinaRotulo ? "Disciplina" : "Campus")}
                             </span>
                             <span aria-hidden="true">·</span>
                             <span>{rotuloStatus}</span>

@@ -5,6 +5,7 @@ import {
   buscarMeuPerfilEstudante,
   definirTokenAutenticacao,
   listarCursos,
+  registrarCallbackSessaoExpirada,
   sanitizarMensagemErro,
   validarSessaoAtual,
 } from "../services/api.js";
@@ -38,6 +39,8 @@ function normalizarTextoLimpo(valor) {
  * @property {boolean} autenticado
  * @property {boolean} carregandoAuth
  * @property {string} erroAuth
+ * @property {string} avisoSessaoExpirada
+ * @property {() => void} limparAvisoSessaoExpirada
  * @property {(credenciais: { login: string, senha: string }) => Promise<any>} entrar
  * @property {(loginResponseDto: any, loginFallback?: string) => any} concluirLogin
  * @property {(parcial: Record<string, any>) => void} atualizarDadosSessao
@@ -58,10 +61,22 @@ export default function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [carregandoAuth, setCarregandoAuth] = useState(false);
   const [erroAuth, setErroAuth] = useState("");
+  const [avisoSessaoExpirada, setAvisoSessaoExpirada] = useState("");
 
   useEffect(() => {
     definirTokenAutenticacao(token);
   }, [token]);
+
+  useEffect(() => {
+    return registrarCallbackSessaoExpirada(() => {
+      definirTokenAutenticacao(null);
+      setToken(null);
+      setUsuario(null);
+      setErroAuth("");
+      setAvisoSessaoExpirada("Sua sessão expirou. Entre novamente.");
+      limparCacheServiceWorker();
+    });
+  }, []);
 
   // Para perfis estudantis, garante que cursoSigla (ADS/MIND), cursoNome e cidadeResidencia estejam carregados
   useEffect(() => {
@@ -172,6 +187,7 @@ export default function AuthProvider({ children }) {
     definirTokenAutenticacao(jwt);
     setToken(jwt);
     setErroAuth("");
+    setAvisoSessaoExpirada("");
 
     const dadosUsuario = {
       usuarioId: loginResponseDto?.usuarioId ?? null,
@@ -252,6 +268,7 @@ export default function AuthProvider({ children }) {
   async function entrar({ login, senha }) {
     setCarregandoAuth(true);
     setErroAuth("");
+    setAvisoSessaoExpirada("");
     try {
       const resposta = await autenticarUsuario({ login, senha });
       return concluirLogin(resposta, login);
@@ -335,11 +352,16 @@ export default function AuthProvider({ children }) {
     }
   }
 
+  function limparAvisoSessaoExpirada() {
+    setAvisoSessaoExpirada("");
+  }
+
   function sair() {
     definirTokenAutenticacao(null);
     setToken(null);
     setUsuario(null);
     setErroAuth("");
+    setAvisoSessaoExpirada("");
     limparCacheServiceWorker();
   }
 
@@ -349,6 +371,8 @@ export default function AuthProvider({ children }) {
     autenticado: Boolean(token && usuario),
     carregandoAuth,
     erroAuth,
+    avisoSessaoExpirada,
+    limparAvisoSessaoExpirada,
     entrar,
     concluirLogin,
     atualizarDadosSessao,

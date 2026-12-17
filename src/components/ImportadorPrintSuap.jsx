@@ -9,7 +9,11 @@ import {
   ScanLine,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
-import { sanitizarMensagemErro } from "../services/api.js";
+import ConfirmDeleteModal from "./ConfirmDeleteModal.jsx";
+import {
+  sanitizarMensagemErro,
+  verificarSessaoExpiradaResposta,
+} from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
@@ -89,6 +93,8 @@ export default function ImportadorPrintSuap({
 
   const [resultadoExtracao, setResultadoExtracao] = useState(null);
   const [itensRevisao, setItensRevisao] = useState([]);
+  const [modalRemoverMatriculasAberto, setModalRemoverMatriculasAberto] =
+    useState(false);
 
   const ehPerfilAdmin =
     usuario?.papel === "SUPER_ADMIN" || usuario?.papel === "ADMIN_CURSO";
@@ -107,6 +113,7 @@ export default function ImportadorPrintSuap({
           { method: "GET", headers }
         );
         if (!response.ok) {
+          verificarSessaoExpiradaResposta(response);
           return;
         }
         const data = await response.json();
@@ -209,6 +216,7 @@ export default function ImportadorPrintSuap({
       });
 
       if (!response.ok) {
+        verificarSessaoExpiradaResposta(response);
         const erro = await extrairRespostaErro(response);
         setErroGeral(erro.mensagem);
         setErrosCampos(erro.fields);
@@ -226,9 +234,15 @@ export default function ImportadorPrintSuap({
         })
       );
       setItensRevisao(listaItens);
-      setMensagemSucesso(
-        "Print do SUAP processado. Confira os horários corrigidos (17:20–22:00) e confirme sua grade."
-      );
+      if (listaItens.length === 0) {
+        setErroGeral(
+          "Não foi possível reconhecer disciplinas legíveis nesta imagem. Envie um print mais nítido do quadro de horários do SUAP."
+        );
+      } else {
+        setMensagemSucesso(
+          `Print do SUAP processado com ${listaItens.length} disciplina(s) reconhecida(s). Confira os horários corrigidos (17:20–22:00) e confirme sua grade.`
+        );
+      }
     } catch {
       setErroGeral(
         "Não foi possível enviar a imagem agora. Tente novamente em alguns instantes."
@@ -258,8 +272,11 @@ export default function ImportadorPrintSuap({
     );
   }
 
-  async function handleConfirmarGradeSubmit(event) {
-    event.preventDefault();
+  const itensDesmarcadosComMatricula = itensRevisao.filter(
+    (item) => !item.manterNaGrade && item.matricula_id
+  );
+
+  async function executarConfirmacaoGrade() {
     if (!resultadoExtracao) {
       return;
     }
@@ -294,6 +311,7 @@ export default function ImportadorPrintSuap({
             }
           );
           if (!respDelete.ok) {
+            verificarSessaoExpiradaResposta(respDelete);
             const erro = await extrairRespostaErro(respDelete);
             setErroGeral(erro.mensagem);
             setErrosCampos(erro.fields);
@@ -323,6 +341,7 @@ export default function ImportadorPrintSuap({
             }),
           });
           if (!respPut.ok) {
+            verificarSessaoExpiradaResposta(respPut);
             const erro = await extrairRespostaErro(respPut);
             setErroGeral(erro.mensagem);
             setErrosCampos(erro.fields);
@@ -334,6 +353,7 @@ export default function ImportadorPrintSuap({
 
       const mantidos = itensRevisao.filter((item) => item.manterNaGrade);
       setItensRevisao(mantidos);
+      setModalRemoverMatriculasAberto(false);
       setConfirmado(true);
       setMensagemSucesso(
         `Grade confirmada com ${mantidos.length} disciplina(s) no horário real 17:20–22:00${
@@ -354,6 +374,18 @@ export default function ImportadorPrintSuap({
     } finally {
       setConfirmando(false);
     }
+  }
+
+  function handleConfirmarGradeSubmit(event) {
+    event.preventDefault();
+    if (!resultadoExtracao) {
+      return;
+    }
+    if (itensDesmarcadosComMatricula.length > 0) {
+      setModalRemoverMatriculasAberto(true);
+      return;
+    }
+    executarConfirmacaoGrade();
   }
 
   const celulasGrade = {};
@@ -543,7 +575,7 @@ export default function ImportadorPrintSuap({
             {extraindo ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Analisando print...</span>
+                <span>Analisando horários do SUAP...</span>
               </>
             ) : (
               <>
@@ -799,6 +831,22 @@ export default function ImportadorPrintSuap({
           </div>
         </form>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={modalRemoverMatriculasAberto}
+        title="Remover disciplinas desmarcadas"
+        message={`Você desmarcou ${itensDesmarcadosComMatricula.length} disciplina(s) da sua grade. Deseja excluí-la(s) das suas matrículas e confirmar o restante?`}
+        itemName={itensDesmarcadosComMatricula
+          .map(
+            (item) =>
+              item.nome_disciplina || item.codigo_disciplina || "Disciplina"
+          )
+          .join(", ")}
+        confirmLabel="Excluir e confirmar grade"
+        loading={confirmando}
+        onConfirm={executarConfirmacaoGrade}
+        onCancel={() => setModalRemoverMatriculasAberto(false)}
+      />
     </section>
   );
 }

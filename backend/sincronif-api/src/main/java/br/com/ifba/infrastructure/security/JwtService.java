@@ -92,8 +92,11 @@ public class JwtService {
             String papelStr = claims.get(CLAIM_PAPEL, String.class);
             Date expiracao = claims.getExpiration();
 
-            if (usuarioId == null || login == null || papelStr == null || expiracao == null) {
+            if (usuarioId == null || login == null || login.isBlank() || papelStr == null || expiracao == null) {
                 throw new BusinessException("Token JWT inválido ou com claims incompletos.");
+            }
+            if (!expiracao.toInstant().isAfter(Instant.now())) {
+                throw new BusinessException("Token JWT expirado.");
             }
 
             PapelUsuarioEnum papel = PapelUsuarioEnum.valueOf(papelStr);
@@ -115,8 +118,8 @@ public class JwtService {
             throw new BusinessException("Cabeçalho Authorization ausente ou fora do padrão Bearer.");
         }
         String token = authorizationHeader.substring(7).trim();
-        if (token.isEmpty()) {
-            throw new BusinessException("Token Bearer vazio.");
+        if (token.isEmpty() || token.chars().anyMatch(Character::isWhitespace)) {
+            throw new BusinessException("Token Bearer inválido ou vazio.");
         }
         return token;
     }

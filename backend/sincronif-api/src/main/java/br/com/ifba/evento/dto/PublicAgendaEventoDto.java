@@ -49,6 +49,44 @@ public record PublicAgendaEventoDto(
         Boolean eventoDaConjunto,
 
         @JsonProperty("escopoDa")
-        String escopoDa
+        String escopoDa,
+
+        @JsonProperty("disciplinaCodigo")
+        String disciplinaCodigo,
+
+        @JsonProperty("disciplinaNome")
+        String disciplinaNome
 ) {
+    public PublicAgendaEventoDto(
+            String id,
+            String titulo,
+            LocalDate dataEvento,
+            String tipoEvento,
+            String camada,
+            String status,
+            String cursoCodigo,
+            String cursoSigla,
+            String cursoNome,
+            String faixaHorarioCodigo,
+            Boolean origemEstudantilDa,
+            Boolean eventoDaConjunto,
+            String escopoDa) {
+        this(
+                id,
+                titulo,
+                dataEvento,
+                tipoEvento,
+                camada,
+                status,
+                cursoCodigo,
+                cursoSigla,
+                cursoNome,
+                faixaHorarioCodigo,
+                origemEstudantilDa,
+                eventoDaConjunto,
+                escopoDa,
+                null,
+                null
+        );
+    }
 }

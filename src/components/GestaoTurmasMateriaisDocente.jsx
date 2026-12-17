@@ -15,6 +15,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import ConfirmDeleteModal from "./ConfirmDeleteModal.jsx";
 import {
   listarAlunosOfertaDocente,
   listarCursos,
@@ -117,7 +118,7 @@ export default function GestaoTurmasMateriaisDocente() {
   const [materiais, setMateriais] = useState([]);
   const [carregandoMateriais, setCarregandoMateriais] = useState(false);
   const [erroMateriais, setErroMateriais] = useState("");
-  const [confirmandoExclusaoId, setConfirmandoExclusaoId] = useState(null);
+  const [materialParaExcluir, setMaterialParaExcluir] = useState(null);
   const [excluindoMaterialId, setExcluindoMaterialId] = useState(null);
 
   // Formulário de publicação de material
@@ -254,7 +255,7 @@ export default function GestaoTurmasMateriaisDocente() {
       setDadosAlunosOferta(null);
       return;
     }
-    setConfirmandoExclusaoId(null);
+    setMaterialParaExcluir(null);
     carregarMateriaisDaTurma(ofertaSelecionadaId);
     carregarAlunosDaTurma(ofertaSelecionadaId, dataReferenciaAlunos);
   }, [
@@ -354,7 +355,7 @@ export default function GestaoTurmasMateriaisDocente() {
     try {
       await removerMaterialDocente(materialId);
       setMateriais((anterior) => anterior.filter((item) => item.id !== materialId));
-      setConfirmandoExclusaoId(null);
+      setMaterialParaExcluir(null);
       setAvisoSucesso("Material removido da turma com sucesso.");
     } catch (erro) {
       setErroMateriais(
@@ -750,8 +751,6 @@ export default function GestaoTurmasMateriaisDocente() {
                       material.dataPublicacaoOrigem ||
                       material.sincronizado_em ||
                       material.sincronizadoEm;
-                    const confirmando = confirmandoExclusaoId === material.id;
-                    const excluindo = excluindoMaterialId === material.id;
 
                     return (
                       <li key={material.id} className="py-4 first:pt-1 last:pb-1 space-y-2">
@@ -772,37 +771,14 @@ export default function GestaoTurmasMateriaisDocente() {
                           </div>
 
                           <div className="shrink-0 flex items-center gap-1.5">
-                            {confirmando ? (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={excluindo}
-                                  onClick={() =>
-                                    handleConfirmarRemocaoMaterial(material.id)
-                                  }
-                                  className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[var(--color-danger)] text-white text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-60"
-                                >
-                                  {excluindo ? "Removendo..." : "Confirmar"}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={excluindo}
-                                  onClick={() => setConfirmandoExclusaoId(null)}
-                                  className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] whitespace-nowrap cursor-pointer"
-                                >
-                                  Cancelar
-                                </button>
-                              </>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setConfirmandoExclusaoId(material.id)}
-                                aria-label={`Remover material ${material.titulo}`}
-                                className="min-h-[36px] min-w-[36px] p-2 rounded-lg border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--color-danger)] hover:border-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] transition-colors cursor-pointer inline-flex items-center justify-center"
-                              >
-                                <Trash2 className="w-4 h-4" aria-hidden="true" />
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => setMaterialParaExcluir(material)}
+                              aria-label={`Remover material ${material.titulo}`}
+                              className="min-h-[36px] min-w-[36px] p-2 rounded-lg border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--color-danger)] hover:border-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] transition-colors cursor-pointer inline-flex items-center justify-center"
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
                           </div>
                         </div>
 
@@ -1006,6 +982,24 @@ export default function GestaoTurmasMateriaisDocente() {
           </div>
         </>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(materialParaExcluir)}
+        title="Remover material da turma"
+        message="Tem certeza que deseja remover este material publicado? Ele deixará de aparecer para os estudantes e na base de estudos da turma."
+        itemName={materialParaExcluir?.titulo || ""}
+        confirmLabel="Remover material"
+        loading={Boolean(excluindoMaterialId)}
+        onConfirm={() =>
+          materialParaExcluir &&
+          handleConfirmarRemocaoMaterial(materialParaExcluir.id)
+        }
+        onCancel={() => {
+          if (!excluindoMaterialId) {
+            setMaterialParaExcluir(null);
+          }
+        }}
+      />
     </section>
   );
 }

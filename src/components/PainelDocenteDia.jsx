@@ -28,14 +28,14 @@ import {
 } from "../services/api.js";
 
 const ROTULOS_STATUS = {
-  PENDENTE: { texto: "Pendente", classe: "text-[var(--text-primary)]", ponto: "bg-[var(--color-warning)]" },
-  CONFIRMADA: { texto: "Confirmada", classe: "text-[var(--color-success)]", ponto: "bg-[var(--color-success)]" },
-  NEGADA: { texto: "Negada", classe: "text-[var(--color-danger)]", ponto: "bg-[var(--color-danger)]" },
-  ASSINCRONA: { texto: "Assíncrona", classe: "text-[var(--text-secondary)]", ponto: "bg-[var(--color-sage)]" },
-  CANCELADA_DOCENTE: { texto: "Cancelada pelo docente", classe: "text-[var(--color-danger)]", ponto: "bg-[var(--color-danger)]" },
-  CANCELADA_INSTITUCIONAL: { texto: "Cancelada institucionalmente", classe: "text-[var(--color-danger)]", ponto: "bg-[var(--color-danger)]" },
-  REPOSICAO: { texto: "Reposição", classe: "text-[var(--color-success)]", ponto: "bg-[var(--color-success)]" },
-  ANTECIPACAO: { texto: "Antecipação", classe: "text-[var(--color-success)]", ponto: "bg-[var(--color-success)]" },
+  PENDENTE: { texto: "Aguardando confirmação", classe: "text-[var(--agenda-cat-aula-pendente-text)]", ponto: "bg-[var(--agenda-cat-aula-pendente)]" },
+  CONFIRMADA: { texto: "Confirmada", classe: "text-[var(--agenda-cat-aula-confirmada-text)]", ponto: "bg-[var(--agenda-cat-aula-confirmada)]" },
+  NEGADA: { texto: "Negada", classe: "text-[var(--agenda-cat-aula-cancelada-text)]", ponto: "bg-[var(--agenda-cat-aula-cancelada)]" },
+  ASSINCRONA: { texto: "Assíncrona", classe: "text-[var(--agenda-cat-aula-assincrona-text)]", ponto: "bg-[var(--agenda-cat-aula-assincrona)]" },
+  CANCELADA_DOCENTE: { texto: "Cancelada pelo docente", classe: "text-[var(--agenda-cat-aula-cancelada-text)]", ponto: "bg-[var(--agenda-cat-aula-cancelada)]" },
+  CANCELADA_INSTITUCIONAL: { texto: "Cancelada institucionalmente", classe: "text-[var(--agenda-cat-aula-cancelada-text)]", ponto: "bg-[var(--agenda-cat-aula-cancelada)]" },
+  REPOSICAO: { texto: "Reposição", classe: "text-[var(--agenda-cat-aula-confirmada-text)]", ponto: "bg-[var(--agenda-cat-aula-confirmada)]" },
+  ANTECIPACAO: { texto: "Antecipação", classe: "text-[var(--agenda-cat-aula-confirmada-text)]", ponto: "bg-[var(--agenda-cat-aula-confirmada)]" },
   LIBERADA_ACORDO: { texto: "Liberada por acordo", classe: "text-[var(--text-muted)]", ponto: "bg-[var(--color-sage)]" },
 };
 
@@ -342,14 +342,23 @@ export default function PainelDocenteDia() {
         comentarioDocente,
       });
 
-      const sessaoAtualizada = resposta?.sessao;
-      if (sessaoAtualizada) {
-        setSessoes((anterior) =>
-          anterior.map((item) =>
-            item.id === sessaoAtualizada.id ? { ...item, ...sessaoAtualizada } : item
-          )
-        );
-      }
+      const sessaoAtualizada =
+        resposta?.sessao || (resposta && resposta.id != null ? resposta : null);
+      setSessoes((anterior) =>
+        anterior.map((item) =>
+          item.id === sessaoId
+            ? {
+                ...item,
+                ...(sessaoAtualizada || {}),
+                status: sessaoAtualizada?.status || novoStatus,
+                comentario_docente:
+                  sessaoAtualizada?.comentario_docente !== undefined
+                    ? sessaoAtualizada.comentario_docente
+                    : comentarioDocente || item.comentario_docente || null,
+              }
+            : item
+        )
+      );
 
       if (
         Array.isArray(resposta?.alertas_atualizados) &&
@@ -720,7 +729,7 @@ export default function PainelDocenteDia() {
             type="button"
             disabled={processando}
             onClick={() => handleAlterarStatusSessao(sessao.id, "ASSINCRONA")}
-            className="min-h-[42px] px-4 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-60 text-[var(--text-primary)] text-sm font-semibold inline-flex items-center gap-2 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[42px] px-4 py-2 rounded-lg border border-[var(--agenda-cat-aula-assincrona)] bg-[var(--bg-surface)] hover:bg-[var(--agenda-cat-aula-assincrona-soft)] disabled:opacity-60 text-[var(--agenda-cat-aula-assincrona-text)] text-sm font-semibold inline-flex items-center gap-2 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Laptop className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Assíncrona</span>

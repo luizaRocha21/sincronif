@@ -68,7 +68,12 @@ export default function AuthPage({
   onVoltarInicio,
   onSucessoLogin,
 }) {
-  const { entrar, concluirLogin } = useAuth();
+  const {
+    entrar,
+    concluirLogin,
+    avisoSessaoExpirada,
+    limparAvisoSessaoExpirada,
+  } = useAuth();
   const { tema } = useTheme();
 
   const [abaAtiva, setAbaAtiva] = useState(
@@ -121,6 +126,7 @@ export default function AuthPage({
       setEnviandoGoogle(true);
       setErroGeral("");
       setErrosCampos({});
+      limparAvisoSessaoExpirada();
 
       try {
         const respostaLogin = await autenticarComGoogle(credencialGoogle);
@@ -137,7 +143,7 @@ export default function AuthPage({
         setEnviandoGoogle(false);
       }
     },
-    [concluirLogin, finalizarAutenticacao]
+    [concluirLogin, finalizarAutenticacao, limparAvisoSessaoExpirada]
   );
 
   // Carrega o script oficial do Google Identity Services somente quando VITE_GOOGLE_CLIENT_ID estiver configurado
@@ -231,6 +237,7 @@ export default function AuthPage({
     setErroGeral("");
     setErrosCampos({});
     setAvisoGoogleEmFinalizacao(false);
+    limparAvisoSessaoExpirada();
   }
 
   function tratarCliqueGoogleIndisponivel() {
@@ -249,6 +256,7 @@ export default function AuthPage({
     evento.preventDefault();
     setErroGeral("");
     setErrosCampos({});
+    limparAvisoSessaoExpirada();
 
     const loginLimpo = loginIdentificador.trim();
     const errosLocais = {};
@@ -287,6 +295,7 @@ export default function AuthPage({
     evento.preventDefault();
     setErroGeral("");
     setErrosCampos({});
+    limparAvisoSessaoExpirada();
 
     const nomeLimpo = nomeCompleto.trim();
     const emailLimpo = emailCadastro.trim().toLowerCase();
@@ -410,6 +419,20 @@ export default function AuthPage({
             </button>
           </div>
 
+          {/* Aviso de sessão expirada (401) */}
+          {avisoSessaoExpirada && !erroGeral && (
+            <div
+              role="alert"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-[var(--color-warning)] bg-[var(--color-warning-soft)] p-3.5 text-sm text-[var(--text-primary)]"
+            >
+              <AlertCircle
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warning)]"
+              />
+              <span>{avisoSessaoExpirada}</span>
+            </div>
+          )}
+
           {/* Erro geral */}
           {erroGeral && (
             <div
@@ -445,7 +468,7 @@ export default function AuthPage({
                     autoComplete="username"
                     value={loginIdentificador}
                     onChange={(e) => setLoginIdentificador(e.target.value)}
-                    placeholder="seu.email@ifba.edu.br"
+                    placeholder="gabriel.santos ou seu.email@ifba.edu.br"
                     disabled={ocupandoRequisicao}
                     aria-invalid={Boolean(errosCampos.login)}
                     className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-2.5 pl-10 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"

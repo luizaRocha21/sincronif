@@ -53,6 +53,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -116,9 +118,12 @@ class MinhaAgendaServiceTest {
     @InjectMocks
     private MinhaAgendaService minhaAgendaService;
 
+    private static final ZoneId ZONA_BAHIA = ZoneId.of("America/Bahia");
+
     private Curso cursoAds;
     private Curso cursoMind;
     private FaixaHorarioCampus faixaNoite1;
+    private YearMonth mesFuturo;
 
     @BeforeEach
     void setUp() {
@@ -143,6 +148,8 @@ class MinhaAgendaServiceTest {
         faixaNoite1.setCodigo("N1");
         faixaNoite1.setHoraInicio(LocalTime.of(17, 20));
         faixaNoite1.setHoraFim(LocalTime.of(18, 50));
+
+        mesFuturo = YearMonth.now(ZONA_BAHIA).plusMonths(1);
     }
 
     @Test
@@ -170,44 +177,44 @@ class MinhaAgendaServiceTest {
         final DiaCalendarioBase diaSuperior = new DiaCalendarioBase();
         diaSuperior.setId(11L);
         diaSuperior.setModalidadeId(10L);
-        diaSuperior.setDataReferencia(LocalDate.of(2026, 12, 19));
+        diaSuperior.setDataReferencia(mesFuturo.atDay(19));
         diaSuperior.setTipoDia(TipoDiaCalendarioEnum.SABADO_LETIVO);
         diaSuperior.setTitulo("Sábado Letivo Superior");
 
         final DiaCalendarioBase diaIntegrado = new DiaCalendarioBase();
         diaIntegrado.setId(12L);
         diaIntegrado.setModalidadeId(20L);
-        diaIntegrado.setDataReferencia(LocalDate.of(2026, 12, 19));
+        diaIntegrado.setDataReferencia(mesFuturo.atDay(19));
         diaIntegrado.setTipoDia(TipoDiaCalendarioEnum.CONSELHO_CLASSE);
         diaIntegrado.setTitulo("Conselho Integrado");
 
         final EventoAcademico provaPrg04 = criarEventoAcademico(
-                21L, "Prova PRG04", LocalDate.of(2026, 12, 14),
+                21L, "Prova PRG04", mesFuturo.atDay(14),
                 CamadaEventoEnum.DISCIPLINA, TipoEventoAcademicoEnum.PROVA_PRESENCIAL,
                 cursoAds.getId(), ofertaPrg04);
 
         final EventoAcademico provaAdsNaoMatriculada = criarEventoAcademico(
-                22L, "Prova Disciplina Não Matriculada", LocalDate.of(2026, 12, 15),
+                22L, "Prova Disciplina Não Matriculada", mesFuturo.atDay(15),
                 CamadaEventoEnum.DISCIPLINA, TipoEventoAcademicoEnum.PROVA_PRESENCIAL,
                 cursoAds.getId(), ofertaNaoMatriculadaAds);
 
         final EventoAcademico eventoDaAds = criarEventoAcademico(
-                23L, "Roda de Conversa DA ADS", LocalDate.of(2026, 12, 16),
+                23L, "Roda de Conversa DA ADS", mesFuturo.atDay(16),
                 CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL,
                 cursoAds.getId(), null);
 
         final EventoAcademico eventoDaMind = criarEventoAcademico(
-                24L, "Palestra MIND", LocalDate.of(2026, 12, 16),
+                24L, "Palestra MIND", mesFuturo.atDay(16),
                 CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL,
                 cursoMind.getId(), null);
 
         final EventoAcademico provaMind = criarEventoAcademico(
-                25L, "Prova Prática MIND", LocalDate.of(2026, 12, 15),
+                25L, "Prova Prática MIND", mesFuturo.atDay(15),
                 CamadaEventoEnum.DISCIPLINA, TipoEventoAcademicoEnum.PROVA_PRESENCIAL,
                 cursoMind.getId(), ofertaMind);
 
         final EventoAcademico eventoCampusGeral = criarEventoAcademico(
-                26L, "Semana Acadêmica IFBA", LocalDate.of(2026, 12, 17),
+                26L, "Semana Acadêmica IFBA", mesFuturo.atDay(17),
                 CamadaEventoEnum.GERAL_CAMPUS, TipoEventoAcademicoEnum.EVENTO_CURSO,
                 null, null);
 
@@ -216,7 +223,7 @@ class MinhaAgendaServiceTest {
         sessaoPrg04.setCursoId(cursoAds.getId());
         sessaoPrg04.setOfertaDisciplinaId(ofertaPrg04);
         sessaoPrg04.setFaixaHorarioId(faixaNoite1.getId());
-        sessaoPrg04.setDataAula(LocalDate.of(2026, 12, 14));
+        sessaoPrg04.setDataAula(mesFuturo.atDay(14));
         sessaoPrg04.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
 
         final OfertaDisciplina ofertaEntidade = new OfertaDisciplina();
@@ -225,6 +232,7 @@ class MinhaAgendaServiceTest {
 
         final Disciplina disciplinaPrg04 = new Disciplina();
         disciplinaPrg04.setId(700L);
+        disciplinaPrg04.setCodigo("PRG04");
         disciplinaPrg04.setSigla("PRG04");
         disciplinaPrg04.setNome("Programação Web");
 
@@ -233,7 +241,7 @@ class MinhaAgendaServiceTest {
         eventoPessoal.setUsuarioId(usuarioId);
         eventoPessoal.setCategoria(CategoriaEventoPessoalEnum.PLANO_ESTUDO_IA);
         eventoPessoal.setTitulo("Revisar Spring Boot");
-        eventoPessoal.setDataEvento(LocalDate.of(2026, 12, 14));
+        eventoPessoal.setDataEvento(mesFuturo.atDay(14));
         eventoPessoal.setHoraInicio(LocalTime.of(15, 0));
         eventoPessoal.setHoraFim(LocalTime.of(16, 30));
         eventoPessoal.setConcluido(Boolean.FALSE);
@@ -249,7 +257,7 @@ class MinhaAgendaServiceTest {
         atividadeClassroom.setUsuarioId(usuarioId);
         atividadeClassroom.setTurmaId(81L);
         atividadeClassroom.setTitulo("Entrega API REST");
-        atividadeClassroom.setDataEntrega(OffsetDateTime.of(2026, 12, 18, 22, 0, 0, 0, ZoneOffset.ofHours(-3)));
+        atividadeClassroom.setDataEntrega(OffsetDateTime.of(mesFuturo.atDay(18), LocalTime.of(22, 0), ZoneOffset.ofHours(-3)));
         atividadeClassroom.setStatusEntrega("PENDENTE");
         atividadeClassroom.setLinkClassroom("https://classroom.google.com/c/123");
 
@@ -261,7 +269,7 @@ class MinhaAgendaServiceTest {
                 .thenReturn(List.of(matriculaAtiva));
         when(diaCalendarioBaseRepository.findAll()).thenReturn(List.of(diaSuperior, diaIntegrado));
         when(eventoAcademicoRepository.findByDataEventoBetweenAndExcluidoEmIsNull(
-                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
+                mesFuturo.atDay(1), mesFuturo.atEndOfMonth()))
                 .thenReturn(List.of(
                         provaPrg04,
                         provaAdsNaoMatriculada,
@@ -271,12 +279,12 @@ class MinhaAgendaServiceTest {
                         eventoCampusGeral
                 ));
         when(sessaoAulaRepository.findByOfertaDisciplinaIdInAndDataAulaBetweenAndExcluidoEmIsNull(
-                Set.of(ofertaPrg04), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
+                Set.of(ofertaPrg04), mesFuturo.atDay(1), mesFuturo.atEndOfMonth()))
                 .thenReturn(List.of(sessaoPrg04));
         when(ofertaDisciplinaRepository.findAllById(Set.of(ofertaPrg04))).thenReturn(List.of(ofertaEntidade));
         when(disciplinaRepository.findAllById(Set.of(700L))).thenReturn(List.of(disciplinaPrg04));
         when(eventoPessoalRepository.findByUsuarioIdAndDataEventoBetweenOrderByDataEventoAscHoraInicioAsc(
-                usuarioId, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
+                usuarioId, mesFuturo.atDay(1), mesFuturo.atEndOfMonth()))
                 .thenReturn(List.of(eventoPessoal));
         when(classroomAtividadeRepository.listarComDataEntregaPorUsuarioNoPeriodo(eq(usuarioId), any(), any()))
                 .thenReturn(List.of(atividadeClassroom));
@@ -285,7 +293,7 @@ class MinhaAgendaServiceTest {
 
         // Mesmo tentando passar cursoCodigo=MIND, estudante de ADS permanece isolado ao próprio curso
         final MinhaAgendaMesResponseDto resposta = minhaAgendaService.consultarMinhaAgendaMes(
-                usuarioId, 2026, 12, "MIND");
+                usuarioId, mesFuturo.getYear(), mesFuturo.getMonthValue(), "MIND");
 
         assertTrue(resposta.perfilEscopoEstudante());
         assertEquals("ADS", resposta.cursoSigla());
@@ -304,6 +312,13 @@ class MinhaAgendaServiceTest {
         assertFalse(idsRetornados.contains("evento-24"), "Não deve conter evento geral/DA de MIND");
         assertFalse(idsRetornados.contains("evento-25"), "Não deve conter prova de MIND");
         assertTrue(idsRetornados.contains("evento-26"), "Deve conter evento geral do campus (cursoId == null)");
+
+        final MinhaAgendaEventoDto dtoProvaPrg04 = resposta.eventos().stream()
+                .filter(e -> "evento-21".equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals("PRG04", dtoProvaPrg04.disciplinaCodigo(), "Prova deve expor código da disciplina");
+        assertEquals("Programação Web", dtoProvaPrg04.disciplinaNome(), "Prova deve expor nome da disciplina");
 
         assertTrue(idsRetornados.contains("sessao-31"), "Deve conter aula da disciplina matriculada");
         assertTrue(idsRetornados.contains("pessoal-41"), "Deve conter evento pessoal do usuário logado");
@@ -327,15 +342,15 @@ class MinhaAgendaServiceTest {
         perfil.setAtivo(Boolean.TRUE);
 
         final EventoAcademico eventoDaAds = criarEventoAcademico(
-                23L, "Assembleia DA ADS", LocalDate.of(2026, 12, 16),
+                23L, "Assembleia DA ADS", mesFuturo.atDay(16),
                 CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL,
                 cursoAds.getId(), null);
         final EventoAcademico eventoMind = criarEventoAcademico(
-                24L, "Evento MIND", LocalDate.of(2026, 12, 16),
+                24L, "Evento MIND", mesFuturo.atDay(16),
                 CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL,
                 cursoMind.getId(), null);
         final EventoAcademico provaOfertaAds = criarEventoAcademico(
-                25L, "Prova Oferta ADS", LocalDate.of(2026, 12, 16),
+                25L, "Prova Oferta ADS", mesFuturo.atDay(16),
                 CamadaEventoEnum.DISCIPLINA, TipoEventoAcademicoEnum.PROVA_PRESENCIAL,
                 cursoAds.getId(), 1001L);
 
@@ -354,7 +369,7 @@ class MinhaAgendaServiceTest {
                 .thenReturn(List.of());
 
         final MinhaAgendaMesResponseDto resposta = minhaAgendaService.consultarMinhaAgendaMes(
-                usuarioId, 2026, 12, null);
+                usuarioId, mesFuturo.getYear(), mesFuturo.getMonthValue(), null);
 
         assertTrue(resposta.perfilEscopoEstudante());
         assertEquals("ADS", resposta.cursoSigla());
@@ -371,11 +386,11 @@ class MinhaAgendaServiceTest {
         final Usuario superAdmin = criarUsuario(usuarioId, PapelUsuarioEnum.SUPER_ADMIN);
 
         final EventoAcademico eventoAds = criarEventoAcademico(
-                21L, "Evento ADS", LocalDate.of(2026, 12, 14),
+                21L, "Evento ADS", mesFuturo.atDay(14),
                 CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_CURSO,
                 cursoAds.getId(), null);
         final EventoAcademico eventoMind = criarEventoAcademico(
-                22L, "Evento MIND", LocalDate.of(2026, 12, 15),
+                22L, "Evento MIND", mesFuturo.atDay(15),
                 CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_CURSO,
                 cursoMind.getId(), null);
 
@@ -393,7 +408,7 @@ class MinhaAgendaServiceTest {
                 .thenReturn(List.of());
 
         final MinhaAgendaMesResponseDto resposta = minhaAgendaService.consultarMinhaAgendaMes(
-                usuarioId, 2026, 12, null);
+                usuarioId, mesFuturo.getYear(), mesFuturo.getMonthValue(), null);
 
         assertFalse(resposta.perfilEscopoEstudante());
         assertEquals(2, resposta.eventos().size());
@@ -439,23 +454,23 @@ class MinhaAgendaServiceTest {
         minhaSessao.setOfertaDisciplinaId(ofertaPrg04Id);
         minhaSessao.setDocenteEfetivoId(perfilDocenteId);
         minhaSessao.setFaixaHorarioId(faixaNoite1.getId());
-        minhaSessao.setDataAula(LocalDate.of(2026, 12, 16));
+        minhaSessao.setDataAula(mesFuturo.atDay(16));
         minhaSessao.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
 
         final EventoAcademico minhaProva = criarEventoAcademico(
-                501L, "Prova PRG04", LocalDate.of(2026, 12, 17),
+                501L, "Prova PRG04", mesFuturo.atDay(17),
                 CamadaEventoEnum.DISCIPLINA, TipoEventoAcademicoEnum.PROVA_PRESENCIAL,
                 cursoAds.getId(), ofertaPrg04Id);
         minhaProva.setCriadoPorUsuarioId(usuarioDocenteId);
 
         final EventoAcademico provaOutroProfAds = criarEventoAcademico(
-                502L, "Prova SGT04 (Outro Docente)", LocalDate.of(2026, 12, 17),
+                502L, "Prova SGT04 (Outro Docente)", mesFuturo.atDay(17),
                 CamadaEventoEnum.DISCIPLINA, TipoEventoAcademicoEnum.PROVA_PRESENCIAL,
                 cursoAds.getId(), ofertaOutroProfId);
         provaOutroProfAds.setCriadoPorUsuarioId(999L);
 
         final EventoAcademico eventoMind = criarEventoAcademico(
-                503L, "Evento MIND", LocalDate.of(2026, 12, 18),
+                503L, "Evento MIND", mesFuturo.atDay(18),
                 CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_CURSO,
                 cursoMind.getId(), null);
         eventoMind.setCriadoPorUsuarioId(999L);
@@ -464,21 +479,21 @@ class MinhaAgendaServiceTest {
         final DiaCalendarioBase sabado1 = new DiaCalendarioBase();
         sabado1.setId(601L);
         sabado1.setModalidadeId(cursoAds.getModalidadeId());
-        sabado1.setDataReferencia(LocalDate.of(2026, 12, 19));
+        sabado1.setDataReferencia(mesFuturo.atDay(19));
         sabado1.setTipoDia(TipoDiaCalendarioEnum.SABADO_LETIVO);
         sabado1.setTitulo("Sábado Letivo");
 
         final DiaCalendarioBase sabadoDuplicado = new DiaCalendarioBase();
         sabadoDuplicado.setId(602L);
         sabadoDuplicado.setModalidadeId(cursoAds.getModalidadeId());
-        sabadoDuplicado.setDataReferencia(LocalDate.of(2026, 12, 19));
+        sabadoDuplicado.setDataReferencia(mesFuturo.atDay(19));
         sabadoDuplicado.setTipoDia(TipoDiaCalendarioEnum.SABADO_LETIVO);
         sabadoDuplicado.setTitulo("Sábado Letivo Duplicado");
 
         final DiaCalendarioBase diaMindModalidade = new DiaCalendarioBase();
         diaMindModalidade.setId(603L);
         diaMindModalidade.setModalidadeId(cursoMind.getModalidadeId());
-        diaMindModalidade.setDataReferencia(LocalDate.of(2026, 12, 20));
+        diaMindModalidade.setDataReferencia(mesFuturo.atDay(20));
         diaMindModalidade.setTipoDia(TipoDiaCalendarioEnum.CONSELHO_CLASSE);
         diaMindModalidade.setTitulo("Conselho MIND");
 
@@ -487,7 +502,7 @@ class MinhaAgendaServiceTest {
         pessoalDocente.setUsuarioId(usuarioDocenteId);
         pessoalDocente.setCategoria(CategoriaEventoPessoalEnum.GERAL);
         pessoalDocente.setTitulo("Reunião NDE");
-        pessoalDocente.setDataEvento(LocalDate.of(2026, 12, 16));
+        pessoalDocente.setDataEvento(mesFuturo.atDay(16));
         pessoalDocente.setConcluido(Boolean.FALSE);
         pessoalDocente.setEditavel(Boolean.TRUE);
 
@@ -510,7 +525,7 @@ class MinhaAgendaServiceTest {
                 eq(usuarioDocenteId), any(), any())).thenReturn(List.of(pessoalDocente));
 
         final MinhaAgendaMesResponseDto resposta = minhaAgendaService.consultarMinhaAgendaMes(
-                usuarioDocenteId, 2026, 12, null);
+                usuarioDocenteId, mesFuturo.getYear(), mesFuturo.getMonthValue(), null);
 
         assertEquals(1, resposta.cursos().size(), "Docente de ADS deve ver apenas ADS");
         assertEquals("ADS", resposta.cursos().get(0).sigla());
@@ -604,15 +619,15 @@ class MinhaAgendaServiceTest {
     @DisplayName("Estudantes de ADS e MIND veem apenas eventos do próprio DA e eventos conjuntos (cursoId=null) com metadados corretos")
     void deveDiferenciarEventosDaAdsDaMindEDaConjuntoParaEstudantes() {
         final EventoAcademico eventoDaAds = criarEventoAcademico(
-                101L, "Assembleia DA ADS", LocalDate.of(2026, 12, 10),
+                101L, "Assembleia DA ADS", mesFuturo.atDay(10),
                 CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL,
                 cursoAds.getId(), null);
         final EventoAcademico eventoDaMind = criarEventoAcademico(
-                102L, "Oficina DA MIND", LocalDate.of(2026, 12, 11),
+                102L, "Oficina DA MIND", mesFuturo.atDay(11),
                 CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL,
                 cursoMind.getId(), null);
         final EventoAcademico eventoDaConjunto = criarEventoAcademico(
-                103L, "Integração DAs ADS + MIND", LocalDate.of(2026, 12, 12),
+                103L, "Integração DAs ADS + MIND", mesFuturo.atDay(12),
                 CamadaEventoEnum.GERAL_CURSO, TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL,
                 null, null);
 
@@ -648,7 +663,8 @@ class MinhaAgendaServiceTest {
         when(classroomAtividadeRepository.listarComDataEntregaPorUsuarioNoPeriodo(any(), any(), any()))
                 .thenReturn(List.of());
 
-        final MinhaAgendaMesResponseDto agendaAds = minhaAgendaService.consultarMinhaAgendaMes(80L, 2026, 12, null);
+        final MinhaAgendaMesResponseDto agendaAds = minhaAgendaService.consultarMinhaAgendaMes(
+                80L, mesFuturo.getYear(), mesFuturo.getMonthValue(), null);
         assertEquals(2, agendaAds.eventos().size());
 
         final MinhaAgendaEventoDto dtoDaAds = agendaAds.eventos().stream()
@@ -669,7 +685,8 @@ class MinhaAgendaServiceTest {
         assertEquals(Boolean.TRUE, dtoDaConjuntoParaAds.eventoDaConjunto());
         assertEquals("CONJUNTO", dtoDaConjuntoParaAds.escopoDa());
 
-        final MinhaAgendaMesResponseDto agendaMind = minhaAgendaService.consultarMinhaAgendaMes(81L, 2026, 12, null);
+        final MinhaAgendaMesResponseDto agendaMind = minhaAgendaService.consultarMinhaAgendaMes(
+                81L, mesFuturo.getYear(), mesFuturo.getMonthValue(), null);
         assertEquals(2, agendaMind.eventos().size());
 
         final Set<String> idsMind = agendaMind.eventos().stream()
@@ -687,6 +704,164 @@ class MinhaAgendaServiceTest {
         assertEquals(Boolean.TRUE, dtoDaMind.origemEstudantilDa());
         assertEquals(Boolean.FALSE, dtoDaMind.eventoDaConjunto());
         assertEquals("CURSO", dtoDaMind.escopoDa());
+    }
+
+    @Test
+    @DisplayName("Estudante sem PerfilEstudante ativo nunca recebe fallback de aulas gerais do campus/ADS")
+    void deveManterEscopoEstudanteSemFallbackGeralQuandoPerfilEstudanteAusente() {
+        final Long usuarioId = 82L;
+        final Usuario estudanteSemPerfil = criarUsuario(usuarioId, PapelUsuarioEnum.ESTUDANTE);
+
+        when(usuarioRepository.findById(usuarioId)).thenReturn(Optional.of(estudanteSemPerfil));
+        when(cursoRepository.findAll()).thenReturn(List.of(cursoAds, cursoMind));
+        when(faixaHorarioCampusRepository.findAll()).thenReturn(List.of(faixaNoite1));
+        when(perfilEstudanteRepository.findByUsuarioId(usuarioId)).thenReturn(Optional.empty());
+        when(diaCalendarioBaseRepository.findAll()).thenReturn(List.of());
+        when(eventoAcademicoRepository.findByDataEventoBetweenAndExcluidoEmIsNull(any(), any()))
+                .thenReturn(List.of());
+        when(eventoPessoalRepository.findByUsuarioIdAndDataEventoBetweenOrderByDataEventoAscHoraInicioAsc(
+                eq(usuarioId), any(), any())).thenReturn(List.of());
+        when(classroomAtividadeRepository.listarComDataEntregaPorUsuarioNoPeriodo(eq(usuarioId), any(), any()))
+                .thenReturn(List.of());
+
+        final MinhaAgendaMesResponseDto resposta = minhaAgendaService.consultarMinhaAgendaMes(
+                usuarioId, mesFuturo.getYear(), mesFuturo.getMonthValue(), null);
+
+        assertTrue(resposta.perfilEscopoEstudante());
+        assertTrue(resposta.eventos().isEmpty());
+        verify(sessaoAulaRepository, never()).findByDataAulaBetweenAndExcluidoEmIsNull(any(), any());
+        verify(sessaoAulaRepository, never()).findByOfertaDisciplinaIdInAndDataAulaBetweenAndExcluidoEmIsNull(
+                any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Oculta eventos passados em todos os perfis, mantendo exceção exclusiva de tarefas/atividades pendentes atrasadas para ESTUDANTE")
+    void deveOcultarPassadosEmTodosPerfisEManterExcecaoExclusivaDePendenciasParaEstudante() {
+        final YearMonth mesPassado = YearMonth.now(ZONA_BAHIA).minusMonths(1);
+        final LocalDate dataPassada = mesPassado.atDay(10);
+
+        final Long estudanteId = 90L;
+        final Long perfilId = 900L;
+        final Long adminId = 91L;
+
+        final Usuario estudante = criarUsuario(estudanteId, PapelUsuarioEnum.ESTUDANTE);
+        final Usuario admin = criarUsuario(adminId, PapelUsuarioEnum.SUPER_ADMIN);
+
+        final PerfilEstudante perfil = new PerfilEstudante();
+        perfil.setId(perfilId);
+        perfil.setUsuarioId(estudanteId);
+        perfil.setCursoId(cursoAds.getId());
+        perfil.setAtivo(Boolean.TRUE);
+
+        final Matricula mat = new Matricula();
+        mat.setPerfilEstudanteId(perfilId);
+        mat.setOfertaDisciplinaId(1001L);
+        mat.setStatus(StatusMatriculaEnum.CURSANDO);
+
+        final DiaCalendarioBase feriadoPassado = new DiaCalendarioBase();
+        feriadoPassado.setId(911L);
+        feriadoPassado.setModalidadeId(cursoAds.getModalidadeId());
+        feriadoPassado.setDataReferencia(dataPassada);
+        feriadoPassado.setTipoDia(TipoDiaCalendarioEnum.FERIADO_NACIONAL);
+        feriadoPassado.setTitulo("Feriado Passado");
+
+        final EventoAcademico provaPassada = criarEventoAcademico(
+                912L, "Prova Passada", dataPassada,
+                CamadaEventoEnum.DISCIPLINA, TipoEventoAcademicoEnum.PROVA_PRESENCIAL,
+                cursoAds.getId(), 1001L);
+
+        final SessaoAula aulaPassada = new SessaoAula();
+        aulaPassada.setId(913L);
+        aulaPassada.setCursoId(cursoAds.getId());
+        aulaPassada.setOfertaDisciplinaId(1001L);
+        aulaPassada.setFaixaHorarioId(faixaNoite1.getId());
+        aulaPassada.setDataAula(dataPassada);
+        aulaPassada.setStatus(StatusSessaoAulaEnum.CONFIRMADA);
+
+        final EventoPessoal tarefaPendenteAtrasada = new EventoPessoal();
+        tarefaPendenteAtrasada.setId(914L);
+        tarefaPendenteAtrasada.setUsuarioId(estudanteId);
+        tarefaPendenteAtrasada.setCategoria(CategoriaEventoPessoalEnum.MARCO_TCC);
+        tarefaPendenteAtrasada.setTitulo("Entregar Pré-Projeto TCC");
+        tarefaPendenteAtrasada.setDataEvento(dataPassada);
+        tarefaPendenteAtrasada.setConcluido(Boolean.FALSE);
+
+        final EventoPessoal tarefaConcluidaPassada = new EventoPessoal();
+        tarefaConcluidaPassada.setId(915L);
+        tarefaConcluidaPassada.setUsuarioId(estudanteId);
+        tarefaConcluidaPassada.setCategoria(CategoriaEventoPessoalEnum.GERAL);
+        tarefaConcluidaPassada.setTitulo("Tarefa Já Concluída");
+        tarefaConcluidaPassada.setDataEvento(dataPassada);
+        tarefaConcluidaPassada.setConcluido(Boolean.TRUE);
+
+        final ClassroomAtividade atividadePendenteAtrasada = new ClassroomAtividade();
+        atividadePendenteAtrasada.setId(916L);
+        atividadePendenteAtrasada.setUsuarioId(estudanteId);
+        atividadePendenteAtrasada.setTitulo("Lista 1 Atrasada");
+        atividadePendenteAtrasada.setDataEntrega(OffsetDateTime.of(dataPassada, LocalTime.of(23, 59), ZoneOffset.ofHours(-3)));
+        atividadePendenteAtrasada.setStatusEntrega("PENDENTE");
+
+        final ClassroomAtividade atividadeEntreguePassada = new ClassroomAtividade();
+        atividadeEntreguePassada.setId(917L);
+        atividadeEntreguePassada.setUsuarioId(estudanteId);
+        atividadeEntreguePassada.setTitulo("Lista 0 Entregue");
+        atividadeEntreguePassada.setDataEntrega(OffsetDateTime.of(dataPassada, LocalTime.of(23, 59), ZoneOffset.ofHours(-3)));
+        atividadeEntreguePassada.setStatusEntrega("ENTREGUE");
+
+        final EventoPessoal tarefaAdminPassada = new EventoPessoal();
+        tarefaAdminPassada.setId(918L);
+        tarefaAdminPassada.setUsuarioId(adminId);
+        tarefaAdminPassada.setCategoria(CategoriaEventoPessoalEnum.GERAL);
+        tarefaAdminPassada.setTitulo("Lembrete Passado Admin");
+        tarefaAdminPassada.setDataEvento(dataPassada);
+        tarefaAdminPassada.setConcluido(Boolean.FALSE);
+
+        when(usuarioRepository.findById(estudanteId)).thenReturn(Optional.of(estudante));
+        when(usuarioRepository.findById(adminId)).thenReturn(Optional.of(admin));
+        when(cursoRepository.findAll()).thenReturn(List.of(cursoAds));
+        when(faixaHorarioCampusRepository.findAll()).thenReturn(List.of(faixaNoite1));
+        when(perfilEstudanteRepository.findByUsuarioId(estudanteId)).thenReturn(Optional.of(perfil));
+        when(matriculaRepository.findByPerfilEstudanteIdAndStatus(perfilId, StatusMatriculaEnum.CURSANDO))
+                .thenReturn(List.of(mat));
+        when(diaCalendarioBaseRepository.findAll()).thenReturn(List.of(feriadoPassado));
+        when(eventoAcademicoRepository.findByDataEventoBetweenAndExcluidoEmIsNull(any(), any()))
+                .thenReturn(List.of(provaPassada));
+        when(sessaoAulaRepository.findByOfertaDisciplinaIdInAndDataAulaBetweenAndExcluidoEmIsNull(any(), any(), any()))
+                .thenReturn(List.of(aulaPassada));
+        when(sessaoAulaRepository.findByDataAulaBetweenAndExcluidoEmIsNull(any(), any()))
+                .thenReturn(List.of(aulaPassada));
+        when(eventoPessoalRepository.findByUsuarioIdAndDataEventoBetweenOrderByDataEventoAscHoraInicioAsc(
+                eq(estudanteId), any(), any()))
+                .thenReturn(List.of(tarefaPendenteAtrasada, tarefaConcluidaPassada));
+        when(eventoPessoalRepository.findByUsuarioIdAndDataEventoBetweenOrderByDataEventoAscHoraInicioAsc(
+                eq(adminId), any(), any()))
+                .thenReturn(List.of(tarefaAdminPassada));
+        when(classroomAtividadeRepository.listarComDataEntregaPorUsuarioNoPeriodo(eq(estudanteId), any(), any()))
+                .thenReturn(List.of(atividadePendenteAtrasada, atividadeEntreguePassada));
+        when(classroomAtividadeRepository.listarComDataEntregaPorUsuarioNoPeriodo(eq(adminId), any(), any()))
+                .thenReturn(List.of());
+        when(classroomTurmaRepository.findByUsuarioIdOrderByNomeAsc(estudanteId)).thenReturn(List.of());
+
+        // Estudante: apenas pendências atrasadas permanecem visíveis
+        final MinhaAgendaMesResponseDto respEstudante = minhaAgendaService.consultarMinhaAgendaMes(
+                estudanteId, mesPassado.getYear(), mesPassado.getMonthValue(), null);
+        final Set<String> idsEstudante = respEstudante.eventos().stream()
+                .map(MinhaAgendaEventoDto::id)
+                .collect(java.util.stream.Collectors.toSet());
+
+        assertTrue(idsEstudante.contains("pessoal-914"), "Estudante deve continuar vendo tarefa/TCC pendente atrasada");
+        assertTrue(idsEstudante.contains("classroom-916"), "Estudante deve continuar vendo atividade Classroom PENDENTE atrasada");
+        assertFalse(idsEstudante.contains("pessoal-915"), "Tarefa concluída passada deve ser ocultada");
+        assertFalse(idsEstudante.contains("classroom-917"), "Atividade Classroom entregue passada deve ser ocultada");
+        assertFalse(idsEstudante.contains("calendario-911"), "Feriado passado deve ser ocultado");
+        assertFalse(idsEstudante.contains("evento-912"), "Prova passada deve ser ocultada");
+        assertFalse(idsEstudante.contains("sessao-913"), "Aula passada deve ser ocultada");
+        assertEquals(2, idsEstudante.size());
+
+        // Não-estudante (SUPER_ADMIN): tudo passado é ocultado, inclusive tarefa pessoal não concluída
+        final MinhaAgendaMesResponseDto respAdmin = minhaAgendaService.consultarMinhaAgendaMes(
+                adminId, mesPassado.getYear(), mesPassado.getMonthValue(), null);
+        assertTrue(respAdmin.eventos().isEmpty(), "Perfis não-estudantes não devem exibir eventos ou tarefas passadas");
     }
 
     private Usuario criarUsuario(final Long id, final PapelUsuarioEnum papel) {

@@ -452,6 +452,96 @@ class IntegracaoIAServiceGuiaRevisaoTest {
         verify(geminiWebClient, never()).generateContentJson(anyString(), anyString(), anyMap());
     }
 
+    @Test
+    void deveImportarPrintSuapAutoCriandoPerfilEVinculandoOfertaOficial() {
+        Usuario estudante = criarUsuario(11L, PapelUsuarioEnum.ESTUDANTE);
+
+        br.com.ifba.faixahorario.entity.FaixaHorarioCampus faixaN34 =
+                new br.com.ifba.faixahorario.entity.FaixaHorarioCampus();
+        faixaN34.setId(2L);
+        faixaN34.setCodigo("N34");
+        faixaN34.setHoraInicio(java.time.LocalTime.of(18, 50));
+        faixaN34.setHoraFim(java.time.LocalTime.of(20, 20));
+        faixaN34.setAtiva(Boolean.TRUE);
+
+        OfertaDisciplina ofertaPrg04 = criarOferta(101L, 1L, 51L, 200L);
+        ofertaPrg04.setDiarioSuap("20261.ADS.PRG04");
+        ofertaPrg04.setCodigoOferta("PRG04-2026.1");
+
+        Disciplina prg04 = criarDisciplina(51L, "PRG04", "PRG04", "Programação Web");
+
+        String respostaGeminiComMarkdown = """
+                ```json
+                {
+                  "periodo_letivo_detectado": "2026.1",
+                  "itens": [
+                    {
+                      "diario_suap": null,
+                      "codigo_disciplina": "PRG04",
+                      "nome_disciplina": "Programação Web",
+                      "sala": "Lab 02",
+                      "docente": "Jonatas Bastos",
+                      "horarios_raw": "35N34",
+                      "horarios": [
+                        { "dia_semana": "TERCA", "codigo_faixa": "N34" }
+                      ]
+                    }
+                  ]
+                }
+                ```
+                """;
+
+        byte[] pngMinimo = new byte[]{
+                (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+                0x00, 0x00, 0x00, 0x0D
+        };
+
+        when(perfilEstudanteRepository.findByUsuarioId(11L)).thenReturn(Optional.empty());
+        when(usuarioRepository.findById(11L)).thenReturn(Optional.of(estudante));
+        when(ofertaDisciplinaRepository.findAll()).thenReturn(List.of(ofertaPrg04));
+        when(perfilEstudanteRepository.existsByMatriculaSuapIgnoreCase("EST-11")).thenReturn(false);
+        when(perfilEstudanteRepository.save(any(PerfilEstudante.class))).thenAnswer(inv -> {
+            PerfilEstudante p = inv.getArgument(0);
+            p.setId(300L);
+            return p;
+        });
+        when(faixaHorarioCampusRepository.findByAtivaTrueOrderByOrdemAsc()).thenReturn(List.of(faixaN34));
+        when(supabaseStorageWebClient.isConfigurado()).thenReturn(false);
+        when(geminiWebClient.generateContentJsonWithMedia(
+                anyString(), anyString(), any(byte[].class), eq("image/png"), anyMap()))
+                .thenReturn(Mono.just(respostaGeminiComMarkdown));
+        when(disciplinaRepository.findAllById(any())).thenReturn(List.of(prg04));
+        when(matriculaRepository.findByOfertaDisciplinaIdAndPerfilEstudanteId(101L, 300L))
+                .thenReturn(Optional.empty());
+        when(matriculaRepository.findByPerfilEstudanteIdAndDiarioSuapLocalIgnoreCaseAndOrigemMatricula(
+                eq(300L), anyString(), eq(br.com.ifba.infrastructure.enums.OrigemMatriculaEnum.PRINT_SUAP_LOCAL)))
+                .thenReturn(Optional.empty());
+        when(matriculaRepository.save(any(br.com.ifba.matricula.entity.Matricula.class))).thenAnswer(inv -> {
+            br.com.ifba.matricula.entity.Matricula m = inv.getArgument(0);
+            m.setId(900L);
+            return m;
+        });
+
+        br.com.ifba.ia.dto.PrintSuapExtracaoResponseDto resp = service.extrairPrintSuap(
+                null, pngMinimo, "horarios-suap.png", 11L);
+
+        assertEquals(300L, resp.getPerfilEstudanteId());
+        assertEquals(1, resp.getTotalDiariosExtraidos());
+        assertEquals(1, resp.getTotalMatriculasOficiaisCriadas());
+        assertEquals(0, resp.getTotalMatriculasLocaisCriadas());
+        assertEquals(1, resp.getItens().size());
+        assertEquals(101L, resp.getItens().get(0).getOfertaDisciplinaId());
+        assertEquals("OFICIAL_VINCULADA", resp.getItens().get(0).getTipoRegistro());
+        assertFalse(Boolean.TRUE.equals(resp.getItens().get(0).getMesclavel()));
+
+        ArgumentCaptor<br.com.ifba.matricula.entity.Matricula> matCaptor =
+                ArgumentCaptor.forClass(br.com.ifba.matricula.entity.Matricula.class);
+        verify(matriculaRepository).save(matCaptor.capture());
+        assertEquals(101L, matCaptor.getValue().getOfertaDisciplinaId());
+        assertEquals(br.com.ifba.infrastructure.enums.StatusMatriculaEnum.CURSANDO, matCaptor.getValue().getStatus());
+        assertFalse(Boolean.TRUE.equals(matCaptor.getValue().getMesclavel()));
+    }
+
     private Usuario criarUsuario(Long id, PapelUsuarioEnum papel) {
         Usuario usuario = new Usuario();
         usuario.setId(id);

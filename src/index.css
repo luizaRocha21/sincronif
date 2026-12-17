@@ -63,6 +63,18 @@
   --agenda-cat-pessoal: #0D9488;
   --agenda-cat-pessoal-soft: #CCFBF1;
   --agenda-cat-pessoal-text: #0D9488;
+  --agenda-cat-aula-confirmada: #16A34A;
+  --agenda-cat-aula-confirmada-soft: #DCFCE7;
+  --agenda-cat-aula-confirmada-text: #15803D;
+  --agenda-cat-aula-pendente: #475569;
+  --agenda-cat-aula-pendente-soft: #E2E8F0;
+  --agenda-cat-aula-pendente-text: #334155;
+  --agenda-cat-aula-cancelada: #DC2626;
+  --agenda-cat-aula-cancelada-soft: #FEE2E2;
+  --agenda-cat-aula-cancelada-text: #B91C1C;
+  --agenda-cat-aula-assincrona: #4F46E5;
+  --agenda-cat-aula-assincrona-soft: #E0E7FF;
+  --agenda-cat-aula-assincrona-text: #4338CA;
 
   /* Bordas de identificação por curso (ADS azul bebê / MIND amarelo bebê) */
   --curso-ads-borda-forte: #7DD3FC;
@@ -161,6 +173,18 @@
   --agenda-cat-pessoal: #2DD4BF;
   --agenda-cat-pessoal-soft: rgba(13, 148, 136, 0.22);
   --agenda-cat-pessoal-text: #5EEAD4;
+  --agenda-cat-aula-confirmada: #22C55E;
+  --agenda-cat-aula-confirmada-soft: rgba(22, 163, 74, 0.22);
+  --agenda-cat-aula-confirmada-text: #86EFAC;
+  --agenda-cat-aula-pendente: #94A3B8;
+  --agenda-cat-aula-pendente-soft: rgba(148, 163, 184, 0.22);
+  --agenda-cat-aula-pendente-text: #CBD5E1;
+  --agenda-cat-aula-cancelada: #F87171;
+  --agenda-cat-aula-cancelada-soft: rgba(220, 38, 38, 0.22);
+  --agenda-cat-aula-cancelada-text: #FCA5A5;
+  --agenda-cat-aula-assincrona: #818CF8;
+  --agenda-cat-aula-assincrona-soft: rgba(79, 70, 229, 0.24);
+  --agenda-cat-aula-assincrona-text: #C7D2FE;
 
   /* Bordas de identificação por curso (ADS azul bebê / MIND amarelo bebê) */
   --curso-ads-borda-forte: #7DD3FC;
@@ -259,6 +283,18 @@
   --agenda-cat-pessoal: #5EEAD4;
   --agenda-cat-pessoal-soft: #0A0A0A;
   --agenda-cat-pessoal-text: #5EEAD4;
+  --agenda-cat-aula-confirmada: #A3FF12;
+  --agenda-cat-aula-confirmada-soft: #0A0A0A;
+  --agenda-cat-aula-confirmada-text: #A3FF12;
+  --agenda-cat-aula-pendente: #E2E8F0;
+  --agenda-cat-aula-pendente-soft: #0A0A0A;
+  --agenda-cat-aula-pendente-text: #FFFFFF;
+  --agenda-cat-aula-cancelada: #FF4D4D;
+  --agenda-cat-aula-cancelada-soft: #0A0A0A;
+  --agenda-cat-aula-cancelada-text: #FF6B6B;
+  --agenda-cat-aula-assincrona: #A5B4FC;
+  --agenda-cat-aula-assincrona-soft: #0A0A0A;
+  --agenda-cat-aula-assincrona-text: #C7D2FE;
 
   /* Bordas de identificação por curso — WCAG AAA */
   --curso-ads-borda-forte: #7DD3FC;

@@ -64,7 +64,7 @@ function atualizarHistoricoNavegador(caminho: string) {
 }
 
 function SincronIfRouter() {
-  const { usuario, autenticado, sair } = useAuth();
+  const { usuario, autenticado, avisoSessaoExpirada, sair } = useAuth();
 
   const [rotaPublica, setRotaPublica] = useState<RotaPublica>(() =>
     typeof window !== "undefined"
@@ -136,6 +136,18 @@ function SincronIfRouter() {
       setViewAtiva("minha-agenda");
     }
   }, [autenticado, papelPrincipal, possuiMandatoDaAtivo, viewAtiva]);
+
+  // Redireciona automaticamente para /entrar quando a sessão expirar (HTTP 401)
+  useEffect(() => {
+    if (!autenticado && avisoSessaoExpirada) {
+      setNotificacaoSucesso("");
+      setAvisoRbac("");
+      if (rotaPublica !== "/entrar") {
+        setRotaPublica("/entrar");
+        atualizarHistoricoNavegador("/entrar");
+      }
+    }
+  }, [autenticado, avisoSessaoExpirada, rotaPublica]);
 
   function navegarPublico(destino: RotaPublica) {
     setRotaPublica(destino);
@@ -386,7 +398,10 @@ function SincronIfRouter() {
 
       {/* Tela inicial padrão de qualquer perfil */}
       {viewAutorizada === "minha-agenda" && (
-        <MinhaAgendaPage onNavegar={handleSelecionarView} />
+        <MinhaAgendaPage
+          key={chaveAtualizacao}
+          onNavegar={handleSelecionarView}
+        />
       )}
 
       {/* ESTUDANTE / MEMBRO_DA: Minha Rotina & SUAP */}
@@ -429,7 +444,10 @@ function SincronIfRouter() {
           {subAbaRotina === "resumo" && <ResumoDiaEstudante />}
           {subAbaRotina === "suap" && (
             <ImportadorPrintSuap
-              onConfirmado={() => handleSelecionarView("minha-agenda")}
+              onConfirmado={() => {
+                setChaveAtualizacao((anterior) => anterior + 1);
+                handleSelecionarView("minha-agenda");
+              }}
             />
           )}
           {subAbaRotina === "pessoal" && <AgendaPessoalCamada4 />}

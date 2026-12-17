@@ -17,6 +17,7 @@ import {
   listarCalendarioTurmasDocente,
   obterTokenAutenticacao,
   sanitizarMensagemErro,
+  verificarSessaoExpiradaResposta,
 } from "../services/api.js";
 
 const API_BASE_URL = (
@@ -214,11 +215,11 @@ const CONFIG_CAMADAS = [
     id: "CAMADA_2A",
     codigo: "Aula",
     nome: "Aulas",
-    descricao: "Aulas diárias, confirmações e reposições",
+    descricao: "Aulas diárias, confirmações, assíncronas e reposições",
     classeAtiva:
-      "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--text-on-primary)]",
+      "border-[var(--agenda-cat-aula-confirmada)] bg-[var(--agenda-cat-aula-confirmada)] text-white",
     classeEtiqueta:
-      "bg-[var(--color-success-soft)] text-[var(--text-primary)] border-[var(--color-success)]",
+      "bg-[var(--agenda-cat-aula-confirmada-soft)] text-[var(--agenda-cat-aula-confirmada-text)] border-[var(--agenda-cat-aula-confirmada)]",
   },
   {
     id: "CAMADA_2B",
@@ -232,13 +233,13 @@ const CONFIG_CAMADAS = [
   },
   {
     id: "CAMADA_3",
-    codigo: "Aval.",
-    nome: "Aulas e Avaliações",
+    codigo: "Prova",
+    nome: "Provas / Entregas",
     descricao: "Provas presenciais, entregas, seminários e defesas",
     classeAtiva:
-      "border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--text-primary)]",
+      "border-[var(--agenda-cat-alerta)] bg-[var(--agenda-cat-alerta-soft)] text-[var(--agenda-cat-alerta-text)]",
     classeEtiqueta:
-      "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]",
+      "bg-[var(--agenda-cat-alerta-soft)] text-[var(--agenda-cat-alerta-text)] border-[var(--agenda-cat-alerta)]",
   },
   {
     id: "CAMADA_4",
@@ -281,49 +282,50 @@ const BADGES_STATUS = {
   },
   // StatusSessaoAulaEnum
   PENDENTE: {
-    texto: "Pendente",
+    texto: "Aula · Aguardando confirmação",
+    iconeRelogio: true,
     classe:
-      "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]",
+      "bg-[var(--agenda-cat-aula-pendente-soft)] text-[var(--agenda-cat-aula-pendente-text)] border-[var(--agenda-cat-aula-pendente)]",
   },
   CONFIRMADA: {
-    texto: "Confirmada",
+    texto: "Aula · Confirmada",
     classe:
-      "bg-[var(--color-success-soft)] text-[var(--text-primary)] border-[var(--color-success)]",
+      "bg-[var(--agenda-cat-aula-confirmada-soft)] text-[var(--agenda-cat-aula-confirmada-text)] border-[var(--agenda-cat-aula-confirmada)]",
   },
   NEGADA: {
-    texto: "Negada",
+    texto: "Aula · Cancelada",
     classe:
-      "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]",
+      "bg-[var(--agenda-cat-aula-cancelada-soft)] text-[var(--agenda-cat-aula-cancelada-text)] border-[var(--agenda-cat-aula-cancelada)]",
   },
   ASSINCRONA: {
-    texto: "Assíncrona",
+    texto: "Aula · Assíncrona",
     classe:
-      "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
+      "bg-[var(--agenda-cat-aula-assincrona-soft)] text-[var(--agenda-cat-aula-assincrona-text)] border-[var(--agenda-cat-aula-assincrona)]",
   },
   REPOSICAO: {
-    texto: "Reposição",
+    texto: "Aula · Reposição",
     classe:
-      "bg-[var(--color-sage-soft)] text-[var(--text-primary)] border-[var(--border-strong)]",
+      "bg-[var(--agenda-cat-aula-confirmada-soft)] text-[var(--agenda-cat-aula-confirmada-text)] border-[var(--agenda-cat-aula-confirmada)]",
   },
   ANTECIPACAO: {
-    texto: "Antecipação",
+    texto: "Aula · Antecipação",
     classe:
-      "bg-[var(--color-sage-soft)] text-[var(--text-primary)] border-[var(--border-strong)]",
+      "bg-[var(--agenda-cat-aula-confirmada-soft)] text-[var(--agenda-cat-aula-confirmada-text)] border-[var(--agenda-cat-aula-confirmada)]",
   },
   LIBERADA_ACORDO: {
-    texto: "Liberada por acordo",
+    texto: "Aula · Liberada por acordo",
     classe:
-      "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
+      "bg-[var(--agenda-cat-aula-pendente-soft)] text-[var(--agenda-cat-aula-pendente-text)] border-[var(--agenda-cat-aula-pendente)]",
   },
   CANCELADA_DOCENTE: {
-    texto: "Cancelada docente",
+    texto: "Aula · Cancelada",
     classe:
-      "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]",
+      "bg-[var(--agenda-cat-aula-cancelada-soft)] text-[var(--agenda-cat-aula-cancelada-text)] border-[var(--agenda-cat-aula-cancelada)]",
   },
   CANCELADA_INSTITUCIONAL: {
-    texto: "Cancelada campus",
+    texto: "Aula · Cancelada",
     classe:
-      "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]",
+      "bg-[var(--agenda-cat-aula-cancelada-soft)] text-[var(--agenda-cat-aula-cancelada-text)] border-[var(--agenda-cat-aula-cancelada)]",
   },
   // Camada 1 / Camada 4
   FERIADO: {
@@ -442,6 +444,7 @@ async function buscarListaPaginada(endpoint, token) {
     headers,
   });
   if (!resposta.ok) {
+    verificarSessaoExpiradaResposta(resposta);
     const corpo = await resposta.json().catch(() => null);
     throw new Error(
       sanitizarMensagemErro(corpo?.error || corpo?.message, resposta.status)
@@ -449,6 +452,33 @@ async function buscarListaPaginada(endpoint, token) {
   }
   const data = await resposta.json();
   return Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [];
+}
+
+function extrairRotuloDisciplinaCalendario(origem, eventoCompleto = null) {
+  const codigo = String(
+    origem?.disciplinaCodigo ||
+      origem?.disciplina_codigo ||
+      eventoCompleto?.disciplina_codigo ||
+      eventoCompleto?.disciplinaCodigo ||
+      ""
+  ).trim();
+  const nome = String(
+    origem?.disciplinaNome ||
+      origem?.disciplina_nome ||
+      eventoCompleto?.disciplina_nome ||
+      eventoCompleto?.disciplinaNome ||
+      origem?.materiaNome ||
+      origem?.materia_nome ||
+      ""
+  ).trim();
+
+  if (codigo && nome) {
+    if (nome.toUpperCase().startsWith(codigo.toUpperCase())) {
+      return nome;
+    }
+    return `${codigo} · ${nome}`;
+  }
+  return nome || codigo || "";
 }
 
 /**
@@ -693,7 +723,7 @@ export default function CalendarioQuatroCamadas({
         if (!dataIso || camadaId === "CAMADA_4" || !camadasAtivas[camadaId]) {
           return;
         }
-        if (ehSabadoLetivoPassado(ev, hojeIso)) {
+        if (String(dataIso).slice(0, 10) < hojeIso || ehSabadoLetivoPassado(ev, hojeIso)) {
           return;
         }
 
@@ -739,22 +769,10 @@ export default function CalendarioQuatroCamadas({
           eventoCompleto?.docente_nome ||
           eventoCompleto?.docenteNome ||
           "";
-        const disciplinaCodigo =
-          ev?.disciplinaCodigo ||
-          ev?.disciplina_codigo ||
-          eventoCompleto?.disciplina_codigo ||
-          eventoCompleto?.disciplinaCodigo ||
-          "";
-        const disciplinaNome =
-          ev?.disciplinaNome ||
-          ev?.disciplina_nome ||
-          eventoCompleto?.disciplina_nome ||
-          eventoCompleto?.disciplinaNome ||
-          "";
-        const disciplinaRotulo =
-          disciplinaCodigo && disciplinaNome
-            ? `${disciplinaCodigo} — ${disciplinaNome}`
-            : disciplinaNome || disciplinaCodigo || ev?.materiaNome || "";
+        const disciplinaRotulo = extrairRotuloDisciplinaCalendario(
+          ev,
+          eventoCompleto
+        );
 
         const abrangenciaImpacto =
           ev?.abrangenciaImpacto ||
@@ -905,6 +923,7 @@ export default function CalendarioQuatroCamadas({
           camadaNome: cfgCamada.nome,
           data: dataIso,
           titulo: tituloExibicao,
+          disciplinaRotulo,
           subtitulo,
           status: statusNormalizado,
           horario,
@@ -1055,6 +1074,7 @@ export default function CalendarioQuatroCamadas({
           camadaNome: "Eventos do Curso",
           data: evento.data_evento,
           titulo: evento.titulo,
+          disciplinaRotulo: extrairRotuloDisciplinaCalendario(evento),
           subtitulo: evento.local_evento || formatarTipoEvento(evento.tipo_evento),
           status: evento.status || "PREVISTO",
           horario: faixa
@@ -1078,10 +1098,11 @@ export default function CalendarioQuatroCamadas({
         lista.push({
           chave: `c3-ev-${evento.id}`,
           camadaId: "CAMADA_3",
-          camadaCodigo: "Aval.",
-          camadaNome: "Aulas e Avaliações",
+          camadaCodigo: "Prova",
+          camadaNome: "Provas / Entregas",
           data: evento.data_evento,
           titulo: evento.titulo,
+          disciplinaRotulo: extrairRotuloDisciplinaCalendario(evento),
           subtitulo: evento.local_evento || formatarTipoEvento(evento.tipo_evento),
           status: evento.status || "PREVISTO",
           horario: faixa
@@ -1124,6 +1145,10 @@ export default function CalendarioQuatroCamadas({
 
     return lista
       .filter((item) => {
+        const dataItem = String(item?.data || "").slice(0, 10);
+        if (!dataItem || dataItem < hojeIso) {
+          return false;
+        }
         if (filtroStatus === "TODOS") {
           return true;
         }
@@ -1258,9 +1283,12 @@ export default function CalendarioQuatroCamadas({
     };
     return (
       <span
-        className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-medium whitespace-nowrap ${config.classe}`}
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium whitespace-nowrap ${config.classe}`}
       >
-        {config.texto}
+        {config.iconeRelogio && (
+          <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+        )}
+        <span>{config.texto}</span>
       </span>
     );
   }
@@ -1721,9 +1749,20 @@ export default function CalendarioQuatroCamadas({
                         >
                           {item.titulo}
                         </button>
-                        {item.subtitulo && (
-                          <p className="text-xs text-[var(--text-secondary)]">{item.subtitulo}</p>
-                        )}
+                        {item.disciplinaRotulo &&
+                          !String(item.titulo || "")
+                            .toUpperCase()
+                            .includes(item.disciplinaRotulo.toUpperCase()) && (
+                            <p className="mt-0.5 text-xs font-semibold text-[var(--text-secondary)]">
+                              {item.disciplinaRotulo}
+                            </p>
+                          )}
+                        {item.subtitulo &&
+                          item.subtitulo !== item.disciplinaRotulo && (
+                            <p className="text-xs text-[var(--text-secondary)]">
+                              {item.subtitulo}
+                            </p>
+                          )}
                       </div>
 
                       {renderizarBadgeStatus(item.status)}
@@ -1961,9 +2000,20 @@ export default function CalendarioQuatroCamadas({
                             </span>
                           ))}
                       </div>
-                      {item.subtitulo && (
-                        <p className="text-xs text-[var(--text-muted)]">{item.subtitulo}</p>
-                      )}
+                      {item.disciplinaRotulo &&
+                        !String(item.titulo || "")
+                          .toUpperCase()
+                          .includes(item.disciplinaRotulo.toUpperCase()) && (
+                          <p className="mt-0.5 text-xs font-semibold text-[var(--text-secondary)]">
+                            {item.disciplinaRotulo}
+                          </p>
+                        )}
+                      {item.subtitulo &&
+                        item.subtitulo !== item.disciplinaRotulo && (
+                          <p className="text-xs text-[var(--text-muted)]">
+                            {item.subtitulo}
+                          </p>
+                        )}
                       {modoDocente &&
                         item.ehMinhaDisciplina &&
                         item.ehSessaoAula &&

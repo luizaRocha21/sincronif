@@ -427,11 +427,11 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
             }
         }
 
-        final LocalDate hojeReferencia = LocalDate.now();
+        final LocalDate hojeReferencia = LocalDate.now(java.time.ZoneId.of("America/Bahia"));
         List<DiaCalendarioBase> diasBasePeriodo = new ArrayList<>();
         Map<LocalDate, DiaSemanaEnum> sabadosDiaRefPorData = Map.of();
 
-        // 1. Dias institucionais e Sábados Letivos SEM DUPLICIDADE por data (ocultando sábados letivos passados para o docente)
+        // 1. Dias institucionais e Sábados Letivos SEM DUPLICIDADE por data (ocultando quaisquer datas anteriores a hoje)
         if (!modalidadesConsultaIds.isEmpty()) {
             List<SabadoReferencia> todosSabadosReferencia = sabadoReferenciaRepository.findAll();
             sabadosDiaRefPorData = DocenteImpactoEnriquecimentoService.mapearSabadosPorData(todosSabadosReferencia);
@@ -490,14 +490,14 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
             diaCalendarioBaseRepository.findAll().stream()
                     .filter(d -> d.getDataReferencia() != null
                             && !d.getDataReferencia().isBefore(dataInicio)
-                            && !d.getDataReferencia().isAfter(dataFim))
+                            && !d.getDataReferencia().isAfter(dataFim)
+                            && !d.getDataReferencia().isBefore(hojeReferencia))
                     .filter(d -> d.getModalidadeId() != null
                             && modalidadesConsultaIds.contains(d.getModalidadeId()))
                     .filter(d -> d.getTipoDia() != TipoDiaCalendarioEnum.LETIVO
                             || (d.getTitulo() != null && !d.getTitulo().isBlank()))
                     .filter(d -> !(d.getTipoDia() == TipoDiaCalendarioEnum.SABADO_LETIVO
-                            && (d.getDataReferencia().isBefore(hojeReferencia)
-                                    || sabadosPorData.containsKey(d.getDataReferencia()))))
+                            && sabadosPorData.containsKey(d.getDataReferencia())))
                     .sorted(Comparator.comparing(DiaCalendarioBase::getDataReferencia)
                             .thenComparing(DiaCalendarioBase::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                     .forEach(d -> {
@@ -556,10 +556,11 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
             }
         }
 
-        // 2. Eventos acadêmicos dos cursos do docente (inclui provas/atividades de outros docentes para evitar conflitos), deduplicados
+        // 2. Eventos acadêmicos dos cursos do docente (inclui provas/atividades de outros docentes para evitar conflitos), deduplicados e sem datas passadas
         List<EventoAcademico> todosEventosAtivosPeriodo = eventoAcademicoRepository
                 .findByDataEventoBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
                 .filter(e -> e.getExcluidoEm() == null)
+                .filter(e -> e.getDataEvento() != null && !e.getDataEvento().isBefore(hojeReferencia))
                 .filter(e -> e.getStatus() != StatusEventoAcademicoEnum.CANCELADO)
                 .toList();
 
@@ -596,6 +597,7 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
         }
 
         List<SessaoAula> sessoesCursos = sessoesPeriodoBrutas.stream()
+                .filter(s -> s.getDataAula() != null && !s.getDataAula().isBefore(hojeReferencia))
                 .filter(s -> s.getStatus() != null && !STATUS_SESSAO_CANCELADOS.contains(s.getStatus()))
                 .filter(s -> s.getCursoId() != null && cursosConsultaIds.contains(s.getCursoId()))
                 .toList();

@@ -28,6 +28,7 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
@@ -36,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Serviço de autenticação com verificação BCrypt, emissão/validação JWT,
@@ -51,6 +53,8 @@ public class AuthService implements AuthIService {
     private static final String GOOGLE_OAUTH_BASE_URL = "https://oauth2.googleapis.com";
     private static final Duration GOOGLE_TOKENINFO_TIMEOUT = Duration.ofSeconds(10);
     private static final int MAX_ID_TOKEN_LENGTH = 8192;
+    private static final Pattern JWT_COMPACT_PATTERN =
+            Pattern.compile("^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$");
     private static final Set<String> GOOGLE_ISSUERS_VALIDOS = Set.of(
             "https://accounts.google.com",
             "accounts.google.com"
@@ -103,9 +107,18 @@ public class AuthService implements AuthIService {
     @Override
     @Transactional
     public LoginResponseDto autenticar(final LoginRequestDto request, final String ipOrigem) {
-        final String identificador = request.getLogin().trim();
+        final String identificador = request.getLogin() != null ? request.getLogin().trim() : "";
+        if (identificador.isEmpty()) {
+            throw new BusinessException("Credenciais inválidas.");
+        }
 
-        Optional<Usuario> optUsuario = usuarioRepository.findByLogin(identificador);
+        Optional<Usuario> optUsuario = usuarioRepository.findByLoginIgnoreCase(identificador);
+        if (optUsuario.isEmpty()) {
+            optUsuario = usuarioRepository.findByLogin(identificador);
+        }
+        if (optUsuario.isEmpty()) {
+            optUsuario = usuarioRepository.findByEmailIgnoreCase(identificador);
+        }
         if (optUsuario.isEmpty()) {
             optUsuario = usuarioRepository.findByEmail(identificador);
         }
@@ -146,7 +159,8 @@ public class AuthService implements AuthIService {
         final String emailNormalizado = request.getEmail().trim().toLowerCase(Locale.ROOT);
         final Long cursoId = request.getCursoId();
 
-        if (usuarioRepository.existsByEmail(emailNormalizado)) {
+        if (usuarioRepository.existsByEmailIgnoreCase(emailNormalizado)
+                || usuarioRepository.existsByEmail(emailNormalizado)) {
             throw new BusinessException("Já existe uma conta cadastrada com este e-mail.");
         }
 
@@ -211,7 +225,10 @@ public class AuthService implements AuthIService {
         final String nomeGoogle = tokenInfo.path("name").asText("").trim();
         final String avatarGoogle = extrairAvatarSeguro(tokenInfo.path("picture").asText(""));
 
-        final Optional<Usuario> optUsuario = usuarioRepository.findByEmail(emailNormalizado);
+        Optional<Usuario> optUsuario = usuarioRepository.findByEmailIgnoreCase(emailNormalizado);
+        if (optUsuario.isEmpty()) {
+            optUsuario = usuarioRepository.findByEmail(emailNormalizado);
+        }
         final Usuario usuarioAutenticado;
 
         if (optUsuario.isPresent()) {
@@ -462,7 +479,9 @@ public class AuthService implements AuthIService {
             throw new BusinessException("O token de identificação do Google (idToken) é obrigatório.");
         }
         final String limpo = idToken.trim();
-        if (limpo.length() > MAX_ID_TOKEN_LENGTH || limpo.chars().anyMatch(Character::isWhitespace)) {
+        if (limpo.length() > MAX_ID_TOKEN_LENGTH
+                || limpo.chars().anyMatch(Character::isWhitespace)
+                || !JWT_COMPACT_PATTERN.matcher(limpo).matches()) {
             throw new BusinessException("Token de identificação do Google com formato inválido.");
         }
         return limpo;
@@ -505,8 +524,27 @@ public class AuthService implements AuthIService {
         }
 
         final String iss = tokenInfo.path("iss").asText("").trim();
-        if (!iss.isEmpty() && !GOOGLE_ISSUERS_VALIDOS.contains(iss)) {
-            throw new BusinessException("Emissor do token do Google inválido.");
+        if (iss.isEmpty() || !GOOGLE_ISSUERS_VALIDOS.contains(iss)) {
+            throw new BusinessException("Emissor do token do Google inválido ou ausente.");
+        }
+
+        final String sub = tokenInfo.path("sub").asText("").trim();
+        if (sub.isEmpty()) {
+            throw new BusinessException("Token do Google sem identificador de titular (sub).");
+        }
+
+        final String expText = tokenInfo.path("exp").asText("").trim();
+        if (expText.isEmpty()) {
+            throw new BusinessException("Token do Google sem data de expiração (exp).");
+        }
+        final long expEpochSeconds;
+        try {
+            expEpochSeconds = Long.parseLong(expText);
+        } catch (final NumberFormatException ex) {
+            throw new BusinessException("Data de expiração do token do Google inválida.");
+        }
+        if (expEpochSeconds <= Instant.now().getEpochSecond()) {
+            throw new BusinessException("Token do Google expirado.");
         }
 
         if (!this.googleClientId.isEmpty()) {
@@ -524,14 +562,17 @@ public class AuthService implements AuthIService {
     }
 
     private String gerarLoginUnico(final String emailNormalizado) {
-        if (emailNormalizado.length() <= 100 && !usuarioRepository.existsByLogin(emailNormalizado)) {
+        if (emailNormalizado.length() <= 100
+                && !usuarioRepository.existsByLoginIgnoreCase(emailNormalizado)
+                && !usuarioRepository.existsByLogin(emailNormalizado)) {
             return emailNormalizado;
         }
         final String base = truncarTexto(emailNormalizado, 88);
         for (int tentativa = 0; tentativa < 20; tentativa++) {
             final String sufixo = "-" + gerarSufixoHex(4);
             final String candidato = base + sufixo;
-            if (!usuarioRepository.existsByLogin(candidato)) {
+            if (!usuarioRepository.existsByLoginIgnoreCase(candidato)
+                    && !usuarioRepository.existsByLogin(candidato)) {
                 return candidato;
             }
         }

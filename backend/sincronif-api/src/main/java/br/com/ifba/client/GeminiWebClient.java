@@ -569,16 +569,28 @@ public class GeminiWebClient {
 
     private String limparBlocosMarkdownJson(String texto) {
         String resultado = texto != null ? texto.trim() : "";
-        if (resultado.startsWith("```")) {
-            int primeiraQuebra = resultado.indexOf('\n');
-            if (primeiraQuebra > 0) {
-                resultado = resultado.substring(primeiraQuebra + 1);
-            }
-            if (resultado.endsWith("```")) {
-                resultado = resultado.substring(0, resultado.length() - 3);
+        if (resultado.isEmpty()) {
+            return "";
+        }
+        int inicioBloco = resultado.indexOf("```");
+        if (inicioBloco >= 0) {
+            int fimLinhaAbertura = resultado.indexOf('\n', inicioBloco);
+            int inicioConteudo = fimLinhaAbertura >= 0 ? fimLinhaAbertura + 1 : inicioBloco + 3;
+            int fimBloco = resultado.indexOf("```", inicioConteudo);
+            if (fimBloco > inicioConteudo) {
+                resultado = resultado.substring(inicioConteudo, fimBloco).trim();
+            } else {
+                resultado = resultado.substring(inicioConteudo).trim();
             }
         }
-        return resultado.trim();
+        if (!resultado.startsWith("{") && !resultado.startsWith("[")) {
+            int primeiraChave = resultado.indexOf('{');
+            int ultimaChave = resultado.lastIndexOf('}');
+            if (primeiraChave >= 0 && ultimaChave > primeiraChave) {
+                resultado = resultado.substring(primeiraChave, ultimaChave + 1).trim();
+            }
+        }
+        return resultado;
     }
 
     private String normalizarBaseUrl(String url) {

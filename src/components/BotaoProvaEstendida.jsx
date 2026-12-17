@@ -10,6 +10,7 @@ import {
 import {
   obterTokenAutenticacao,
   sanitizarMensagemErro,
+  verificarSessaoExpiradaResposta,
 } from "../services/api.js";
 
 const API_BASE_URL = (
@@ -112,6 +113,7 @@ export default function BotaoProvaEstendida({
       }
 
       if (!resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         throw new Error(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );

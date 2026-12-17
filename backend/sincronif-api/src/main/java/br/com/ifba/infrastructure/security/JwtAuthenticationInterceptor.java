@@ -142,20 +142,41 @@ public class JwtAuthenticationInterceptor implements HandlerInterceptor {
     private String extrairCaminhoRelativo(final HttpServletRequest request) {
         final String requestUri = request.getRequestURI();
         final String contextPath = request.getContextPath();
-        return (contextPath != null && !contextPath.isEmpty() && requestUri.startsWith(contextPath))
+        String caminho = (contextPath != null && !contextPath.isEmpty() && requestUri.startsWith(contextPath))
                 ? requestUri.substring(contextPath.length())
                 : requestUri;
+        if (caminho == null || caminho.isEmpty()) {
+            return "/";
+        }
+        final int indiceMatriz = caminho.indexOf(';');
+        if (indiceMatriz >= 0) {
+            caminho = caminho.substring(0, indiceMatriz);
+        }
+        caminho = caminho.replaceAll("/{2,}", "/");
+        if (caminho.length() > 1 && caminho.endsWith("/")) {
+            caminho = caminho.substring(0, caminho.length() - 1);
+        }
+        return caminho;
     }
 
     private boolean ehRotaPublica(final String metodoHttp, final String caminho) {
-        if ("/".equals(caminho)
-                || "/health".equals(caminho)
-                || "/auth/login".equals(caminho)
-                || "/auth/register".equals(caminho)
-                || "/auth/google".equals(caminho)) {
-            return true;
+        if (caminho == null || caminho.contains("..")) {
+            return false;
         }
-        return HttpMethod.GET.matches(metodoHttp) && "/public/agenda-mes".equals(caminho);
+        if (HttpMethod.GET.matches(metodoHttp) || HttpMethod.HEAD.matches(metodoHttp)) {
+            if ("/".equals(caminho) || "/health".equals(caminho)) {
+                return true;
+            }
+            if (HttpMethod.GET.matches(metodoHttp) && "/public/agenda-mes".equals(caminho)) {
+                return true;
+            }
+        }
+        if (HttpMethod.POST.matches(metodoHttp)) {
+            return "/auth/login".equals(caminho)
+                    || "/auth/register".equals(caminho)
+                    || "/auth/google".equals(caminho);
+        }
+        return false;
     }
 
     private boolean ehEscritaEstruturaAcademica(final String metodoHttp, final String caminho) {

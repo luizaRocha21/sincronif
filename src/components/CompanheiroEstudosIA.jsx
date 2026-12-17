@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
+import ConfirmDeleteModal from "./ConfirmDeleteModal.jsx";
 import {
   excluirEstudoIa,
   listarEstudosSalvosIa,
@@ -31,6 +32,7 @@ import {
   salvarEstudoIa,
   sanitizarMensagemErro,
   uploadMaterialManualIA,
+  verificarSessaoExpiradaResposta,
 } from "../services/api.js";
 
 const API_BASE_URL = (
@@ -1352,6 +1354,7 @@ function formatarDificuldade(valor) {
 }
 
 async function extrairRespostaErro(response) {
+  verificarSessaoExpiradaResposta(response);
   const texto = await response.text();
   let corpo = null;
   try {
@@ -1421,6 +1424,8 @@ export default function CompanheiroEstudosIA() {
   const [salvandoEstudoTipo, setSalvandoEstudoTipo] = useState("");
   const [ultimoEstudoSalvoTipo, setUltimoEstudoSalvoTipo] = useState("");
   const [excluindoEstudoId, setExcluindoEstudoId] = useState(null);
+  const [itemExclusao, setItemExclusao] = useState(null);
+  const [excluindoBloco, setExcluindoBloco] = useState(false);
 
   // Estado: Simulado Interativo & Refs de exibição/exportação
   const [respostasSimulado, setRespostasSimulado] = useState({});
@@ -1478,6 +1483,7 @@ export default function CompanheiroEstudosIA() {
             const dataFallback = await respFallback.json();
             return normalizarListaOfertasEstudante(dataFallback);
           }
+          verificarSessaoExpiradaResposta(respFallback);
           return [];
         })();
 
@@ -1511,7 +1517,9 @@ export default function CompanheiroEstudosIA() {
           setEstudosSalvos(listaEstudosSalvos);
         }
 
-        if (ativo && respBlocosSalvos.ok) {
+        if (!respBlocosSalvos.ok) {
+          verificarSessaoExpiradaResposta(respBlocosSalvos);
+        } else if (ativo) {
           const dataBlocos = await respBlocosSalvos.json();
           const listaBlocos = Array.isArray(dataBlocos?.content)
             ? dataBlocos.content
@@ -1720,8 +1728,9 @@ export default function CompanheiroEstudosIA() {
 
   async function handleRemoverBloco(bloco) {
     setErroGeral("");
-    if (bloco.evento_pessoal_id) {
-      try {
+    setExcluindoBloco(true);
+    try {
+      if (bloco.evento_pessoal_id) {
         const response = await fetch(
           `${API_BASE_URL}/eventos-pessoais/delete/${bloco.evento_pessoal_id}`,
           { method: "DELETE", headers: montarHeaders() }
@@ -1731,16 +1740,19 @@ export default function CompanheiroEstudosIA() {
           setErroGeral(erro.mensagem);
           return;
         }
-      } catch {
-        setErroGeral(
-          "Não foi possível remover o bloco da sua agenda pessoal agora. Tente novamente em alguns instantes."
-        );
-        return;
       }
+      setBlocosPlano((prev) =>
+        prev.filter((item) => item.localKey !== bloco.localKey)
+      );
+      setItemExclusao(null);
+      setMensagemSucesso("Bloco de estudo removido do plano semanal.");
+    } catch {
+      setErroGeral(
+        "Não foi possível remover o bloco da sua agenda pessoal agora. Tente novamente em alguns instantes."
+      );
+    } finally {
+      setExcluindoBloco(false);
     }
-    setBlocosPlano((prev) =>
-      prev.filter((item) => item.localKey !== bloco.localKey)
-    );
   }
 
   function handleFormGuiaChange(event) {
@@ -1991,6 +2003,7 @@ export default function CompanheiroEstudosIA() {
     try {
       await excluirEstudoIa(estudo.id);
       setEstudosSalvos((prev) => prev.filter((item) => item.id !== estudo.id));
+      setItemExclusao(null);
       setMensagemSucesso("Estudo removido de Meus Estudos Salvos.");
     } catch (err) {
       setErroGeral(
@@ -1999,6 +2012,17 @@ export default function CompanheiroEstudosIA() {
       );
     } finally {
       setExcluindoEstudoId(null);
+    }
+  }
+
+  function handleConfirmarExclusaoModal() {
+    if (!itemExclusao) {
+      return;
+    }
+    if (itemExclusao.tipo === "BLOCO" && itemExclusao.bloco) {
+      handleRemoverBloco(itemExclusao.bloco);
+    } else if (itemExclusao.tipo === "ESTUDO" && itemExclusao.estudo) {
+      handleExcluirEstudoSalvo(itemExclusao.estudo);
     }
   }
 
@@ -2683,7 +2707,9 @@ export default function CompanheiroEstudosIA() {
 
                             <button
                               type="button"
-                              onClick={() => handleRemoverBloco(bloco)}
+                              onClick={() =>
+                                setItemExclusao({ tipo: "BLOCO", bloco })
+                              }
                               aria-label={`Remover bloco ${bloco.titulo}`}
                               className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-transparent px-2.5 text-[var(--text-muted)] hover:border-[var(--color-danger)]/30 hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
                             >
@@ -3473,7 +3499,9 @@ export default function CompanheiroEstudosIA() {
 
                       <button
                         type="button"
-                        onClick={() => handleExcluirEstudoSalvo(estudo)}
+                        onClick={() =>
+                          setItemExclusao({ tipo: "ESTUDO", estudo })
+                        }
                         disabled={excluindoEstudoId === estudo.id}
                         aria-label={`Excluir estudo salvo ${estudo.titulo}`}
                         className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-transparent px-2.5 text-[var(--text-muted)] hover:border-[var(--color-danger)]/30 hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] disabled:opacity-50 cursor-pointer transition-colors"
@@ -3492,6 +3520,37 @@ export default function CompanheiroEstudosIA() {
           )}
         </div>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(itemExclusao)}
+        title={
+          itemExclusao?.tipo === "ESTUDO"
+            ? "Excluir estudo salvo"
+            : "Remover bloco de estudo"
+        }
+        message={
+          itemExclusao?.tipo === "ESTUDO"
+            ? "Tem certeza que deseja excluir este estudo de Meus Estudos Salvos? Esta ação não poderá ser desfeita."
+            : "Tem certeza que deseja remover este bloco do seu plano semanal de estudos?"
+        }
+        itemName={
+          itemExclusao?.tipo === "ESTUDO"
+            ? itemExclusao?.estudo?.titulo || ""
+            : itemExclusao?.bloco?.titulo || ""
+        }
+        confirmLabel={itemExclusao?.tipo === "ESTUDO" ? "Excluir estudo" : "Remover bloco"}
+        loading={
+          itemExclusao?.tipo === "ESTUDO"
+            ? Boolean(excluindoEstudoId)
+            : excluindoBloco
+        }
+        onConfirm={handleConfirmarExclusaoModal}
+        onCancel={() => {
+          if (!excluindoBloco && !excluindoEstudoId) {
+            setItemExclusao(null);
+          }
+        }}
+      />
     </section>
   );
 }

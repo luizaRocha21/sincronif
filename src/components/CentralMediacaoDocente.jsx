@@ -15,6 +15,7 @@ import {
 import {
   obterTokenAutenticacao,
   sanitizarMensagemErro,
+  verificarSessaoExpiradaResposta,
 } from "../services/api.js";
 
 const API_BASE_URL = (
@@ -256,6 +257,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       );
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         throw new Error(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
@@ -298,6 +300,7 @@ export default function CentralMediacaoDocente({ token = null }) {
         );
         const data = await resposta.json().catch(() => null);
         if (!resposta.ok) {
+          verificarSessaoExpiradaResposta(resposta);
           throw new Error(
             sanitizarMensagemErro(data?.error || data?.message, resposta.status)
           );
@@ -327,6 +330,7 @@ export default function CentralMediacaoDocente({ token = null }) {
         async (r) => {
           const d = await r.json().catch(() => null);
           if (!r.ok) {
+            verificarSessaoExpiradaResposta(r);
             throw new Error(sanitizarMensagemErro(d?.error, r.status));
           }
           return Array.isArray(d?.content) ? d.content : [];
@@ -337,6 +341,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       }).then(async (r) => {
         const d = await r.json().catch(() => null);
         if (!r.ok) {
+          verificarSessaoExpiradaResposta(r);
           throw new Error(sanitizarMensagemErro(d?.error, r.status));
         }
         return Array.isArray(d?.content) ? d.content : [];
@@ -346,6 +351,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       }).then(async (r) => {
         const d = await r.json().catch(() => null);
         if (!r.ok) {
+          verificarSessaoExpiradaResposta(r);
           throw new Error(sanitizarMensagemErro(d?.error, r.status));
         }
         return Array.isArray(d?.content) ? d.content : [];
@@ -453,6 +459,7 @@ export default function CentralMediacaoDocente({ token = null }) {
         );
       }
       if (!resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         throw new Error(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
@@ -502,6 +509,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       );
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         throw new Error(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
@@ -551,6 +559,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       );
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         throw new Error(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
@@ -605,6 +614,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       );
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         throw new Error(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
@@ -655,6 +665,7 @@ export default function CentralMediacaoDocente({ token = null }) {
       });
 
       if (resposta.status !== 204 && !resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         const data = await resposta.json().catch(() => null);
         throw new Error(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)

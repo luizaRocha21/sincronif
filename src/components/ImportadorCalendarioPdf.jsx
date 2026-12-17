@@ -11,7 +11,11 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
-import { sanitizarMensagemErro } from "../services/api.js";
+import ConfirmDeleteModal from "./ConfirmDeleteModal.jsx";
+import {
+  sanitizarMensagemErro,
+  verificarSessaoExpiradaResposta,
+} from "../services/api.js";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8080"
@@ -57,6 +61,7 @@ function obterRotuloDiaSemana(diaEnum) {
 }
 
 async function extrairRespostaErro(response) {
+  verificarSessaoExpiradaResposta(response);
   const texto = await response.text();
   let corpo = null;
   try {
@@ -105,6 +110,7 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
   const [sabadosLetivos, setSabadosLetivos] = useState([]);
   const [avisosRevisao, setAvisosRevisao] = useState([]);
   const [publicadoComSucesso, setPublicadoComSucesso] = useState(false);
+  const [itemParaRemover, setItemParaRemover] = useState(null);
 
   useEffect(() => {
     let ativo = true;
@@ -326,10 +332,6 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
     ]);
   }
 
-  function handleRemoverDia(localId) {
-    setDiasEspeciais((prev) => prev.filter((item) => item.localId !== localId));
-  }
-
   function handleSabadoChange(localId, campo, valor) {
     setSabadosLetivos((prev) =>
       prev.map((item) =>
@@ -350,10 +352,20 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
     ]);
   }
 
-  function handleRemoverSabado(localId) {
-    setSabadosLetivos((prev) =>
-      prev.filter((item) => item.localId !== localId)
-    );
+  function handleConfirmarRemocaoItem() {
+    if (!itemParaRemover) {
+      return;
+    }
+    if (itemParaRemover.tipo === "DIA") {
+      setDiasEspeciais((prev) =>
+        prev.filter((item) => item.localId !== itemParaRemover.localId)
+      );
+    } else if (itemParaRemover.tipo === "SABADO") {
+      setSabadosLetivos((prev) =>
+        prev.filter((item) => item.localId !== itemParaRemover.localId)
+      );
+    }
+    setItemParaRemover(null);
   }
 
   async function handlePublicarCamada1Submit(event) {
@@ -488,6 +500,8 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
         if (respDiaSabado.ok) {
           const diaSalvo = await respDiaSabado.json();
           diaCalendarioId = diaSalvo.id;
+        } else {
+          verificarSessaoExpiradaResposta(respDiaSabado);
         }
 
         const respSabado = await fetch(
@@ -970,7 +984,16 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                         <td className="py-2 text-right">
                           <button
                             type="button"
-                            onClick={() => handleRemoverDia(dia.localId)}
+                            onClick={() =>
+                              setItemParaRemover({
+                                tipo: "DIA",
+                                localId: dia.localId,
+                                rotulo:
+                                  [dia.data_referencia, dia.titulo]
+                                    .filter(Boolean)
+                                    .join(" — ") || "Data especial",
+                              })
+                            }
                             aria-label="Remover data"
                             className="inline-flex min-h-[36px] items-center justify-center rounded-lg px-2 text-[var(--text-muted)] transition-colors hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer"
                           >
@@ -1075,7 +1098,19 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
                         <td className="py-2 text-right">
                           <button
                             type="button"
-                            onClick={() => handleRemoverSabado(sabado.localId)}
+                            onClick={() =>
+                              setItemParaRemover({
+                                tipo: "SABADO",
+                                localId: sabado.localId,
+                                rotulo: sabado.data_sabado
+                                  ? `Sábado ${sabado.data_sabado} (${obterRotuloDiaSemana(
+                                      sabado.dia_semana_referencia
+                                    )})`
+                                  : `Sábado letivo (${obterRotuloDiaSemana(
+                                      sabado.dia_semana_referencia
+                                    )})`,
+                              })
+                            }
                             aria-label="Remover sábado letivo"
                             className="inline-flex min-h-[36px] items-center justify-center rounded-lg px-2 text-[var(--text-muted)] transition-colors hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)] cursor-pointer"
                           >
@@ -1114,6 +1149,24 @@ export default function ImportadorCalendarioPdf({ onPublicado }) {
           </div>
         </form>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(itemParaRemover)}
+        title={
+          itemParaRemover?.tipo === "SABADO"
+            ? "Remover sábado letivo"
+            : "Remover data do calendário"
+        }
+        message={
+          itemParaRemover?.tipo === "SABADO"
+            ? "Deseja remover este sábado letivo da pré-visualização antes de publicar o calendário?"
+            : "Deseja remover esta data especial da pré-visualização antes de publicar o calendário?"
+        }
+        itemName={itemParaRemover?.rotulo || ""}
+        confirmLabel="Remover"
+        onConfirm={handleConfirmarRemocaoItem}
+        onCancel={() => setItemParaRemover(null)}
+      />
     </section>
   );
 }

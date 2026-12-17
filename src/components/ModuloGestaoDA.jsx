@@ -12,9 +12,11 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
+import ConfirmDeleteModal from "./ConfirmDeleteModal.jsx";
 import {
   obterTokenAutenticacao,
   sanitizarMensagemErro,
+  verificarSessaoExpiradaResposta,
 } from "../services/api.js";
 
 const API_BASE_URL = (
@@ -149,7 +151,7 @@ export default function ModuloGestaoDA({
   const [formulario, setFormulario] = useState(ESTADO_FORM_INICIAL);
   const [errosCampos, setErrosCampos] = useState({});
   const [salvando, setSalvando] = useState(false);
-  const [eventoEmExclusaoId, setEventoEmExclusaoId] = useState(null);
+  const [eventoEmExclusao, setEventoEmExclusao] = useState(null);
   const [excluindoId, setExcluindoId] = useState(null);
 
   // Verifica mandatos vigentes na API quando usuário tem sessão ativa
@@ -173,14 +175,30 @@ export default function ModuloGestaoDA({
       const headers = montarHeaders(token, false);
       const [mandatosRes, cursosRes, faixasRes] = await Promise.allSettled([
         fetch(`${API_BASE_URL}/mandatos-da/findall?size=50`, { headers }).then(
-          (r) => (r.ok ? r.json() : { content: [] })
+          (r) => {
+            if (!r.ok) {
+              verificarSessaoExpiradaResposta(r);
+              return { content: [] };
+            }
+            return r.json();
+          }
         ),
-        fetch(`${API_BASE_URL}/cursos/findall?size=50`, { headers }).then((r) =>
-          r.ok ? r.json() : { content: [] }
-        ),
+        fetch(`${API_BASE_URL}/cursos/findall?size=50`, { headers }).then((r) => {
+          if (!r.ok) {
+            verificarSessaoExpiradaResposta(r);
+            return { content: [] };
+          }
+          return r.json();
+        }),
         fetch(`${API_BASE_URL}/faixas-horario/findall?size=50`, {
           headers,
-        }).then((r) => (r.ok ? r.json() : { content: [] })),
+        }).then((r) => {
+          if (!r.ok) {
+            verificarSessaoExpiradaResposta(r);
+            return { content: [] };
+          }
+          return r.json();
+        }),
       ]);
 
       if (!ativo) {
@@ -314,6 +332,7 @@ export default function ModuloGestaoDA({
       );
       const data = await resposta.json().catch(() => null);
       if (!resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         throw new Error(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
@@ -465,6 +484,7 @@ export default function ModuloGestaoDA({
       }
 
       if (!resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         throw new Error(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
@@ -503,13 +523,14 @@ export default function ModuloGestaoDA({
       );
 
       if (resposta.status !== 204 && !resposta.ok) {
+        verificarSessaoExpiradaResposta(resposta);
         const data = await resposta.json().catch(() => null);
         throw new Error(
           sanitizarMensagemErro(data?.error || data?.message, resposta.status)
         );
       }
 
-      setEventoEmExclusaoId(null);
+      setEventoEmExclusao(null);
       setAvisoSucesso("Evento estudantil removido da agenda do curso.");
       await carregarEventosCamada2B();
     } catch (err) {
@@ -927,7 +948,6 @@ export default function ModuloGestaoDA({
                   const ehEventoEstudantilDa =
                     evento.camada === "GERAL_CURSO" &&
                     evento.tipo_evento === "EVENTO_ESTUDANTIL";
-                  const confirmandoExclusao = eventoEmExclusaoId === evento.id;
 
                   return (
                     <tr key={evento.id} className="hover:bg-[var(--bg-surface-hover)] transition-colors">
@@ -956,46 +976,24 @@ export default function ModuloGestaoDA({
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         {ehEventoEstudantilDa ? (
-                          confirmandoExclusao ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setEventoEmExclusaoId(null)}
-                                className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs text-[var(--text-primary)] cursor-pointer transition-colors"
-                              >
-                                Cancelar
-                              </button>
-                              <button
-                                type="button"
-                                disabled={excluindoId === evento.id}
-                                onClick={() => handleConfirmarExclusao(evento.id)}
-                                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[var(--color-danger)] hover:opacity-90 text-[var(--text-on-primary)] text-xs font-semibold cursor-pointer transition-opacity"
-                              >
-                                {excluindoId === evento.id
-                                  ? "Excluindo..."
-                                  : "Confirmar"}
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="inline-flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleEditarEventoDa(evento)}
-                                className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer transition-colors"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Editar</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEventoEmExclusaoId(evento.id)}
-                                className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--color-danger)] bg-[var(--bg-surface)] hover:bg-[var(--color-danger-soft)] text-xs font-medium text-[var(--color-danger)] inline-flex items-center gap-1 cursor-pointer transition-colors"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Excluir</span>
-                              </button>
-                            </div>
-                          )
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleEditarEventoDa(evento)}
+                              className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Editar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEventoEmExclusao(evento)}
+                              className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--color-danger)] bg-[var(--bg-surface)] hover:bg-[var(--color-danger-soft)] text-xs font-medium text-[var(--color-danger)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Excluir</span>
+                            </button>
+                          </div>
                         ) : (
                           <span className="text-xs text-[var(--text-muted)]">
                             Somente leitura
@@ -1010,6 +1008,23 @@ export default function ModuloGestaoDA({
           </div>
         )}
       </div>
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(eventoEmExclusao)}
+        title="Excluir evento estudantil"
+        message="Tem certeza que deseja excluir este evento estudantil da agenda do curso? Esta ação não poderá ser desfeita."
+        itemName={eventoEmExclusao?.titulo || ""}
+        confirmLabel="Excluir evento"
+        loading={Boolean(excluindoId)}
+        onConfirm={() =>
+          eventoEmExclusao && handleConfirmarExclusao(eventoEmExclusao.id)
+        }
+        onCancel={() => {
+          if (!excluindoId) {
+            setEventoEmExclusao(null);
+          }
+        }}
+      />
     </section>
   );
 }

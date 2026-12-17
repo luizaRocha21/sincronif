@@ -200,8 +200,11 @@ public class SessaoAulaController {
 
         SessaoAulaGetResponseDto sessaoDto = objectMapperUtil.map(
                 resultado.sessaoAtualizada(), SessaoAulaGetResponseDto.class);
+        List<AlertaDeslocamento> alertas = resultado.alertasAtualizados() != null
+                ? resultado.alertasAtualizados()
+                : List.of();
         List<AlertaDeslocamentoGetResponseDto> alertasDto = objectMapperUtil.mapAll(
-                resultado.alertasAtualizados(), AlertaDeslocamentoGetResponseDto.class);
+                alertas, AlertaDeslocamentoGetResponseDto.class);
 
         SessaoAulaAlterarStatusResponseDto response = new SessaoAulaAlterarStatusResponseDto(
                 sessaoDto,

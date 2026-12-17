@@ -87,6 +87,17 @@ public class MaterialClassroomService implements MaterialClassroomIService {
             return page;
         }
 
+        if (ehSomenteEstudante(usuario)) {
+            final Set<Long> ofertasCursando = obterOfertasCursandoDoEstudante(usuarioAutenticadoId);
+            if (ofertasCursando.isEmpty()) {
+                return Page.empty(pageable);
+            }
+            List<MaterialClassroom> todos = materialClassroomRepository.findAll(pageable.getSort());
+            Page<MaterialClassroom> page = filtrarEPaginarPorOfertas(todos, ofertasCursando, pageable);
+            enriquecerStatusEmbedding(page.getContent());
+            return page;
+        }
+
         final Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
         List<MaterialClassroom> todos = materialClassroomRepository.findAll(pageable.getSort());
         Page<MaterialClassroom> page = filtrarEPaginarPorCursos(todos, cursosPermitidos, pageable);
@@ -117,6 +128,19 @@ public class MaterialClassroomService implements MaterialClassroomIService {
 
         if (usuario.getPapelPrincipal() == PapelUsuarioEnum.SUPER_ADMIN) {
             Page<MaterialClassroom> page = materialClassroomRepository.findByTipoMaterial(tipoMaterial, pageable);
+            enriquecerStatusEmbedding(page.getContent());
+            return page;
+        }
+
+        if (ehSomenteEstudante(usuario)) {
+            final Set<Long> ofertasCursando = obterOfertasCursandoDoEstudante(usuarioAutenticadoId);
+            if (ofertasCursando.isEmpty()) {
+                return Page.empty(pageable);
+            }
+            List<MaterialClassroom> todos = materialClassroomRepository
+                    .findByTipoMaterial(tipoMaterial, Pageable.unpaged())
+                    .getContent();
+            Page<MaterialClassroom> page = filtrarEPaginarPorOfertas(todos, ofertasCursando, pageable);
             enriquecerStatusEmbedding(page.getContent());
             return page;
         }
@@ -277,23 +301,24 @@ public class MaterialClassroomService implements MaterialClassroomIService {
                 List<Double> vetorConsulta = geminiWebClient.embedContent(consultaLimpa, "RETRIEVAL_QUERY").block();
                 String vetorPg = geminiWebClient.formatarPgVector(vetorConsulta);
                 resultados = materialClassroomRepository.buscarSemanticaGlobal(vetorPg, limiteEfetivo);
-            } else {
-                Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
-                Set<Long> ofertasCursando = ehSomenteEstudante(usuario)
-                        ? obterOfertasCursandoDoEstudante(usuarioAutenticadoId)
-                        : Set.of();
-                if (cursosPermitidos.isEmpty() && ofertasCursando.isEmpty()) {
+            } else if (ehSomenteEstudante(usuario)) {
+                Set<Long> ofertasCursando = obterOfertasCursandoDoEstudante(usuarioAutenticadoId);
+                if (ofertasCursando.isEmpty()) {
                     return List.of();
                 }
                 List<Double> vetorConsulta = geminiWebClient.embedContent(consultaLimpa, "RETRIEVAL_QUERY").block();
                 String vetorPg = geminiWebClient.formatarPgVector(vetorConsulta);
-                if (!cursosPermitidos.isEmpty()) {
-                    resultados = materialClassroomRepository.buscarSemanticaPorCursos(
-                            cursosPermitidos, vetorPg, limiteEfetivo);
-                } else {
-                    resultados = materialClassroomRepository.buscarSemanticaPorOfertas(
-                            ofertasCursando, vetorPg, limiteEfetivo);
+                resultados = materialClassroomRepository.buscarSemanticaPorOfertas(
+                        ofertasCursando, vetorPg, limiteEfetivo);
+            } else {
+                Set<Long> cursosPermitidos = scopedRbacService.obterCursosPermitidos(usuarioAutenticadoId);
+                if (cursosPermitidos.isEmpty()) {
+                    return List.of();
                 }
+                List<Double> vetorConsulta = geminiWebClient.embedContent(consultaLimpa, "RETRIEVAL_QUERY").block();
+                String vetorPg = geminiWebClient.formatarPgVector(vetorConsulta);
+                resultados = materialClassroomRepository.buscarSemanticaPorCursos(
+                        cursosPermitidos, vetorPg, limiteEfetivo);
             }
         }
 
@@ -459,7 +484,8 @@ public class MaterialClassroomService implements MaterialClassroomIService {
 
     private Set<Long> obterOfertasCursandoDoEstudante(Long usuarioId) {
         return perfilEstudanteRepository.findByUsuarioId(usuarioId)
-                .filter(perfil -> !Boolean.FALSE.equals(perfil.getAtivo()))
+                .filter(perfil -> Boolean.TRUE.equals(perfil.getAtivo()))
+                .filter(perfil -> perfil.getId() != null)
                 .map(perfil -> matriculaRepository
                         .findByPerfilEstudanteIdAndStatus(perfil.getId(), StatusMatriculaEnum.CURSANDO)
                         .stream()
@@ -549,6 +575,27 @@ public class MaterialClassroomService implements MaterialClassroomIService {
 
         if (pageable.isUnpaged()) {
             return new PageImpl<>(filtrados, pageable, filtrados.size());
+        }
+        int inicio = (int) Math.min(pageable.getOffset(), filtrados.size());
+        int fim = Math.min(inicio + pageable.getPageSize(), filtrados.size());
+        return new PageImpl<>(filtrados.subList(inicio, fim), pageable, filtrados.size());
+    }
+
+    private Page<MaterialClassroom> filtrarEPaginarPorOfertas(
+            List<MaterialClassroom> materiais, Set<Long> ofertasPermitidas, Pageable pageable) {
+        if (materiais == null || materiais.isEmpty() || ofertasPermitidas == null || ofertasPermitidas.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        final Set<Long> ofertasAutorizadas = Set.copyOf(ofertasPermitidas);
+        List<MaterialClassroom> filtrados = materiais.stream()
+                .filter(m -> m.getOfertaDisciplinaId() != null
+                        && ofertasAutorizadas.contains(m.getOfertaDisciplinaId()))
+                .toList();
+        if (filtrados.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        if (pageable == null || pageable.isUnpaged()) {
+            return new PageImpl<>(filtrados, Pageable.unpaged(), filtrados.size());
         }
         int inicio = (int) Math.min(pageable.getOffset(), filtrados.size());
         int fim = Math.min(inicio + pageable.getPageSize(), filtrados.size());

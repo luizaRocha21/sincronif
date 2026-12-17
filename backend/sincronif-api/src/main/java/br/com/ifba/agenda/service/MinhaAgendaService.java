@@ -139,7 +139,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
 
         final Usuario usuario = validarUsuarioAtivo(usuarioAutenticadoId);
 
-        final LocalDate hoje = LocalDate.now();
+        final LocalDate hoje = LocalDate.now(ZONA_BAHIA);
         final int anoEfetivo = (ano != null) ? ano : hoje.getYear();
         final int mesEfetivo = (mes != null) ? mes : hoje.getMonthValue();
 
@@ -182,16 +182,16 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 .filter(faixa -> faixa.getId() != null)
                 .collect(Collectors.toMap(FaixaHorarioCampus::getId, Function.identity(), (a, b) -> a));
 
-        final Optional<PerfilEstudante> perfilEstudanteOpt = resolverPerfilEstudanteEscopado(usuario);
-
-        if (perfilEstudanteOpt.isPresent()) {
+        if (usuario.getPapelPrincipal() != null && PAPEIS_ESTUDANTIS.contains(usuario.getPapelPrincipal())) {
+            final Optional<PerfilEstudante> perfilEstudanteOpt = resolverPerfilEstudanteEscopado(usuario);
             return montarAgendaEstudante(
                     usuarioAutenticadoId,
-                    perfilEstudanteOpt.get(),
+                    perfilEstudanteOpt.orElse(null),
                     anoEfetivo,
                     mesEfetivo,
                     dataInicio,
                     dataFim,
+                    hoje,
                     cursosAtivosPorId,
                     faixasPorId
             );
@@ -204,6 +204,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                     mesEfetivo,
                     dataInicio,
                     dataFim,
+                    hoje,
                     cursoCodigoNormalizado,
                     cursosAtivos,
                     cursosAtivosPorId,
@@ -217,6 +218,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 mesEfetivo,
                 dataInicio,
                 dataFim,
+                hoje,
                 cursoCodigoNormalizado,
                 cursosAtivos,
                 cursosAtivosPorId,
@@ -231,6 +233,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
             final int mesEfetivo,
             final LocalDate dataInicio,
             final LocalDate dataFim,
+            final LocalDate hoje,
             final String cursoCodigoNormalizado,
             final List<Curso> cursosAtivos,
             final Map<Long, Curso> cursosAtivosPorId,
@@ -305,21 +308,19 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 }
             }
 
-            // 1. Dias institucionais (feriados, sábados letivos futuros etc.) apenas das modalidades dos cursos do docente, sem duplicar
-            final LocalDate hojeDocente = LocalDate.now();
+            // 1. Dias institucionais (feriados, sábados letivos futuros etc.) apenas das modalidades dos cursos do docente, sem duplicar e sem datas passadas
             final List<DiaCalendarioBase> diasBaseDocente = new ArrayList<>();
             if (!modalidadesPermitidas.isEmpty()) {
                 final Map<String, DiaCalendarioBase> diasUnicos = new java.util.LinkedHashMap<>();
                 diaCalendarioBaseRepository.findAll().stream()
                         .filter(dia -> dia.getDataReferencia() != null
                                 && !dia.getDataReferencia().isBefore(dataInicio)
-                                && !dia.getDataReferencia().isAfter(dataFim))
+                                && !dia.getDataReferencia().isAfter(dataFim)
+                                && !dia.getDataReferencia().isBefore(hoje))
                         .filter(dia -> dia.getModalidadeId() != null
                                 && modalidadesPermitidas.contains(dia.getModalidadeId()))
                         .filter(dia -> dia.getTipoDia() != TipoDiaCalendarioEnum.LETIVO
                                 || (dia.getTitulo() != null && !dia.getTitulo().isBlank()))
-                        .filter(dia -> !(dia.getTipoDia() == TipoDiaCalendarioEnum.SABADO_LETIVO
-                                && dia.getDataReferencia().isBefore(hojeDocente)))
                         .sorted(Comparator.comparing(DiaCalendarioBase::getDataReferencia)
                                 .thenComparing(DiaCalendarioBase::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                         .forEach(dia -> {
@@ -335,11 +336,12 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 }
             }
 
-            // 2. Eventos acadêmicos: APENAS os vinculados às ofertas do docente OU criados pelo próprio docente
+            // 2. Eventos acadêmicos: APENAS os vinculados às ofertas do docente OU criados pelo próprio docente (sem eventos passados)
             if (perfilDocenteId != null) {
                 final List<EventoAcademico> todosEventosAtivosPeriodo = eventoAcademicoRepository
                         .findByDataEventoBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
                         .filter(evento -> evento.getExcluidoEm() == null)
+                        .filter(evento -> evento.getDataEvento() != null && !evento.getDataEvento().isBefore(hoje))
                         .filter(evento -> evento.getStatus() != StatusEventoAcademicoEnum.CANCELADO)
                         .toList();
 
@@ -392,6 +394,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
 
                 final List<SessaoAula> sessoesFiltradas = sessoesDocenteUnicas.values().stream()
                         .filter(sessao -> sessao.getExcluidoEm() == null)
+                        .filter(sessao -> sessao.getDataAula() != null && !sessao.getDataAula().isBefore(hoje))
                         .filter(sessao -> sessao.getStatus() != null
                                 && !STATUS_SESSAO_CANCELADOS.contains(sessao.getStatus()))
                         .filter(sessao -> cursoFiltradoId == null
@@ -542,8 +545,8 @@ public class MinhaAgendaService implements MinhaAgendaIService {
             }
         }
 
-        // 4. Apenas eventos pessoais do próprio docente (sem atividades de estudantes / Classroom estudantil)
-        eventos.addAll(carregarSomenteEventosPessoais(usuarioAutenticadoId, dataInicio, dataFim));
+        // 4. Apenas eventos pessoais futuros/de hoje do próprio docente (sem atividades de estudantes / Classroom estudantil)
+        eventos.addAll(carregarSomenteEventosPessoais(usuarioAutenticadoId, dataInicio, dataFim, hoje, false));
 
         final List<MinhaAgendaEventoDto> ordenados = ordenarEventos(eventos);
         final String cursoUnicoSigla = (cursoFiltrado != null)
@@ -576,10 +579,11 @@ public class MinhaAgendaService implements MinhaAgendaIService {
             final int mesEfetivo,
             final LocalDate dataInicio,
             final LocalDate dataFim,
+            final LocalDate hoje,
             final Map<Long, Curso> cursosAtivosPorId,
             final Map<Long, FaixaHorarioCampus> faixasPorId) {
 
-        final Long cursoEstudanteId = perfilEstudante.getCursoId();
+        final Long cursoEstudanteId = (perfilEstudante != null) ? perfilEstudante.getCursoId() : null;
         final Curso cursoEstudante = (cursoEstudanteId != null)
                 ? Optional.ofNullable(cursosAtivosPorId.get(cursoEstudanteId))
                         .orElseGet(() -> cursoRepository.findById(cursoEstudanteId).orElse(null))
@@ -594,37 +598,40 @@ public class MinhaAgendaService implements MinhaAgendaIService {
         final String cursoSigla = extrairCodigoPublicoCurso(cursoEstudante);
         final String cursoNome = (cursoEstudante != null) ? cursoEstudante.getNome() : null;
 
-        final Set<Long> ofertasMatriculadasIds = matriculaRepository
-                .findByPerfilEstudanteIdAndStatus(perfilEstudante.getId(), StatusMatriculaEnum.CURSANDO)
-                .stream()
-                .map(Matricula::getOfertaDisciplinaId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+        final Set<Long> ofertasMatriculadasIds = (perfilEstudante != null && perfilEstudante.getId() != null)
+                ? matriculaRepository
+                        .findByPerfilEstudanteIdAndStatus(perfilEstudante.getId(), StatusMatriculaEnum.CURSANDO)
+                        .stream()
+                        .map(Matricula::getOfertaDisciplinaId)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet())
+                : Set.of();
 
         final List<MinhaAgendaEventoDto> eventos = new ArrayList<>();
 
-        // d) Dias do calendário base compatíveis com a modalidade do curso do estudante
-        eventos.addAll(carregarDiasCalendarioBase(dataInicio, dataFim, modalidadeEstudanteId));
+        // d) Dias do calendário base compatíveis com a modalidade do curso do estudante (sem datas passadas)
+        eventos.addAll(carregarDiasCalendarioBase(dataInicio, dataFim, modalidadeEstudanteId, hoje));
 
-        // c) Eventos acadêmicos filtrados estritamente por matrícula ativa ou curso/campus do estudante
+        // c) Eventos acadêmicos filtrados estritamente por matrícula ativa ou curso/campus do estudante (sem datas passadas)
         final List<EventoAcademico> eventosAcademicosFiltrados = eventoAcademicoRepository
                 .findByDataEventoBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
                 .filter(evento -> evento.getExcluidoEm() == null)
+                .filter(evento -> evento.getDataEvento() != null && !evento.getDataEvento().isBefore(hoje))
                 .filter(evento -> evento.getStatus() != StatusEventoAcademicoEnum.CANCELADO)
                 .filter(evento -> eventoAcademicoVisivelParaEstudante(evento, cursoEstudanteId, ofertasMatriculadasIds))
                 .toList();
 
-        for (final EventoAcademico evento : eventosAcademicosFiltrados) {
-            eventos.add(mapearEventoAcademicoParaDto(evento, cursosConhecidosPorId, faixasPorId));
-        }
+        eventos.addAll(mapearEventosAcademicosComDisciplina(
+                eventosAcademicosFiltrados, cursosConhecidosPorId, faixasPorId, Boolean.FALSE));
 
-        // b) Sessões de aula: APENAS aulas cuja ofertaDisciplinaId está nas matrículas ativas do estudante
+        // b) Sessões de aula: APENAS aulas cuja ofertaDisciplinaId está nas matrículas ativas do estudante (sem datas passadas)
         if (!ofertasMatriculadasIds.isEmpty()) {
             final List<SessaoAula> sessoesMatriculadas = sessaoAulaRepository
                     .findByOfertaDisciplinaIdInAndDataAulaBetweenAndExcluidoEmIsNull(
                             ofertasMatriculadasIds, dataInicio, dataFim)
                     .stream()
                     .filter(sessao -> sessao.getExcluidoEm() == null)
+                    .filter(sessao -> sessao.getDataAula() != null && !sessao.getDataAula().isBefore(hoje))
                     .filter(sessao -> sessao.getOfertaDisciplinaId() != null
                             && ofertasMatriculadasIds.contains(sessao.getOfertaDisciplinaId()))
                     .toList();
@@ -632,7 +639,8 @@ public class MinhaAgendaService implements MinhaAgendaIService {
         }
 
         // e) Eventos pessoais e atividades do Google Classroom exclusivos do usuarioId logado
-        eventos.addAll(carregarEventosPessoaisEClassroom(usuarioAutenticadoId, dataInicio, dataFim));
+        // Exceção exclusiva do estudante: preserva tarefas pessoais/TCC não concluídas e Classroom PENDENTE em atraso
+        eventos.addAll(carregarEventosPessoaisEClassroom(usuarioAutenticadoId, dataInicio, dataFim, hoje, true));
 
         final List<MinhaAgendaEventoDto> ordenados = ordenarEventos(eventos);
 
@@ -666,6 +674,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
             final int mesEfetivo,
             final LocalDate dataInicio,
             final LocalDate dataFim,
+            final LocalDate hoje,
             final String cursoCodigoNormalizado,
             final List<Curso> cursosAtivos,
             final Map<Long, Curso> cursosAtivosPorId,
@@ -685,11 +694,12 @@ public class MinhaAgendaService implements MinhaAgendaIService {
             final Long cursoFiltradoId = (cursoFiltrado != null) ? cursoFiltrado.getId() : null;
             final Long modalidadeFiltradaId = (cursoFiltrado != null) ? cursoFiltrado.getModalidadeId() : null;
 
-            eventos.addAll(carregarDiasCalendarioBase(dataInicio, dataFim, modalidadeFiltradaId));
+            eventos.addAll(carregarDiasCalendarioBase(dataInicio, dataFim, modalidadeFiltradaId, hoje));
 
             final List<EventoAcademico> eventosAcademicos = eventoAcademicoRepository
                     .findByDataEventoBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
                     .filter(evento -> evento.getExcluidoEm() == null)
+                    .filter(evento -> evento.getDataEvento() != null && !evento.getDataEvento().isBefore(hoje))
                     .filter(evento -> evento.getStatus() != StatusEventoAcademicoEnum.CANCELADO)
                     .filter(evento -> evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS
                             || evento.getCamada() == CamadaEventoEnum.GERAL_CURSO
@@ -699,13 +709,13 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                     .filter(evento -> pertenceAoFiltroCursoEvento(evento, cursoFiltradoId))
                     .toList();
 
-            for (final EventoAcademico evento : eventosAcademicos) {
-                eventos.add(mapearEventoAcademicoParaDto(evento, cursosAtivosPorId, faixasPorId));
-            }
+            eventos.addAll(mapearEventosAcademicosComDisciplina(
+                    eventosAcademicos, cursosAtivosPorId, faixasPorId, Boolean.FALSE));
 
             final List<SessaoAula> sessoes = sessaoAulaRepository
                     .findByDataAulaBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
                     .filter(sessao -> sessao.getExcluidoEm() == null)
+                    .filter(sessao -> sessao.getDataAula() != null && !sessao.getDataAula().isBefore(hoje))
                     .filter(sessao -> sessao.getStatus() != null && !STATUS_SESSAO_CANCELADOS.contains(sessao.getStatus()))
                     .filter(sessao -> sessao.getCursoId() != null && cursosAtivosPorId.containsKey(sessao.getCursoId()))
                     .filter(sessao -> cursoFiltradoId == null || cursoFiltradoId.equals(sessao.getCursoId()))
@@ -714,8 +724,8 @@ public class MinhaAgendaService implements MinhaAgendaIService {
             eventos.addAll(mapearSessoesParaDtos(sessoes, cursosAtivosPorId, faixasPorId));
         }
 
-        // Eventos pessoais e atividades do Classroom sempre exclusivos do usuário autenticado
-        eventos.addAll(carregarEventosPessoaisEClassroom(usuarioAutenticadoId, dataInicio, dataFim));
+        // Eventos pessoais e atividades do Classroom (sem datas passadas para perfis não estudantis)
+        eventos.addAll(carregarEventosPessoaisEClassroom(usuarioAutenticadoId, dataInicio, dataFim, hoje, false));
 
         final List<MinhaAgendaEventoDto> ordenados = ordenarEventos(eventos);
         final String cursoCodigoResposta = (cursoFiltrado != null)
@@ -768,20 +778,23 @@ public class MinhaAgendaService implements MinhaAgendaIService {
     private List<MinhaAgendaEventoDto> carregarDiasCalendarioBase(
             final LocalDate dataInicio,
             final LocalDate dataFim,
-            final Long modalidadeFiltradaId) {
+            final Long modalidadeFiltradaId,
+            final LocalDate hoje) {
         final Set<Long> modalidades = (modalidadeFiltradaId != null) ? Set.of(modalidadeFiltradaId) : null;
-        return carregarDiasCalendarioBasePorModalidades(dataInicio, dataFim, modalidades);
+        return carregarDiasCalendarioBasePorModalidades(dataInicio, dataFim, modalidades, hoje);
     }
 
     private List<MinhaAgendaEventoDto> carregarDiasCalendarioBasePorModalidades(
             final LocalDate dataInicio,
             final LocalDate dataFim,
-            final Set<Long> modalidadesPermitidas) {
+            final Set<Long> modalidadesPermitidas,
+            final LocalDate hoje) {
         final Map<String, DiaCalendarioBase> unicos = new java.util.LinkedHashMap<>();
         diaCalendarioBaseRepository.findAll().stream()
                 .filter(dia -> dia.getDataReferencia() != null
                         && !dia.getDataReferencia().isBefore(dataInicio)
-                        && !dia.getDataReferencia().isAfter(dataFim))
+                        && !dia.getDataReferencia().isAfter(dataFim)
+                        && !dia.getDataReferencia().isBefore(hoje))
                 .filter(dia -> dia.getTipoDia() != TipoDiaCalendarioEnum.LETIVO
                         || (dia.getTitulo() != null && !dia.getTitulo().isBlank()))
                 .filter(dia -> modalidadesPermitidas == null
@@ -848,7 +861,9 @@ public class MinhaAgendaService implements MinhaAgendaIService {
     private List<MinhaAgendaEventoDto> carregarSomenteEventosPessoais(
             final Long usuarioAutenticadoId,
             final LocalDate dataInicio,
-            final LocalDate dataFim) {
+            final LocalDate dataFim,
+            final LocalDate hoje,
+            final boolean preservarAtrasadasNaoConcluidas) {
         final List<MinhaAgendaEventoDto> resultado = new ArrayList<>();
 
         final List<EventoPessoal> pessoais = eventoPessoalRepository
@@ -856,6 +871,14 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                         usuarioAutenticadoId, dataInicio, dataFim);
 
         for (final EventoPessoal evento : pessoais) {
+            if (evento.getDataEvento() == null) {
+                continue;
+            }
+            final boolean passado = evento.getDataEvento().isBefore(hoje);
+            final boolean concluido = Boolean.TRUE.equals(evento.getConcluido());
+            if (passado && (!preservarAtrasadasNaoConcluidas || concluido)) {
+                continue;
+            }
             final String categoria = (evento.getCategoria() != null)
                     ? evento.getCategoria().name()
                     : "GERAL";
@@ -865,7 +888,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                     evento.getDataEvento(),
                     categoria,
                     "CAMADA_4",
-                    Boolean.TRUE.equals(evento.getConcluido()) ? "CONCLUIDO" : "PENDENTE",
+                    concluido ? "CONCLUIDO" : "PENDENTE",
                     null,
                     null,
                     null,
@@ -878,7 +901,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                     evento.getHoraInicio(),
                     evento.getHoraFim(),
                     null,
-                    Boolean.TRUE.equals(evento.getConcluido()),
+                    concluido,
                     Boolean.FALSE,
                     !Boolean.FALSE.equals(evento.getEditavel()),
                     Boolean.FALSE,
@@ -894,9 +917,12 @@ public class MinhaAgendaService implements MinhaAgendaIService {
     private List<MinhaAgendaEventoDto> carregarEventosPessoaisEClassroom(
             final Long usuarioAutenticadoId,
             final LocalDate dataInicio,
-            final LocalDate dataFim) {
+            final LocalDate dataFim,
+            final LocalDate hoje,
+            final boolean preservarPendenciasAtrasadasEstudante) {
         final List<MinhaAgendaEventoDto> resultado = new ArrayList<>(
-                carregarSomenteEventosPessoais(usuarioAutenticadoId, dataInicio, dataFim));
+                carregarSomenteEventosPessoais(
+                        usuarioAutenticadoId, dataInicio, dataFim, hoje, preservarPendenciasAtrasadasEstudante));
 
         final OffsetDateTime inicioPeriodo = ZonedDateTime.of(dataInicio, LocalTime.MIN, ZONA_BAHIA).toOffsetDateTime();
         final OffsetDateTime fimPeriodo = ZonedDateTime.of(dataFim, LocalTime.MAX, ZONA_BAHIA).toOffsetDateTime();
@@ -919,6 +945,11 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 final LocalTime horaEntrega = entregaBahia.toLocalTime();
                 final boolean entregue = GoogleClassroomWebClient.STATUS_ENTREGUE
                         .equalsIgnoreCase(atividade.getStatusEntrega());
+                final boolean pendente = GoogleClassroomWebClient.STATUS_PENDENTE
+                        .equalsIgnoreCase(atividade.getStatusEntrega());
+                if (dataEntrega.isBefore(hoje) && (!preservarPendenciasAtrasadasEstudante || !pendente)) {
+                    continue;
+                }
 
                 resultado.add(new MinhaAgendaEventoDto(
                         "classroom-" + atividade.getId(),
@@ -990,17 +1021,45 @@ public class MinhaAgendaService implements MinhaAgendaIService {
         );
     }
 
-    private MinhaAgendaEventoDto mapearEventoAcademicoParaDto(
-            final EventoAcademico evento,
+    private List<MinhaAgendaEventoDto> mapearEventosAcademicosComDisciplina(
+            final List<EventoAcademico> eventosAcademicos,
             final Map<Long, Curso> cursosPorId,
-            final Map<Long, FaixaHorarioCampus> faixasPorId) {
-        return mapearEventoAcademicoParaDto(evento, cursosPorId, faixasPorId, Boolean.FALSE);
+            final Map<Long, FaixaHorarioCampus> faixasPorId,
+            final Boolean ehMinhaDisciplina) {
+        if (eventosAcademicos == null || eventosAcademicos.isEmpty()) {
+            return List.of();
+        }
+        final Set<Long> ofertaIds = eventosAcademicos.stream()
+                .map(EventoAcademico::getOfertaDisciplinaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        final Map<Long, OfertaDisciplina> ofertasPorId = ofertaIds.isEmpty()
+                ? Map.of()
+                : ofertaDisciplinaRepository.findAllById(ofertaIds).stream()
+                        .filter(oferta -> oferta.getId() != null)
+                        .collect(Collectors.toMap(OfertaDisciplina::getId, Function.identity(), (a, b) -> a));
+        final Set<Long> disciplinaIds = ofertasPorId.values().stream()
+                .map(OfertaDisciplina::getDisciplinaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        final Map<Long, Disciplina> disciplinasPorId = disciplinaIds.isEmpty()
+                ? Map.of()
+                : disciplinaRepository.findAllById(disciplinaIds).stream()
+                        .filter(disciplina -> disciplina.getId() != null)
+                        .collect(Collectors.toMap(Disciplina::getId, Function.identity(), (a, b) -> a));
+
+        return eventosAcademicos.stream()
+                .map(evento -> mapearEventoAcademicoParaDto(
+                        evento, cursosPorId, faixasPorId, ofertasPorId, disciplinasPorId, ehMinhaDisciplina))
+                .toList();
     }
 
     private MinhaAgendaEventoDto mapearEventoAcademicoParaDto(
             final EventoAcademico evento,
             final Map<Long, Curso> cursosPorId,
             final Map<Long, FaixaHorarioCampus> faixasPorId,
+            final Map<Long, OfertaDisciplina> ofertasPorId,
+            final Map<Long, Disciplina> disciplinasPorId,
             final Boolean ehMinhaDisciplina) {
         final Curso curso = (evento.getCursoId() != null) ? cursosPorId.get(evento.getCursoId()) : null;
         final String cursoSigla = extrairCodigoPublicoCurso(curso);
@@ -1015,6 +1074,16 @@ public class MinhaAgendaService implements MinhaAgendaIService {
 
         final FaixaHorarioCampus faixa = (evento.getFaixaHorarioId() != null)
                 ? faixasPorId.get(evento.getFaixaHorarioId())
+                : null;
+        final OfertaDisciplina oferta = (evento.getOfertaDisciplinaId() != null && ofertasPorId != null)
+                ? ofertasPorId.get(evento.getOfertaDisciplinaId())
+                : null;
+        final Disciplina disciplina = (oferta != null && oferta.getDisciplinaId() != null && disciplinasPorId != null)
+                ? disciplinasPorId.get(oferta.getDisciplinaId())
+                : null;
+        final String disciplinaCodigo = DocenteImpactoEnriquecimentoService.extrairCodigoDisciplina(disciplina, oferta);
+        final String disciplinaNome = (disciplina != null && disciplina.getNome() != null)
+                ? disciplina.getNome().trim()
                 : null;
         final boolean ehEventoDa = evento.getTipoEvento() == TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL;
         final boolean ehDaConjunto = ehEventoDa && evento.getCursoId() == null;
@@ -1034,7 +1103,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 ORIGEM_ACADEMICO,
                 evento.getTipoEvento() != null ? evento.getTipoEvento().name() : null,
                 evento.getOfertaDisciplinaId(),
-                null,
+                disciplinaNome,
                 evento.getDescricao(),
                 faixa != null ? faixa.getHoraInicio() : null,
                 faixa != null ? faixa.getHoraFim() : null,
@@ -1045,7 +1114,16 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 ehEventoDa,
                 ehDaConjunto,
                 escopoDa,
-                Boolean.TRUE.equals(ehMinhaDisciplina)
+                Boolean.TRUE.equals(ehMinhaDisciplina),
+                null,
+                disciplinaCodigo,
+                disciplinaNome,
+                null,
+                null,
+                null,
+                Boolean.FALSE,
+                Boolean.FALSE,
+                null
         );
     }
 
@@ -1066,6 +1144,10 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 : null;
 
         final String tituloAula = formatarTituloDisciplina(disciplina);
+        final String disciplinaCodigo = DocenteImpactoEnriquecimentoService.extrairCodigoDisciplina(disciplina, oferta);
+        final String disciplinaNome = (disciplina != null && disciplina.getNome() != null)
+                ? disciplina.getNome().trim()
+                : null;
         final FaixaHorarioCampus faixa = (sessao.getFaixaHorarioId() != null)
                 ? faixasPorId.get(sessao.getFaixaHorarioId())
                 : null;
@@ -1084,7 +1166,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 ORIGEM_AULA,
                 "AULA",
                 sessao.getOfertaDisciplinaId(),
-                disciplina != null ? disciplina.getNome() : null,
+                disciplinaNome,
                 sessao.getComentarioDocente(),
                 faixa != null ? faixa.getHoraInicio() : null,
                 faixa != null ? faixa.getHoraFim() : null,
@@ -1095,7 +1177,16 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 Boolean.FALSE,
                 Boolean.FALSE,
                 null,
-                Boolean.TRUE.equals(ehMinhaDisciplina)
+                Boolean.TRUE.equals(ehMinhaDisciplina),
+                null,
+                disciplinaCodigo,
+                disciplinaNome,
+                null,
+                null,
+                null,
+                Boolean.FALSE,
+                Boolean.FALSE,
+                null
         );
     }
 

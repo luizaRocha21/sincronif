@@ -67,6 +67,12 @@ public class AlertaDeslocamentoService implements AlertaDeslocamentoIService {
             StatusSessaoAulaEnum.LIBERADA_ACORDO
     );
 
+    private static final EnumSet<PapelUsuarioEnum> PAPEIS_ESTUDANTIS = EnumSet.of(
+            PapelUsuarioEnum.ESTUDANTE,
+            PapelUsuarioEnum.REPRESENTANTE_TURMA,
+            PapelUsuarioEnum.MEMBRO_DA
+    );
+
     private final AlertaDeslocamentoRepository alertaDeslocamentoRepository;
     private final SessaoAulaRepository sessaoAulaRepository;
     private final MatriculaRepository matriculaRepository;
@@ -137,6 +143,12 @@ public class AlertaDeslocamentoService implements AlertaDeslocamentoIService {
                     "Acesso negado: o docente autenticado não possui vínculo com esta sessão de aula.");
         }
 
+        Optional<EscopoEstudanteAlerta> escopoEstudante = resolverEscopoEstudanteAutenticado();
+        if (escopoEstudante.isPresent() && !escopoEstudante.get().pertenceAoEstudante(sessao)) {
+            throw new BusinessException(
+                    "Acesso negado: esta sessão de aula não pertence às suas matrículas ativas.");
+        }
+
         return calcularAlertasTempoRealDoDia(sessao.getDataAula()).stream()
                 .filter(a -> sessaoAulaId.equals(a.getSessaoAulaId()))
                 .findFirst()
@@ -155,6 +167,9 @@ public class AlertaDeslocamentoService implements AlertaDeslocamentoIService {
     @Override
     @Transactional
     public List<AlertaDeslocamento> recalcularCascataDoDia(LocalDate dataAula) {
+        if (dataAula == null) {
+            return List.of();
+        }
         List<AlertaDeslocamento> calculados = calcularAlertasTempoRealDoDia(dataAula);
         if (calculados.isEmpty()) {
             return List.of();
@@ -366,9 +381,17 @@ public class AlertaDeslocamentoService implements AlertaDeslocamentoIService {
         }
 
         Optional<EscopoDocenteAlerta> escopoDocenteOpt = resolverEscopoDocenteAutenticado();
+        Optional<EscopoEstudanteAlerta> escopoEstudanteOpt = escopoDocenteOpt.isEmpty()
+                ? resolverEscopoEstudanteAutenticado()
+                : Optional.empty();
+        if (escopoEstudanteOpt.isPresent() && escopoEstudanteOpt.get().ofertasMatriculadasIds().isEmpty()) {
+            return Page.empty(pageable);
+        }
+
         List<SessaoAula> sessoesEscopadas = sessoes.stream()
                 .filter(s -> cursoIdFiltro == null || cursoIdFiltro.equals(s.getCursoId()))
                 .filter(s -> escopoDocenteOpt.isEmpty() || escopoDocenteOpt.get().pertenceAoDocente(s))
+                .filter(s -> escopoEstudanteOpt.isEmpty() || escopoEstudanteOpt.get().pertenceAoEstudante(s))
                 .toList();
 
         if (sessoesEscopadas.isEmpty()) {
@@ -399,20 +422,28 @@ public class AlertaDeslocamentoService implements AlertaDeslocamentoIService {
         }
 
         Optional<EscopoDocenteAlerta> escopoDocenteOpt = resolverEscopoDocenteAutenticado();
-        Set<Long> sessoesPermitidasDocente = null;
-        if (escopoDocenteOpt.isPresent()) {
+        Optional<EscopoEstudanteAlerta> escopoEstudanteOpt = escopoDocenteOpt.isEmpty()
+                ? resolverEscopoEstudanteAutenticado()
+                : Optional.empty();
+        if (escopoEstudanteOpt.isPresent() && escopoEstudanteOpt.get().ofertasMatriculadasIds().isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        Set<Long> sessoesPermitidas = null;
+        if (escopoDocenteOpt.isPresent() || escopoEstudanteOpt.isPresent()) {
             Set<Long> sessaoIds = alertas.stream()
                     .map(AlertaDeslocamento::getSessaoAulaId)
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
-            sessoesPermitidasDocente = sessaoAulaRepository.findAllById(sessaoIds).stream()
+            sessoesPermitidas = sessaoAulaRepository.findAllById(sessaoIds).stream()
                     .filter(s -> s.getExcluidoEm() == null)
-                    .filter(escopoDocenteOpt.get()::pertenceAoDocente)
+                    .filter(s -> escopoDocenteOpt.isEmpty() || escopoDocenteOpt.get().pertenceAoDocente(s))
+                    .filter(s -> escopoEstudanteOpt.isEmpty() || escopoEstudanteOpt.get().pertenceAoEstudante(s))
                     .map(SessaoAula::getId)
                     .collect(Collectors.toSet());
         }
 
-        final Set<Long> sessoesAutorizadas = sessoesPermitidasDocente;
+        final Set<Long> sessoesAutorizadas = sessoesPermitidas;
         List<AlertaDeslocamento> filtrados = alertas.stream()
                 .filter(a -> cursoIdFiltro == null || cursoIdFiltro.equals(a.getCursoId()))
                 .filter(a -> sessoesAutorizadas == null
@@ -448,6 +479,32 @@ public class AlertaDeslocamentoService implements AlertaDeslocamentoIService {
         return Optional.of(new EscopoDocenteAlerta(perfilDocenteId, ofertasIds));
     }
 
+    private Optional<EscopoEstudanteAlerta> resolverEscopoEstudanteAutenticado() {
+        Long usuarioId = AuthContextHolder.getUsuarioId();
+        if (usuarioId == null) {
+            return Optional.empty();
+        }
+        Optional<Usuario> usuarioOpt = usuarioRepository.findById(usuarioId)
+                .filter(u -> Boolean.TRUE.equals(u.getAtivo()));
+        if (usuarioOpt.isEmpty()
+                || usuarioOpt.get().getPapelPrincipal() == null
+                || !PAPEIS_ESTUDANTIS.contains(usuarioOpt.get().getPapelPrincipal())) {
+            return Optional.empty();
+        }
+        Optional<PerfilEstudante> perfilOpt = perfilEstudanteRepository.findByUsuarioId(usuarioId)
+                .filter(p -> Boolean.TRUE.equals(p.getAtivo()));
+        if (perfilOpt.isEmpty() || perfilOpt.get().getId() == null) {
+            return Optional.of(new EscopoEstudanteAlerta(Set.of()));
+        }
+        Set<Long> ofertasMatriculadasIds = matriculaRepository
+                .findByPerfilEstudanteIdAndStatus(perfilOpt.get().getId(), StatusMatriculaEnum.CURSANDO)
+                .stream()
+                .map(Matricula::getOfertaDisciplinaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return Optional.of(new EscopoEstudanteAlerta(ofertasMatriculadasIds));
+    }
+
     private Page<AlertaDeslocamento> paginar(List<AlertaDeslocamento> itens, Pageable pageable) {
         if (itens == null || itens.isEmpty()) {
             return Page.empty(pageable);
@@ -480,6 +537,15 @@ public class AlertaDeslocamentoService implements AlertaDeslocamentoIService {
             }
             return sessao.getOfertaDisciplinaId() != null
                     && ofertasAtivasIds.contains(sessao.getOfertaDisciplinaId());
+        }
+    }
+
+    private record EscopoEstudanteAlerta(Set<Long> ofertasMatriculadasIds) {
+        boolean pertenceAoEstudante(SessaoAula sessao) {
+            if (sessao == null || sessao.getOfertaDisciplinaId() == null) {
+                return false;
+            }
+            return ofertasMatriculadasIds.contains(sessao.getOfertaDisciplinaId());
         }
     }
 }

@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -65,6 +66,7 @@ public class PublicAgendaController {
     private static final int ANO_MINIMO = 2000;
     private static final int ANO_MAXIMO = 2100;
     private static final Pattern PADRAO_CODIGO_CURSO = Pattern.compile("^[A-Za-z0-9_-]{1,30}$");
+    private static final ZoneId ZONA_BAHIA = ZoneId.of("America/Bahia");
 
     private static final EnumSet<StatusSessaoAulaEnum> STATUS_SESSAO_CANCELADOS = EnumSet.of(
             StatusSessaoAulaEnum.CANCELADA_DOCENTE,
@@ -97,7 +99,7 @@ public class PublicAgendaController {
             @RequestParam(name = "mes", required = false) final Integer mes,
             @RequestParam(name = "cursoCodigo", required = false) final String cursoCodigo) {
 
-        final LocalDate hoje = LocalDate.now();
+        final LocalDate hoje = LocalDate.now(ZONA_BAHIA);
         final int anoEfetivo = (ano != null) ? ano : hoje.getYear();
         final int mesEfetivo = (mes != null) ? mes : hoje.getMonthValue();
 
@@ -165,11 +167,12 @@ public class PublicAgendaController {
 
         final List<PublicAgendaEventoDto> eventosPublicos = new ArrayList<>();
 
-        // Camada 1: Marcos do calendário acadêmico base institucional (feriados, recessos, sábados letivos, eventos)
+        // Camada 1: Marcos do calendário acadêmico base institucional (ocultando datas anteriores a hoje)
         final List<PublicAgendaEventoDto> marcosCalendario = diaCalendarioBaseRepository.findAll().stream()
                 .filter(dia -> dia.getDataReferencia() != null
                         && !dia.getDataReferencia().isBefore(dataInicio)
-                        && !dia.getDataReferencia().isAfter(dataFim))
+                        && !dia.getDataReferencia().isAfter(dataFim)
+                        && !dia.getDataReferencia().isBefore(hoje))
                 .filter(dia -> dia.getTipoDia() != TipoDiaCalendarioEnum.LETIVO
                         || (dia.getTitulo() != null && !dia.getTitulo().isBlank()))
                 .filter(dia -> modalidadeFiltradaId == null
@@ -179,9 +182,10 @@ public class PublicAgendaController {
         eventosPublicos.addAll(marcosCalendario);
 
         // Camada 1 (GERAL_CAMPUS) e Camada 2B (GERAL_CURSO + provas/impactos propagados da Camada 3)
-        final List<PublicAgendaEventoDto> eventosAcademicosPublicos = eventoAcademicoRepository
+        final List<EventoAcademico> eventosAcademicosEntidades = eventoAcademicoRepository
                 .findByDataEventoBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
                 .filter(evento -> evento.getExcluidoEm() == null)
+                .filter(evento -> evento.getDataEvento() != null && !evento.getDataEvento().isBefore(hoje))
                 .filter(evento -> evento.getStatus() != StatusEventoAcademicoEnum.CANCELADO)
                 .filter(evento -> evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS
                         || evento.getCamada() == CamadaEventoEnum.GERAL_CURSO
@@ -189,42 +193,56 @@ public class PublicAgendaController {
                 .filter(evento -> evento.getCursoId() == null
                         || cursosAtivosPorId.containsKey(evento.getCursoId()))
                 .filter(evento -> pertenceAoFiltroCursoEvento(evento, cursoFiltradoId))
-                .map(evento -> mapearEventoAcademicoParaDto(evento, cursosAtivosPorId, faixasCodigoPorId))
                 .toList();
-        eventosPublicos.addAll(eventosAcademicosPublicos);
 
-        // Camada 2A: Sessões diárias de aula (não excluídas, não canceladas, zero dados de docente/estudante)
+        // Camada 2A: Sessões diárias de aula (não excluídas, não canceladas, não passadas)
         final List<SessaoAula> sessoesPublicas = sessaoAulaRepository
                 .findByDataAulaBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
                 .filter(sessao -> sessao.getExcluidoEm() == null)
+                .filter(sessao -> sessao.getDataAula() != null && !sessao.getDataAula().isBefore(hoje))
                 .filter(sessao -> sessao.getStatus() != null && !STATUS_SESSAO_CANCELADOS.contains(sessao.getStatus()))
                 .filter(sessao -> sessao.getCursoId() != null && cursosAtivosPorId.containsKey(sessao.getCursoId()))
                 .filter(sessao -> cursoFiltradoId == null || cursoFiltradoId.equals(sessao.getCursoId()))
                 .toList();
 
+        final Set<Long> ofertaIds = new java.util.HashSet<>();
+        eventosAcademicosEntidades.stream()
+                .map(EventoAcademico::getOfertaDisciplinaId)
+                .filter(Objects::nonNull)
+                .forEach(ofertaIds::add);
+        sessoesPublicas.stream()
+                .map(SessaoAula::getOfertaDisciplinaId)
+                .filter(Objects::nonNull)
+                .forEach(ofertaIds::add);
+
+        final Map<Long, OfertaDisciplina> ofertasPorId = ofertaIds.isEmpty()
+                ? Map.of()
+                : ofertaDisciplinaRepository.findAllById(ofertaIds).stream()
+                        .filter(oferta -> oferta.getId() != null)
+                        .collect(Collectors.toMap(OfertaDisciplina::getId, Function.identity(), (a, b) -> a));
+
+        final Set<Long> disciplinaIds = ofertasPorId.values().stream()
+                .map(OfertaDisciplina::getDisciplinaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        final Map<Long, Disciplina> disciplinasPorId = disciplinaIds.isEmpty()
+                ? Map.of()
+                : disciplinaRepository.findAllById(disciplinaIds).stream()
+                        .filter(disciplina -> disciplina.getId() != null)
+                        .collect(Collectors.toMap(Disciplina::getId, Function.identity(), (a, b) -> a));
+
+        final List<PublicAgendaEventoDto> eventosAcademicosPublicos = eventosAcademicosEntidades.stream()
+                .map(evento -> mapearEventoAcademicoParaDto(
+                        evento,
+                        cursosAtivosPorId,
+                        faixasCodigoPorId,
+                        ofertasPorId,
+                        disciplinasPorId))
+                .toList();
+        eventosPublicos.addAll(eventosAcademicosPublicos);
+
         if (!sessoesPublicas.isEmpty()) {
-            final Set<Long> ofertaIds = sessoesPublicas.stream()
-                    .map(SessaoAula::getOfertaDisciplinaId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-
-            final Map<Long, OfertaDisciplina> ofertasPorId = ofertaIds.isEmpty()
-                    ? Map.of()
-                    : ofertaDisciplinaRepository.findAllById(ofertaIds).stream()
-                            .filter(oferta -> oferta.getId() != null)
-                            .collect(Collectors.toMap(OfertaDisciplina::getId, Function.identity(), (a, b) -> a));
-
-            final Set<Long> disciplinaIds = ofertasPorId.values().stream()
-                    .map(OfertaDisciplina::getDisciplinaId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-
-            final Map<Long, Disciplina> disciplinasPorId = disciplinaIds.isEmpty()
-                    ? Map.of()
-                    : disciplinaRepository.findAllById(disciplinaIds).stream()
-                            .filter(disciplina -> disciplina.getId() != null)
-                            .collect(Collectors.toMap(Disciplina::getId, Function.identity(), (a, b) -> a));
-
             final List<PublicAgendaEventoDto> sessoesDto = sessoesPublicas.stream()
                     .map(sessao -> mapearSessaoAulaParaDto(
                             sessao,
@@ -333,7 +351,9 @@ public class PublicAgendaController {
     private PublicAgendaEventoDto mapearEventoAcademicoParaDto(
             final EventoAcademico evento,
             final Map<Long, Curso> cursosAtivosPorId,
-            final Map<Long, String> faixasCodigoPorId) {
+            final Map<Long, String> faixasCodigoPorId,
+            final Map<Long, OfertaDisciplina> ofertasPorId,
+            final Map<Long, Disciplina> disciplinasPorId) {
         final Curso curso = (evento.getCursoId() != null) ? cursosAtivosPorId.get(evento.getCursoId()) : null;
         final String cursoSigla = extrairCodigoPublicoCurso(curso);
         final String camadaPublica = (evento.getCamada() == CamadaEventoEnum.GERAL_CAMPUS)
@@ -345,6 +365,16 @@ public class PublicAgendaController {
         final boolean ehEventoDa = evento.getTipoEvento() == TipoEventoAcademicoEnum.EVENTO_ESTUDANTIL;
         final boolean ehDaConjunto = ehEventoDa && evento.getCursoId() == null;
         final String escopoDa = ehEventoDa ? (ehDaConjunto ? "CONJUNTO" : "CURSO") : null;
+        final OfertaDisciplina oferta = (evento.getOfertaDisciplinaId() != null)
+                ? ofertasPorId.get(evento.getOfertaDisciplinaId())
+                : null;
+        final Disciplina disciplina = (oferta != null && oferta.getDisciplinaId() != null)
+                ? disciplinasPorId.get(oferta.getDisciplinaId())
+                : null;
+        final String disciplinaCodigo = extrairCodigoDisciplina(disciplina, oferta);
+        final String disciplinaNome = (disciplina != null && disciplina.getNome() != null)
+                ? disciplina.getNome().trim()
+                : null;
 
         return new PublicAgendaEventoDto(
                 "evento-" + evento.getId(),
@@ -359,7 +389,9 @@ public class PublicAgendaController {
                 faixaCodigo,
                 ehEventoDa,
                 ehDaConjunto,
-                escopoDa
+                escopoDa,
+                disciplinaCodigo,
+                disciplinaNome
         );
     }
 
@@ -382,6 +414,10 @@ public class PublicAgendaController {
         final String faixaCodigo = (sessao.getFaixaHorarioId() != null)
                 ? faixasCodigoPorId.get(sessao.getFaixaHorarioId())
                 : null;
+        final String disciplinaCodigo = extrairCodigoDisciplina(disciplina, oferta);
+        final String disciplinaNome = (disciplina != null && disciplina.getNome() != null)
+                ? disciplina.getNome().trim()
+                : null;
 
         return new PublicAgendaEventoDto(
                 "sessao-" + sessao.getId(),
@@ -396,8 +432,25 @@ public class PublicAgendaController {
                 faixaCodigo,
                 Boolean.FALSE,
                 Boolean.FALSE,
-                null
+                null,
+                disciplinaCodigo,
+                disciplinaNome
         );
+    }
+
+    private String extrairCodigoDisciplina(final Disciplina disciplina, final OfertaDisciplina oferta) {
+        if (disciplina != null) {
+            if (disciplina.getCodigo() != null && !disciplina.getCodigo().isBlank()) {
+                return disciplina.getCodigo().trim().toUpperCase(Locale.ROOT);
+            }
+            if (disciplina.getSigla() != null && !disciplina.getSigla().isBlank()) {
+                return disciplina.getSigla().trim().toUpperCase(Locale.ROOT);
+            }
+        }
+        if (oferta != null && oferta.getCodigoOferta() != null && !oferta.getCodigoOferta().isBlank()) {
+            return oferta.getCodigoOferta().trim().toUpperCase(Locale.ROOT);
+        }
+        return null;
     }
 
     private String formatarTituloDisciplina(final Disciplina disciplina) {

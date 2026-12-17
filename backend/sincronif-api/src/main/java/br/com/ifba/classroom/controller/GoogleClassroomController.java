@@ -60,10 +60,11 @@ public class GoogleClassroomController {
     )
     public ResponseEntity<GoogleClassroomSincronizarResponseDto> sincronizar(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
-            @RequestBody @Valid GoogleClassroomSincronizarRequestDto dto) {
+            @RequestBody(required = false) @Valid GoogleClassroomSincronizarRequestDto dto) {
         Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
+        String accessToken = dto != null ? dto.getAccessToken() : null;
         GoogleClassroomIService.ResultadoSincronizacao resultado =
-                googleClassroomService.sincronizar(usuarioAutenticadoId, dto.getAccessToken());
+                googleClassroomService.sincronizar(usuarioAutenticadoId, accessToken);
 
         List<ClassroomTurmaGetResponseDto> turmasDto = mapearTurmasDto(resultado.turmas());
         List<ClassroomAtividadeGetResponseDto> atividadesDto = mapearAtividadesDto(

@@ -30,7 +30,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -215,6 +222,36 @@ class EventoAcademicoServiceTest {
 
         assertNotNull(existente.getExcluidoEm());
         verify(eventoAcademicoRepository).save(existente);
+    }
+
+    @Test
+    @DisplayName("findAll oculta eventos com data anterior a hoje (America/Bahia) e preserva eventos de hoje e futuros")
+    void deveOcultarEventosPassadosNaListagemFindAll() {
+        final Long usuarioId = 40L;
+        AuthContextHolder.setUsuarioId(usuarioId);
+
+        final Usuario admin = criarUsuario(usuarioId, PapelUsuarioEnum.SUPER_ADMIN);
+        final LocalDate hojeBahia = LocalDate.now(ZoneId.of("America/Bahia"));
+
+        final EventoAcademico passado = criarEventoDa(1L, "Evento Passado");
+        passado.setId(701L);
+        passado.setDataEvento(hojeBahia.minusDays(1));
+
+        final EventoAcademico hoje = criarEventoDa(1L, "Evento Hoje");
+        hoje.setId(702L);
+        hoje.setDataEvento(hojeBahia);
+
+        final EventoAcademico futuro = criarEventoDa(1L, "Evento Futuro");
+        futuro.setId(703L);
+        futuro.setDataEvento(hojeBahia.plusDays(3));
+
+        when(usuarioRepository.findById(usuarioId)).thenReturn(Optional.of(admin));
+        when(eventoAcademicoRepository.findByExcluidoEmIsNull(Pageable.unpaged()))
+                .thenReturn(new PageImpl<>(List.of(passado, hoje, futuro)));
+
+        final Page<EventoAcademico> pagina = eventoAcademicoService.findAll(PageRequest.of(0, 20));
+        assertEquals(2, pagina.getTotalElements());
+        assertEquals(List.of(702L, 703L), pagina.getContent().stream().map(EventoAcademico::getId).toList());
     }
 
     private Usuario criarUsuario(final Long id, final PapelUsuarioEnum papel) {
