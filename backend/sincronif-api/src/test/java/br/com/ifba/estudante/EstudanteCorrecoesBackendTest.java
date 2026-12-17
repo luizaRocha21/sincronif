@@ -72,6 +72,7 @@ import org.springframework.data.domain.Pageable;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -556,7 +557,7 @@ class EstudanteCorrecoesBackendTest {
         when(classroomAtividadeRepository.save(any(ClassroomAtividade.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
         when(classroomAtividadeRepository.contarPorTurmaEStatus(42L, GoogleClassroomWebClient.STATUS_PENDENTE))
-                .thenReturn(List.of(new Object[]{901L, 1L}));
+                .thenReturn(Collections.<Object[]>singletonList(new Object[]{901L, 1L}));
         when(classroomAtividadeRepository.listarPorUsuarioOrdenadas(42L)).thenReturn(List.of());
 
         GoogleClassroomService service = new GoogleClassroomService(
