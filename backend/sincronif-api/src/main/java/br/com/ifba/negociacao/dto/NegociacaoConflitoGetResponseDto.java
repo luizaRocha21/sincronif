@@ -8,9 +8,11 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 /**
- * DTO de resposta para consultas de NegociacaoConflito.
+ * DTO de resposta para consultas de NegociacaoConflito, preservando todos os campos
+ * originais em snake_case e incluindo metadados enriquecidos da mediação professor-professor.
  *
  * @author Equipe SincronIF
  */
@@ -60,4 +62,69 @@ public class NegociacaoConflitoGetResponseDto {
 
     @JsonProperty("atualizado_em")
     private OffsetDateTime atualizadoEm;
+
+    // ==================== Campos enriquecidos de mediação professor-professor ====================
+
+    @JsonProperty("docenteSolicitanteId")
+    private Long docenteSolicitanteId;
+
+    @JsonProperty("solicitanteNome")
+    private String solicitanteNome;
+
+    @JsonProperty("docenteDestinatarioId")
+    private Long docenteDestinatarioId;
+
+    @JsonProperty("destinatarioNome")
+    private String destinatarioNome;
+
+    @JsonProperty("ehSolicitante")
+    private Boolean ehSolicitante;
+
+    @JsonProperty("ehDestinatario")
+    private Boolean ehDestinatario;
+
+    @JsonProperty("podeResponder")
+    private Boolean podeResponder;
+
+    @JsonProperty("tipoSolicitacao")
+    private String tipoSolicitacao;
+
+    @JsonProperty("eventoPrincipalTitulo")
+    private String eventoPrincipalTitulo;
+
+    @JsonProperty("eventoConflitanteTitulo")
+    private String eventoConflitanteTitulo;
+
+    @JsonProperty("ofertaSolicitanteId")
+    private Long ofertaSolicitanteId;
+
+    @JsonProperty("disciplinaOrigemCodigo")
+    private String disciplinaOrigemCodigo;
+
+    @JsonProperty("disciplinaOrigemNome")
+    private String disciplinaOrigemNome;
+
+    @JsonProperty("disciplinaConflitoCodigo")
+    private String disciplinaConflitoCodigo;
+
+    @JsonProperty("disciplinaConflitoNome")
+    private String disciplinaConflitoNome;
+
+    @JsonProperty("qtdAlunosEmComum")
+    private Integer qtdAlunosEmComum;
+
+    @JsonProperty("dataProposta")
+    private LocalDate dataProposta;
+
+    @JsonProperty("faixaHorarioPropostaId")
+    private Long faixaHorarioPropostaId;
+
+    @JsonProperty("faixaHorarioPropostaCodigo")
+    private String faixaHorarioPropostaCodigo;
+
+    @JsonProperty("minutosExtensaoProposto")
+    private Integer minutosExtensaoProposto;
+
+    @JsonProperty("mensagens")
+    private List<MensagemNegociacaoGetResponseDto> mensagens;
 }

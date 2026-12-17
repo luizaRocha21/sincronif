@@ -685,6 +685,95 @@ export function listarCalendarioTurmasDocente({ ano, mes, cursoId } = {}) {
   );
 }
 
+// --- Portal Docente (Marcação Inteligente de Provas e Mediação Professor -> Professor) ---
+export function sugerirMelhoresDiasProva({
+  ofertaDisciplinaId,
+  dataInicio,
+  dataFim,
+  impactaOutrosHorarios = false,
+  minutosExtensaoProva = 0,
+} = {}) {
+  return apiRequest(
+    `/docente/provas/sugestoes${montarQueryString({
+      ofertaDisciplinaId,
+      dataInicio,
+      dataFim,
+      impactaOutrosHorarios: Boolean(impactaOutrosHorarios),
+      minutosExtensaoProva: Number(minutosExtensaoProva) || 0,
+    })}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+export function listarMinhasProvasDocente(ofertaDisciplinaId) {
+  return apiRequest(
+    `/docente/provas${montarQueryString({ ofertaDisciplinaId })}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+export function criarProvaDocente(payload) {
+  return apiRequest("/docente/provas", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function atualizarProvaDocente(id, payload) {
+  return apiRequest(`/docente/provas/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function excluirProvaDocente(id) {
+  return apiRequest(`/docente/provas/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export function listarColegasDocente() {
+  return apiRequest("/docente/colegas", {
+    method: "GET",
+  });
+}
+
+export function listarMediacoesDocente(status) {
+  return apiRequest(
+    `/negociacoes-conflito${montarQueryString({
+      status: status && status !== "TODOS" ? status : undefined,
+    })}`,
+    {
+      method: "GET",
+    }
+  );
+}
+
+export function abrirMediacaoDocente(payload) {
+  return apiRequest("/negociacoes-conflito", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function enviarMensagemMediacao(id, payload) {
+  return apiRequest(`/negociacoes-conflito/${encodeURIComponent(id)}/mensagens`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function responderMediacaoDocente(id, payload) {
+  return apiRequest(`/negociacoes-conflito/${encodeURIComponent(id)}/responder`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
 const api = {
   API_BASE_URL,
   ApiError,
@@ -750,6 +839,16 @@ const api = {
   publicarMaterialOfertaDocente,
   removerMaterialDocente,
   listarCalendarioTurmasDocente,
+  sugerirMelhoresDiasProva,
+  listarMinhasProvasDocente,
+  criarProvaDocente,
+  atualizarProvaDocente,
+  excluirProvaDocente,
+  listarColegasDocente,
+  listarMediacoesDocente,
+  abrirMediacaoDocente,
+  enviarMensagemMediacao,
+  responderMediacaoDocente,
 };
 
 export default api;

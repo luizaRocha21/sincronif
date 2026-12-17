@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, ShieldAlert, X } from "lucide-react";
+import { CheckCircle2, Plus, ShieldAlert, X } from "lucide-react";
 import AuthProvider, { useAuth } from "./components/AuthContext.jsx";
 import AppShell, { validarViewPermitida } from "./components/AppShell.jsx";
 import LandingPage from "./pages/LandingPage.jsx";
@@ -20,6 +20,7 @@ import CalendarioQuatroCamadas from "./components/CalendarioQuatroCamadas.jsx";
 import FormEventoAcademico from "./components/FormEventoAcademico.jsx";
 import BotaoProvaEstendida from "./components/BotaoProvaEstendida.jsx";
 import ModalVisibilidadeCruzada from "./components/ModalVisibilidadeCruzada.jsx";
+import ModalMarcarProvaDocente from "./components/ModalMarcarProvaDocente.jsx";
 import ImportadorCalendarioPdf from "./components/ImportadorCalendarioPdf.jsx";
 import PainelAdminInstitucional from "./components/PainelAdminInstitucional.jsx";
 import ListaUsuarios from "./components/ListaUsuarios.jsx";
@@ -98,6 +99,14 @@ function SincronIfRouter() {
     useState<any>(null);
   const [eventoVisibilidadeCruzada, setEventoVisibilidadeCruzada] =
     useState<any>(null);
+
+  // Estados de Marcação de Provas & Mediação Professor -> Professor
+  const [modalMarcarProvaAberto, setModalMarcarProvaAberto] = useState(false);
+  const [provaEdicaoDocente, setProvaEdicaoDocente] = useState<any>(null);
+  const [negociacaoInicialId, setNegociacaoInicialId] = useState<number | null>(
+    null
+  );
+  const [contextoNovaMediacao, setContextoNovaMediacao] = useState<any>(null);
 
   const possuiMandatoDaAtivo =
     Array.isArray(usuario?.mandatosDaVigentesCursos) &&
@@ -328,9 +337,35 @@ function SincronIfRouter() {
         <CalendarioQuatroCamadas
           key={chaveAtualizacao}
           modoDocente={papelPrincipal === "DOCENTE"}
-          onNovoEvento={handleNovoEventoCalendario}
+          onNovoEvento={
+            papelPrincipal === "DOCENTE" ? undefined : handleNovoEventoCalendario
+          }
           onSelecionarEvento={handleSelecionarEventoCalendario}
           onAbrirVisibilidadeCruzada={handleAbrirVisibilidadeCruzada}
+          onEditarProvaDocente={
+            papelPrincipal === "DOCENTE"
+              ? (prova: any) => {
+                  setProvaEdicaoDocente(prova);
+                  setModalMarcarProvaAberto(true);
+                }
+              : undefined
+          }
+          onExcluirProvaConcluida={
+            papelPrincipal === "DOCENTE"
+              ? () => {
+                  setChaveAtualizacao((anterior) => anterior + 1);
+                  setNotificacaoSucesso("Avaliação excluída com sucesso.");
+                }
+              : undefined
+          }
+          onSolicitarMediacaoDocente={
+            papelPrincipal === "DOCENTE"
+              ? (ctx: any) => {
+                  setContextoNovaMediacao(ctx);
+                  setSubAbaMediacao("mediacao");
+                }
+              : undefined
+          }
         />
 
         <ModalVisibilidadeCruzada
@@ -467,38 +502,88 @@ function SincronIfRouter() {
       {/* DOCENTE: Mediação & Provas */}
       {viewAutorizada === "mediacao-provas" && (
         <div className="space-y-6">
-          <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-1">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-1">
+              <button
+                type="button"
+                onClick={() => setSubAbaMediacao("mediacao")}
+                aria-pressed={subAbaMediacao === "mediacao"}
+                className={`min-h-[38px] whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 ${
+                  subAbaMediacao === "mediacao"
+                    ? "bg-[var(--color-primary)] font-semibold text-[var(--text-on-primary)]"
+                    : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+                }`}
+              >
+                Central de Mediação
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubAbaMediacao("provas")}
+                aria-pressed={subAbaMediacao === "provas"}
+                className={`min-h-[38px] whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 ${
+                  subAbaMediacao === "provas"
+                    ? "bg-[var(--color-primary)] font-semibold text-[var(--text-on-primary)]"
+                    : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+                }`}
+              >
+                Provas &amp; Calendário
+              </button>
+            </div>
+
             <button
               type="button"
-              onClick={() => setSubAbaMediacao("mediacao")}
-              aria-pressed={subAbaMediacao === "mediacao"}
-              className={`min-h-[38px] whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 ${
-                subAbaMediacao === "mediacao"
-                  ? "bg-[var(--color-primary)] font-semibold text-[var(--text-on-primary)]"
-                  : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
-              }`}
+              onClick={() => {
+                setProvaEdicaoDocente(null);
+                setModalMarcarProvaAberto(true);
+              }}
+              className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-[var(--text-on-primary)] text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-[var(--shadow-surface)] transition-colors"
             >
-              Central de Mediação
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubAbaMediacao("provas")}
-              aria-pressed={subAbaMediacao === "provas"}
-              className={`min-h-[38px] whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 ${
-                subAbaMediacao === "provas"
-                  ? "bg-[var(--color-primary)] font-semibold text-[var(--text-on-primary)]"
-                  : "text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
-              }`}
-            >
-              Provas &amp; Calendário
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Marcar Prova</span>
             </button>
           </div>
 
           {subAbaMediacao === "mediacao" ? (
-            <CentralMediacaoDocente />
+            <CentralMediacaoDocente
+              negociacaoInicialId={negociacaoInicialId}
+              contextoNovaMediacao={contextoNovaMediacao}
+              onContextoMediacaoConsumido={() => setContextoNovaMediacao(null)}
+              onMediacaoAlterada={() =>
+                setChaveAtualizacao((anterior) => anterior + 1)
+              }
+            />
           ) : (
             renderizarBlocoCalendarioCompleto()
           )}
+
+          <ModalMarcarProvaDocente
+            aberto={modalMarcarProvaAberto}
+            provaEdicao={provaEdicaoDocente}
+            onFechar={() => {
+              setModalMarcarProvaAberto(false);
+              setProvaEdicaoDocente(null);
+            }}
+            onProvaSalva={(provaSalva: any) => {
+              setChaveAtualizacao((anterior) => anterior + 1);
+              if (!provaSalva?.possuiConflitoDetectado) {
+                setNotificacaoSucesso(
+                  provaEdicaoDocente?.id
+                    ? "Avaliação atualizada com sucesso no calendário."
+                    : "Avaliação marcada com sucesso no calendário."
+                );
+              }
+            }}
+            onAbrirMediacao={(negCriada: any) => {
+              setModalMarcarProvaAberto(false);
+              setProvaEdicaoDocente(null);
+              setChaveAtualizacao((anterior) => anterior + 1);
+              setNegociacaoInicialId(negCriada?.id || null);
+              setSubAbaMediacao("mediacao");
+              setNotificacaoSucesso(
+                "Solicitação de mediação aberta com o colega docente."
+              );
+            }}
+          />
         </div>
       )}
 

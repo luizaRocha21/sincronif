@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Repositório Spring Data JPA para a entidade {@link NegociacaoConflito} (padrão PRG04).
@@ -22,6 +23,9 @@ public interface NegociacaoConflitoRepository extends JpaRepository<NegociacaoCo
     Page<NegociacaoConflito> findByEventoPrincipalId(Long eventoPrincipalId, Pageable pageable);
 
     Page<NegociacaoConflito> findByStatus(StatusNegociacaoConflitoEnum status, Pageable pageable);
+
+    List<NegociacaoConflito> findByIniciadaPorUsuarioIdOrMediadorUsuarioIdOrderByAtualizadoEmDesc(
+            Long iniciadaPorUsuarioId, Long mediadorUsuarioId);
 
     boolean existsByEventoPrincipalIdAndStatusIn(
             Long eventoPrincipalId, Collection<StatusNegociacaoConflitoEnum> statuses);

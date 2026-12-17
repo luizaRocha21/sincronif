@@ -9,6 +9,8 @@ import {
   Clock,
   Loader2,
   MessageSquare,
+  MessageSquarePlus,
+  Plus,
   RefreshCw,
   Send,
   Sparkles,
@@ -16,8 +18,15 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { useAuth } from "./AuthContext.jsx";
+import ConfirmDeleteModal from "./ConfirmDeleteModal.jsx";
+import ModalNovaMediacaoDocente from "./ModalNovaMediacaoDocente.jsx";
 import {
+  enviarMensagemMediacao,
+  listarFaixasHorario,
+  listarMediacoesDocente,
   obterTokenAutenticacao,
+  responderMediacaoDocente,
   sanitizarMensagemErro,
   verificarSessaoExpiradaResposta,
 } from "../services/api.js";
@@ -32,7 +41,7 @@ const BADGES_NEGOCIACAO = {
     classe: "bg-[var(--color-warning-soft)] text-[var(--text-primary)] border-[var(--color-warning)]",
   },
   EM_DIALOGO: {
-    texto: "Em diálogo",
+    texto: "Em negociação",
     classe: "bg-[var(--bg-surface-muted)] text-[var(--text-primary)] border-[var(--border-strong)]",
   },
   ESCALADA_COORDENACAO: {
@@ -40,17 +49,24 @@ const BADGES_NEGOCIACAO = {
     classe: "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]",
   },
   ACORDO_ESTABELECIDO: {
-    texto: "Acordo estabelecido",
+    texto: "Aceita",
     classe: "bg-[var(--color-success-soft)] text-[var(--text-primary)] border-[var(--color-success)]",
   },
   RESOLVIDA: {
-    texto: "Resolvida",
+    texto: "Aceita",
     classe: "bg-[var(--color-success-soft)] text-[var(--text-primary)] border-[var(--color-success)]",
   },
   ENCERRADA_SEM_ACORDO: {
-    texto: "Encerrada sem acordo",
-    classe: "bg-[var(--bg-surface-muted)] text-[var(--text-muted)] border-[var(--border-subtle)]",
+    texto: "Recusada",
+    classe: "bg-[var(--color-danger-soft)] text-[var(--text-primary)] border-[var(--color-danger)]",
   },
+};
+
+const ROTULOS_TIPO_SOLICITACAO = {
+  REMARCAR_PROVA: "Remarcar prova",
+  EXTENSAO_HORARIO: "Extensão de horário",
+  CONFLITO_MESMO_DIA: "Conflito no mesmo dia",
+  ACORDO_LIBERACAO: "Acordo de liberação",
 };
 
 const BADGES_FLUXO = {
@@ -235,14 +251,65 @@ function formatarDataHoraBr(valorIso) {
   }
 }
 
+function obterNomeColegaMediacao(neg) {
+  if (!neg) {
+    return "Docente";
+  }
+  if (neg.ehSolicitante) {
+    return neg.destinatarioNome || "Docente destinatário";
+  }
+  if (neg.ehDestinatario) {
+    return neg.solicitanteNome || "Docente solicitante";
+  }
+  return neg.destinatarioNome || neg.solicitanteNome || `Negociação #${neg.id}`;
+}
+
+function obterDisciplinasMediacao(neg) {
+  const origem = String(neg?.disciplinaOrigemCodigo || "").trim();
+  const conflito = String(neg?.disciplinaConflitoCodigo || "").trim();
+  if (origem && conflito && origem !== conflito) {
+    return `${origem} ↔ ${conflito}`;
+  }
+  return origem || conflito || "";
+}
+
+function resolverConfigBadgeNegociacao(neg) {
+  const status = neg?.status;
+  if (status === "ENCERRADA_SEM_ACORDO") {
+    const msgs = Array.isArray(neg?.mensagens) ? neg.mensagens : [];
+    const ultima = msgs[msgs.length - 1];
+    if (ultima && /cancelad[oa]/i.test(String(ultima.conteudo || ""))) {
+      return {
+        texto: "Cancelada",
+        classe:
+          "bg-[var(--bg-surface-muted)] text-[var(--text-muted)] border-[var(--border-subtle)]",
+      };
+    }
+  }
+  return (
+    BADGES_NEGOCIACAO[status] || {
+      texto: "Em andamento",
+      classe:
+        "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
+    }
+  );
+}
+
 /**
  * Central de Mediação Docente com duas abas:
- * 1. "Negociações de Conflito": lista threads contextualizadas, exibe histórico de mensagens,
- *    envia contrapropostas e conclui transacionalmente a negociação atualizando eventos.
+ * 1. "Negociações de Conflito": lista threads contextualizadas professor -> professor, exibe histórico
+ *    de mensagens, envia contrapropostas de data/faixa e permite Aceitar / Recusar / Cancelar acordo.
  * 2. "Reposições & Acordos": calcula ranking VERDE/AMARELO de slots para reposição,
  *    permite abrir solicitação nível AMARELO e aceitar/recusar acordos de liberação.
  */
-export default function CentralMediacaoDocente({ token = null }) {
+export default function CentralMediacaoDocente({
+  token = null,
+  negociacaoInicialId,
+  contextoNovaMediacao,
+  onContextoMediacaoConsumido,
+  onMediacaoAlterada,
+}) {
+  const { usuario } = useAuth();
   const [abaInterna, setAbaInterna] = useState("NEGOCIACOES");
 
   // --- Estado Aba 1: Negociações de Conflito ---
@@ -250,19 +317,29 @@ export default function CentralMediacaoDocente({ token = null }) {
   const [filtroStatusNegociacao, setFiltroStatusNegociacao] = useState("TODOS");
   const [negociacaoSelecionadaId, setNegociacaoSelecionadaId] = useState(null);
   const [mensagens, setMensagens] = useState([]);
+  const [faixasHorarias, setFaixasHorarias] = useState([]);
   const [carregandoNegociacoes, setCarregandoNegociacoes] = useState(true);
   const [carregandoMensagens, setCarregandoMensagens] = useState(false);
   const [erroNegociacoes, setErroNegociacoes] = useState("");
   const [avisoNegociacoes, setAvisoNegociacoes] = useState("");
 
-  // Form nova mensagem
+  // Modal + Nova Mediação
+  const [modalNovaMediacaoAberto, setModalNovaMediacaoAberto] = useState(false);
+  const [contextoModalMediacao, setContextoModalMediacao] = useState(null);
+
+  // Modal de confirmação de cancelamento
+  const [modalCancelarMediacaoAberto, setModalCancelarMediacaoAberto] = useState(false);
+  const [respondendoDecisao, setRespondendoDecisao] = useState("");
+
+  // Form nova mensagem / contraproposta
   const [conteudoMensagem, setConteudoMensagem] = useState("");
   const [dataPropostaAlternativa, setDataPropostaAlternativa] = useState("");
+  const [faixaHorarioPropostaId, setFaixaHorarioPropostaId] = useState("");
   const [ehPropostaOficial, setEhPropostaOficial] = useState(false);
   const [errosCamposMensagem, setErrosCamposMensagem] = useState({});
   const [enviandoMensagem, setEnviandoMensagem] = useState(false);
 
-  // Form concluir negociação
+  // Form concluir negociação (legado admin/coordenação se necessário)
   const [mostrarConclusao, setMostrarConclusao] = useState(false);
   const [statusFinalNegociacao, setStatusFinalNegociacao] = useState(
     "ACORDO_ESTABELECIDO"
@@ -321,41 +398,67 @@ export default function CentralMediacaoDocente({ token = null }) {
       });
   }, [hojeIso, sessoesOrigem]);
 
+  const faixasNoturnasOrdenadas = useMemo(() => {
+    const noturnas = new Set(["N12", "N34", "N56"]);
+    return faixasHorarias
+      .filter((f) => f?.ativa !== false && (f?.quantidadeTempos ?? 2) <= 2)
+      .sort((a, b) => {
+        const pA = noturnas.has(String(a.codigoSuap || a.codigo || "").toUpperCase())
+          ? 0
+          : 1;
+        const pB = noturnas.has(String(b.codigoSuap || b.codigo || "").toUpperCase())
+          ? 0
+          : 1;
+        if (pA !== pB) {
+          return pA - pB;
+        }
+        return Number(a.ordem ?? 99) - Number(b.ordem ?? 99);
+      });
+  }, [faixasHorarias]);
+
+  const negociacoesVisiveis = useMemo(() => {
+    if (filtroStatusNegociacao === "ACEITAS") {
+      return negociacoes.filter(
+        (n) =>
+          n.status === "ACORDO_ESTABELECIDO" || n.status === "RESOLVIDA"
+      );
+    }
+    return negociacoes;
+  }, [filtroStatusNegociacao, negociacoes]);
+
   const negociacaoSelecionada = useMemo(() => {
     return (
-      negociacoes.find((item) => item.id === negociacaoSelecionadaId) || null
+      negociacoesVisiveis.find((item) => item.id === negociacaoSelecionadaId) ||
+      null
     );
-  }, [negociacaoSelecionadaId, negociacoes]);
+  }, [negociacaoSelecionadaId, negociacoesVisiveis]);
 
   const carregarNegociacoes = useCallback(async () => {
     setCarregandoNegociacoes(true);
     setErroNegociacoes("");
     try {
-      const qsStatus =
-        filtroStatusNegociacao !== "TODOS"
-          ? `&status=${encodeURIComponent(filtroStatusNegociacao)}`
-          : "";
-      const resposta = await fetch(
-        `${API_BASE_URL}/negociacoes-conflito/findall?size=50${qsStatus}`,
-        {
-          method: "GET",
-          headers: montarHeaders(token, false),
-        }
-      );
-      const data = await resposta.json().catch(() => null);
-      if (!resposta.ok) {
-        verificarSessaoExpiradaResposta(resposta);
-        throw new Error(
-          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
-        );
-      }
-      const lista = Array.isArray(data?.content) ? data.content : [];
-      setNegociacoes(lista);
+      const statusParam =
+        filtroStatusNegociacao !== "TODOS" && filtroStatusNegociacao !== "ACEITAS"
+          ? filtroStatusNegociacao
+          : undefined;
+      const lista = await listarMediacoesDocente(statusParam);
+      const listaSegura = Array.isArray(lista)
+        ? lista
+        : Array.isArray(lista?.content)
+        ? lista.content
+        : [];
+      setNegociacoes(listaSegura);
+      const filtradas =
+        filtroStatusNegociacao === "ACEITAS"
+          ? listaSegura.filter(
+              (n) => n.status === "ACORDO_ESTABELECIDO" || n.status === "RESOLVIDA"
+            )
+          : listaSegura;
       setNegociacaoSelecionadaId((atual) => {
-        if (atual && lista.some((n) => n.id === atual)) {
+        if (atual && filtradas.some((n) => n.id === atual)) {
           return atual;
         }
-        return lista.length > 0 ? lista[0].id : null;
+        return filtradas.length > 0 ? filtradas[0].id : null;
       });
     } catch (erro) {
       setErroNegociacoes(
@@ -366,7 +469,40 @@ export default function CentralMediacaoDocente({ token = null }) {
     } finally {
       setCarregandoNegociacoes(false);
     }
-  }, [filtroStatusNegociacao, token]);
+  }, [filtroStatusNegociacao]);
+
+  useEffect(() => {
+    listarFaixasHorario({ size: 50 })
+      .then((res) => {
+        const lista = Array.isArray(res?.content)
+          ? res.content
+          : Array.isArray(res)
+          ? res
+          : [];
+        setFaixasHorarias(lista);
+      })
+      .catch(() => setFaixasHorarias([]));
+  }, []);
+
+  useEffect(() => {
+    if (negociacaoInicialId) {
+      setAbaInterna("NEGOCIACOES");
+      setFiltroStatusNegociacao("TODOS");
+      setNegociacaoSelecionadaId(negociacaoInicialId);
+      carregarNegociacoes();
+    }
+  }, [negociacaoInicialId, carregarNegociacoes]);
+
+  useEffect(() => {
+    if (contextoNovaMediacao) {
+      setAbaInterna("NEGOCIACOES");
+      setContextoModalMediacao(contextoNovaMediacao);
+      setModalNovaMediacaoAberto(true);
+      if (onContextoMediacaoConsumido) {
+        onContextoMediacaoConsumido();
+      }
+    }
+  }, [contextoNovaMediacao, onContextoMediacaoConsumido]);
 
   const carregarMensagensThread = useCallback(
     async (negociacaoId) => {
@@ -525,43 +661,28 @@ export default function CentralMediacaoDocente({ token = null }) {
 
     setEnviandoMensagem(true);
     try {
-      const resposta = await fetch(
-        `${API_BASE_URL}/negociacoes-conflito/${encodeURIComponent(
-          negociacaoSelecionada.id
-        )}/mensagens`,
-        {
-          method: "POST",
-          headers: montarHeaders(token, true),
-          body: JSON.stringify({
-            conteudo: conteudoMensagem.trim(),
-            data_proposta_alternativa: dataPropostaAlternativa || null,
-            eh_proposta_oficial: Boolean(ehPropostaOficial),
-          }),
-        }
-      );
-      const data = await resposta.json().catch(() => null);
-      if (resposta.status === 400) {
-        if (data?.fields) {
-          setErrosCamposMensagem(data.fields);
-        }
-        throw new Error(
-          data?.error || data?.message || "Revise os dados da mensagem."
-        );
-      }
-      if (!resposta.ok) {
-        verificarSessaoExpiradaResposta(resposta);
-        throw new Error(
-          sanitizarMensagemErro(data?.error || data?.message, resposta.status)
-        );
-      }
+      const novaMensagem = await enviarMensagemMediacao(negociacaoSelecionada.id, {
+        conteudo: conteudoMensagem.trim(),
+        data_proposta_alternativa: dataPropostaAlternativa || null,
+        faixaHorarioPropostaId: faixaHorarioPropostaId
+          ? Number(faixaHorarioPropostaId)
+          : null,
+        eh_proposta_oficial: Boolean(
+          ehPropostaOficial || dataPropostaAlternativa || faixaHorarioPropostaId
+        ),
+      });
 
-      setMensagens((anterior) => [...anterior, data]);
+      setMensagens((anterior) => [...anterior, novaMensagem]);
       setConteudoMensagem("");
       setDataPropostaAlternativa("");
+      setFaixaHorarioPropostaId("");
       setEhPropostaOficial(false);
-      setAvisoNegociacoes("Mensagem enviada na negociação.");
-      carregarNegociacoes();
+      setAvisoNegociacoes("Mensagem / contraproposta enviada na negociação.");
+      await carregarNegociacoes();
     } catch (erro) {
+      if (erro?.status === 400 && erro?.fields) {
+        setErrosCamposMensagem(erro.fields);
+      }
       setErroNegociacoes(
         sanitizarMensagemErro(
           erro?.message || "Não foi possível enviar a mensagem na negociação."
@@ -569,6 +690,62 @@ export default function CentralMediacaoDocente({ token = null }) {
       );
     } finally {
       setEnviandoMensagem(false);
+    }
+  }
+
+  async function handleResponderMediacao(decisao) {
+    if (!negociacaoSelecionada) {
+      return;
+    }
+    setRespondendoDecisao(decisao);
+    setErroNegociacoes("");
+    setAvisoNegociacoes("");
+    try {
+      await responderMediacaoDocente(negociacaoSelecionada.id, { decisao });
+      setModalCancelarMediacaoAberto(false);
+
+      if (decisao === "ACEITAR") {
+        setAvisoNegociacoes(
+          "Acordo aceito! O calendário acadêmico foi atualizado automaticamente."
+        );
+        if (onMediacaoAlterada) {
+          onMediacaoAlterada();
+        }
+      } else if (decisao === "RECUSAR") {
+        setAvisoNegociacoes("Solicitação de mediação recusada.");
+      } else {
+        setAvisoNegociacoes("Solicitação de mediação cancelada.");
+      }
+
+      await carregarNegociacoes();
+      await carregarMensagensThread(negociacaoSelecionada.id);
+    } catch (erro) {
+      setErroNegociacoes(
+        sanitizarMensagemErro(
+          erro?.message || "Não foi possível registrar a resposta da mediação."
+        )
+      );
+    } finally {
+      setRespondendoDecisao("");
+    }
+  }
+
+  async function handleMediacaoCriadaPeloModal(criada) {
+    setModalNovaMediacaoAberto(false);
+    setContextoModalMediacao(null);
+    setFiltroStatusNegociacao("TODOS");
+    setAvisoNegociacoes(
+      `Mediação aberta com ${
+        criada?.destinatarioNome || "o colega docente"
+      }.`
+    );
+    await carregarNegociacoes();
+    if (criada?.id) {
+      setNegociacaoSelecionadaId(criada.id);
+      await carregarMensagensThread(criada.id);
+    }
+    if (onMediacaoAlterada) {
+      onMediacaoAlterada();
     }
   }
 
@@ -862,28 +1039,41 @@ export default function CentralMediacaoDocente({ token = null }) {
               >
                 <option value="TODOS">Todos os status</option>
                 <option value="ABERTA">Abertas</option>
-                <option value="EM_DIALOGO">Em diálogo</option>
+                <option value="EM_DIALOGO">Em negociação</option>
+                <option value="ACEITAS">Aceitas</option>
+                <option value="ENCERRADA_SEM_ACORDO">Recusadas / Canceladas</option>
                 <option value="ESCALADA_COORDENACAO">Escaladas à coordenação</option>
-                <option value="ACORDO_ESTABELECIDO">Acordo estabelecido</option>
-                <option value="RESOLVIDA">Resolvidas</option>
-                <option value="ENCERRADA_SEM_ACORDO">Encerradas sem acordo</option>
               </select>
             </div>
 
-            <button
-              type="button"
-              onClick={carregarNegociacoes}
-              disabled={carregandoNegociacoes}
-              className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${
-                  carregandoNegociacoes ? "animate-spin" : ""
-                }`}
-                aria-hidden="true"
-              />
-              <span>Atualizar negociações</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={carregarNegociacoes}
+                disabled={carregandoNegociacoes}
+                className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${
+                    carregandoNegociacoes ? "animate-spin" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>Atualizar negociações</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setContextoModalMediacao(null);
+                  setModalNovaMediacaoAberto(true);
+                }}
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-[var(--text-on-primary)] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Nova Mediação</span>
+              </button>
+            </div>
           </div>
 
           {avisoNegociacoes && (
@@ -910,51 +1100,104 @@ export default function CentralMediacaoDocente({ token = null }) {
             {/* Lista lateral de negociações */}
             <div className="lg:col-span-5 border border-[var(--border-subtle)] rounded-xl overflow-hidden bg-[var(--bg-surface)]">
               <div className="px-4 py-3 bg-[var(--bg-surface-muted)] border-b border-[var(--border-subtle)] flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
-                <span>Negociações de conflito</span>
-                <span className="font-mono tabular-nums">{negociacoes.length}</span>
+                <span>Negociações de conflito ({negociacoesVisiveis.length})</span>
+                <span className="font-mono tabular-nums">{negociacoesVisiveis.length}</span>
               </div>
 
               {carregandoNegociacoes ? (
                 <div className="p-4 space-y-3 animate-pulse">
                   {[1, 2, 3].map((idx) => (
-                    <div key={idx} className="h-16 bg-[var(--bg-surface-muted)] rounded-lg" />
+                    <div key={idx} className="h-20 bg-[var(--bg-surface-muted)] rounded-lg" />
                   ))}
                 </div>
-              ) : negociacoes.length === 0 ? (
-                <div className="p-6 text-center text-sm text-[var(--text-muted)]">
-                  Nenhuma negociação de conflito encontrada para o filtro atual.
+              ) : negociacoesVisiveis.length === 0 ? (
+                <div className="p-6 text-center space-y-3">
+                  <p className="text-sm text-[var(--text-muted)]">
+                    Nenhuma negociação de conflito encontrada para o filtro atual.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextoModalMediacao(null);
+                      setModalNovaMediacaoAberto(true);
+                    }}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-[var(--color-primary)] bg-[var(--color-sage-soft)] hover:bg-[var(--bg-surface-hover)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <MessageSquarePlus className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+                    <span>Iniciar mediação com colega</span>
+                  </button>
                 </div>
               ) : (
-                <ul className="divide-y divide-[var(--border-subtle)] max-h-[540px] overflow-y-auto">
-                  {negociacoes.map((neg) => {
+                <ul className="divide-y divide-[var(--border-subtle)] max-h-[580px] overflow-y-auto">
+                  {negociacoesVisiveis.map((neg) => {
                     const selecionada = neg.id === negociacaoSelecionadaId;
+                    const colegaNome = obterNomeColegaMediacao(neg);
+                    const disciplinasTexto = obterDisciplinasMediacao(neg);
+                    const tipoTexto =
+                      ROTULOS_TIPO_SOLICITACAO[neg.tipoSolicitacao] ||
+                      "Alinhamento docente";
+                    const cfgBadge = resolverConfigBadgeNegociacao(neg);
+                    const dataPropostaEfetiva =
+                      neg.dataProposta || neg.nova_data_proposta;
+
                     return (
                       <li key={neg.id}>
                         <button
                           type="button"
                           onClick={() => handleSelecionarNegociacao(neg.id)}
-                          className={`w-full p-4 text-left transition-colors cursor-pointer space-y-1.5 ${
+                          className={`w-full p-4 text-left transition-colors cursor-pointer space-y-2 ${
                             selecionada
                               ? "bg-[var(--color-sage-soft)]"
                               : "bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)]"
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-mono tabular-nums font-semibold text-[var(--text-secondary)]">
-                              Negociação #{neg.id}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                                {colegaNome}
+                              </p>
+                              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                                {neg.ehSolicitante
+                                  ? "Enviada por você"
+                                  : "Recebida de colega"}{" "}
+                                · {tipoTexto}
+                              </p>
+                            </div>
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap shrink-0 ${cfgBadge.classe}`}
+                            >
+                              {cfgBadge.texto}
                             </span>
-                            {renderizarBadge(BADGES_NEGOCIACAO, neg.status)}
                           </div>
-                          <p className="text-sm font-medium text-[var(--text-primary)] line-clamp-2">
+
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            {disciplinasTexto && (
+                              <span className="px-2 py-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] font-mono font-semibold text-[var(--text-primary)]">
+                                {disciplinasTexto}
+                              </span>
+                            )}
+                            {typeof neg.qtdAlunosEmComum === "number" && (
+                              <span className="inline-flex items-center gap-1 text-[var(--text-secondary)] font-mono tabular-nums">
+                                <Users className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                                {neg.qtdAlunosEmComum} aluno(s) em comum
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
                             {neg.motivo_conflito}
                           </p>
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-mono tabular-nums">
+
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)] font-mono tabular-nums">
                             <span>Conflito: {formatarDataBr(neg.data_conflito)}</span>
-                            {neg.nova_data_proposta && (
+                            {dataPropostaEfetiva && (
                               <>
                                 <span aria-hidden="true">·</span>
                                 <span className="text-[var(--color-primary)] font-semibold">
-                                  Proposta: {formatarDataBr(neg.nova_data_proposta)}
+                                  Proposta: {formatarDataBr(dataPropostaEfetiva)}
+                                  {neg.faixaHorarioPropostaCodigo
+                                    ? ` (${neg.faixaHorarioPropostaCodigo})`
+                                    : ""}
                                 </span>
                               </>
                             )}
@@ -967,283 +1210,320 @@ export default function CentralMediacaoDocente({ token = null }) {
               )}
             </div>
 
-            {/* Thread de mensagens + Conclusão transacional */}
+            {/* Thread de mensagens + Decisão (Aceitar / Recusar / Cancelar) */}
             <div className="lg:col-span-7 border border-[var(--border-subtle)] rounded-xl bg-[var(--bg-surface-muted)] flex flex-col overflow-hidden">
               {!negociacaoSelecionada ? (
                 <div className="p-10 text-center text-sm text-[var(--text-muted)]">
-                  Selecione uma negociação ao lado para visualizar o diálogo e registrar propostas.
+                  Selecione uma negociação ao lado para visualizar o diálogo, propor datas ou responder ao acordo.
                 </div>
               ) : (
                 <>
-                  <div className="p-4 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-mono tabular-nums">
-                        <span className="font-semibold text-[var(--text-primary)]">
-                          Negociação #{negociacaoSelecionada.id}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>Curso #{negociacaoSelecionada.curso_id}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          Evento #{negociacaoSelecionada.evento_principal_id}
-                          {negociacaoSelecionada.evento_conflitante_id
-                            ? ` × #${negociacaoSelecionada.evento_conflitante_id}`
-                            : ""}
-                        </span>
-                      </div>
-                      <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                        {negociacaoSelecionada.motivo_conflito}
-                      </h3>
-                    </div>
+                  {(() => {
+                    const neg = negociacaoSelecionada;
+                    const colegaNome = obterNomeColegaMediacao(neg);
+                    const disciplinasTexto = obterDisciplinasMediacao(neg);
+                    const cfgBadge = resolverConfigBadgeNegociacao(neg);
+                    const tipoTexto =
+                      ROTULOS_TIPO_SOLICITACAO[neg.tipoSolicitacao] ||
+                      "Alinhamento docente";
+                    const dataPropostaEfetiva =
+                      neg.dataProposta || neg.nova_data_proposta;
+                    const negAberta = STATUS_NEGOCIACAO_ABERTOS.has(neg.status);
+                    const listaMensagens =
+                      mensagens.length > 0
+                        ? mensagens
+                        : Array.isArray(neg.mensagens)
+                        ? neg.mensagens
+                        : [];
 
-                    <div className="flex items-center gap-2">
-                      {renderizarBadge(
-                        BADGES_NEGOCIACAO,
-                        negociacaoSelecionada.status
-                      )}
-                      {STATUS_NEGOCIACAO_ABERTOS.has(
-                        negociacaoSelecionada.status
-                      ) && (
-                        <button
-                          type="button"
-                          onClick={() => setMostrarConclusao((v) => !v)}
-                          className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--color-primary)] bg-[var(--color-sage-soft)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)] text-xs font-semibold whitespace-nowrap cursor-pointer"
-                        >
-                          {mostrarConclusao ? "Fechar conclusão" : "Concluir negociação"}
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                    return (
+                      <>
+                        {/* Cabeçalho contextualizado */}
+                        <div className="p-4 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] space-y-3">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                                  {colegaNome}
+                                </h3>
+                                <span
+                                  className={`inline-flex items-center px-2.5 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap ${cfgBadge.classe}`}
+                                >
+                                  {cfgBadge.texto}
+                                </span>
+                                <span className="text-xs font-medium text-[var(--text-muted)]">
+                                  · {tipoTexto}
+                                </span>
+                              </div>
 
-                  {/* Painel de conclusão transacional */}
-                  {mostrarConclusao && (
-                    <form
-                      onSubmit={handleConcluirNegociacao}
-                      className="p-4 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] space-y-3"
-                    >
-                      <p className="text-xs font-semibold text-[var(--text-primary)]">
-                        Encerramento da negociação
-                      </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <label
-                            htmlFor="concluir-status-neg"
-                            className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
-                          >
-                            Resultado da negociação
-                          </label>
-                          <select
-                            id="concluir-status-neg"
-                            value={statusFinalNegociacao}
-                            onChange={(e) => setStatusFinalNegociacao(e.target.value)}
-                            className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
-                          >
-                            <option value="ACORDO_ESTABELECIDO">Acordo estabelecido</option>
-                            <option value="RESOLVIDA">Resolvida</option>
-                            <option value="ENCERRADA_SEM_ACORDO">Encerrada sem acordo</option>
-                          </select>
-                        </div>
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+                                {disciplinasTexto && (
+                                  <span className="font-mono font-semibold text-[var(--text-primary)]">
+                                    {disciplinasTexto}
+                                  </span>
+                                )}
+                                {neg.eventoPrincipalTitulo && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{neg.eventoPrincipalTitulo}</span>
+                                  </>
+                                )}
+                                {neg.eventoConflitanteTitulo && (
+                                  <>
+                                    <span aria-hidden="true">×</span>
+                                    <span>{neg.eventoConflitanteTitulo}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
 
-                        <div>
-                          <label
-                            htmlFor="concluir-status-ev"
-                            className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
-                          >
-                            Novo status do evento
-                          </label>
-                          <select
-                            id="concluir-status-ev"
-                            value={statusEventoPrincipal}
-                            onChange={(e) => setStatusEventoPrincipal(e.target.value)}
-                            className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
-                          >
-                            <option value="CONFIRMADO">Confirmado</option>
-                            <option value="REMARCADO">Remarcado</option>
-                            <option value="CANCELADO">Cancelado</option>
-                          </select>
-                        </div>
+                            {/* Botões de Decisão / Cancelamento */}
+                            {negAberta && (
+                              <div className="flex flex-wrap items-center gap-2">
+                                {neg.podeResponder && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleResponderMediacao("ACEITAR")}
+                                      disabled={Boolean(respondendoDecisao)}
+                                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[var(--color-success)] hover:opacity-90 disabled:opacity-60 text-[var(--text-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                                    >
+                                      {respondendoDecisao === "ACEITAR" ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                                      ) : (
+                                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                      )}
+                                      <span>Aceitar acordo</span>
+                                    </button>
 
-                        <div>
-                          <label
-                            htmlFor="concluir-nova-data"
-                            className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
-                          >
-                            Nova data (se remarcado)
-                          </label>
-                          <input
-                            id="concluir-nova-data"
-                            type="date"
-                            value={novaDataEventoPrincipal}
-                            onChange={(e) =>
-                              setNovaDataEventoPrincipal(e.target.value)
-                            }
-                            className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono tabular-nums text-[var(--text-primary)]"
-                          />
-                        </div>
-                      </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleResponderMediacao("RECUSAR")}
+                                      disabled={Boolean(respondendoDecisao)}
+                                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-[var(--color-danger)] bg-[var(--color-danger-soft)] hover:opacity-90 disabled:opacity-60 text-[var(--color-danger)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                                    >
+                                      {respondendoDecisao === "RECUSAR" ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                                      ) : (
+                                        <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                                      )}
+                                      <span>Recusar</span>
+                                    </button>
+                                  </>
+                                )}
 
-                      <div>
-                        <label
-                          htmlFor="concluir-parecer"
-                          className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
-                        >
-                          Parecer oficial de encerramento (opcional)
-                        </label>
-                        <input
-                          id="concluir-parecer"
-                          type="text"
-                          value={parecerConclusao}
-                          onChange={(e) => setParecerConclusao(e.target.value)}
-                          placeholder="Resumo do consenso firmado entre os docentes"
-                          className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setMostrarConclusao(false)}
-                          className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={concluindoNegociacao}
-                          className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 text-[var(--text-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          {concluindoNegociacao ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                          ) : (
-                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                          )}
-                          <span>Confirmar conclusão</span>
-                        </button>
-                      </div>
-                    </form>
-                  )}
-
-                  {/* Histórico de mensagens */}
-                  <div className="p-4 space-y-3 max-h-[340px] overflow-y-auto">
-                    {carregandoMensagens ? (
-                      <div className="space-y-2 animate-pulse">
-                        <div className="h-14 bg-[var(--bg-surface)] rounded-lg" />
-                        <div className="h-14 bg-[var(--bg-surface)] rounded-lg" />
-                      </div>
-                    ) : mensagens.length === 0 ? (
-                      <p className="text-xs text-[var(--text-muted)] text-center py-6">
-                        Nenhuma mensagem registrada ainda nesta negociação.
-                      </p>
-                    ) : (
-                      mensagens.map((msg) => (
-                        <div
-                          key={msg.id}
-                          className={`p-3.5 rounded-xl border space-y-1 ${
-                            msg.eh_proposta_oficial
-                              ? "border-[var(--color-primary)] bg-[var(--color-sage-soft)]"
-                              : "border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-                            <span className="font-mono font-semibold text-[var(--text-secondary)]">
-                              Usuário #{msg.autor_usuario_id}
-                              {msg.eh_proposta_oficial
-                                ? " · Proposta oficial"
-                                : ""}
-                            </span>
-                            <span className="font-mono tabular-nums">
-                              {formatarDataHoraBr(msg.criado_em)}
-                            </span>
+                                {neg.ehSolicitante && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setModalCancelarMediacaoAberto(true)}
+                                    disabled={Boolean(respondendoDecisao)}
+                                    className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-60 text-[var(--text-secondary)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                                  >
+                                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>Cancelar solicitação</span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </div>
-                          <p className="text-sm text-[var(--text-primary)]">{msg.conteudo}</p>
-                          {msg.data_proposta_alternativa && (
-                            <p className="text-xs font-mono tabular-nums text-[var(--color-primary)] font-semibold">
-                              Data alternativa proposta:{" "}
-                              {formatarDataBr(msg.data_proposta_alternativa)}
+
+                          {/* Resumo objetivo do conflito e proposta */}
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="px-2.5 py-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] font-mono tabular-nums text-[var(--text-secondary)]">
+                              Data atual: <strong className="text-[var(--text-primary)]">{formatarDataBr(neg.data_conflito)}</strong>
+                            </span>
+                            {dataPropostaEfetiva && (
+                              <span className="px-2.5 py-1 rounded-md border border-[var(--color-primary)] bg-[var(--color-sage-soft)] font-mono tabular-nums text-[var(--text-primary)] font-semibold">
+                                Proposta: {formatarDataBr(dataPropostaEfetiva)}
+                                {neg.faixaHorarioPropostaCodigo
+                                  ? ` · ${neg.faixaHorarioPropostaCodigo}`
+                                  : ""}
+                              </span>
+                            )}
+                            {neg.minutosExtensaoProposto > 0 && (
+                              <span className="px-2.5 py-1 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] font-mono tabular-nums text-[var(--text-primary)] font-semibold">
+                                Extensão: +{neg.minutosExtensaoProposto} min
+                              </span>
+                            )}
+                            {typeof neg.qtdAlunosEmComum === "number" && (
+                              <span className="px-2.5 py-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] font-mono tabular-nums text-[var(--text-primary)] inline-flex items-center gap-1">
+                                <Users className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+                                {neg.qtdAlunosEmComum} aluno(s) em comum
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Histórico de mensagens */}
+                        <div className="p-4 space-y-3 max-h-[360px] overflow-y-auto">
+                          {carregandoMensagens && listaMensagens.length === 0 ? (
+                            <div className="space-y-2 animate-pulse">
+                              <div className="h-14 bg-[var(--bg-surface)] rounded-lg" />
+                              <div className="h-14 bg-[var(--bg-surface)] rounded-lg" />
+                            </div>
+                          ) : listaMensagens.length === 0 ? (
+                            <p className="text-xs text-[var(--text-muted)] text-center py-6">
+                              Nenhuma mensagem registrada ainda nesta negociação.
                             </p>
-                          )}
-                        </div>
-                      ))
-                    )}
-                  </div>
-
-                  {/* Envio de nova mensagem na thread */}
-                  {STATUS_NEGOCIACAO_ABERTOS.has(negociacaoSelecionada.status) && (
-                    <form
-                      onSubmit={handleEnviarMensagem}
-                      noValidate
-                      className="p-4 bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] space-y-3"
-                    >
-                      <div>
-                        <label
-                          htmlFor="nova-mensagem-thread"
-                          className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
-                        >
-                          Nova mensagem ou contraproposta
-                        </label>
-                        <textarea
-                          id="nova-mensagem-thread"
-                          rows={2}
-                          value={conteudoMensagem}
-                          onChange={(e) => {
-                            setConteudoMensagem(e.target.value);
-                            if (errosCamposMensagem.conteudo) {
-                              setErrosCamposMensagem({});
-                            }
-                          }}
-                          placeholder="Escreva sua proposta de ajuste de data ou horário..."
-                          className={`w-full rounded-lg border px-3 py-2 text-sm text-[var(--text-primary)] bg-[var(--bg-surface)] placeholder:text-[var(--text-muted)] ${
-                            errosCamposMensagem.conteudo
-                              ? "border-[var(--color-danger)]"
-                              : "border-[var(--border-subtle)] focus:border-[var(--color-primary)]"
-                          }`}
-                        />
-                        {errosCamposMensagem.conteudo && (
-                          <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
-                            {errosCamposMensagem.conteudo}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <input
-                            type="date"
-                            aria-label="Data alternativa proposta"
-                            value={dataPropostaAlternativa}
-                            onChange={(e) =>
-                              setDataPropostaAlternativa(e.target.value)
-                            }
-                            className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono tabular-nums text-[var(--text-primary)]"
-                          />
-                          <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={ehPropostaOficial}
-                              onChange={(e) =>
-                                setEhPropostaOficial(e.target.checked)
-                              }
-                              className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
-                            />
-                            <span>Marcar como proposta oficial</span>
-                          </label>
-                        </div>
-
-                        <button
-                          type="submit"
-                          disabled={enviandoMensagem}
-                          className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 text-[var(--text-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-                        >
-                          {enviandoMensagem ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                           ) : (
-                            <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                            listaMensagens.map((msg) => {
+                              const ehMinhaMsg =
+                                usuario?.usuarioId != null &&
+                                Number(msg.autor_usuario_id) ===
+                                  Number(usuario.usuarioId);
+                              const autorRotulo = ehMinhaMsg
+                                ? `Você (${msg.autorNome || "Docente"})`
+                                : msg.autorNome || colegaNome;
+
+                              return (
+                                <div
+                                  key={msg.id}
+                                  className={`max-w-[92%] p-3.5 rounded-xl border space-y-1.5 ${
+                                    ehMinhaMsg ? "ml-auto" : "mr-auto"
+                                  } ${
+                                    msg.eh_proposta_oficial
+                                      ? "border-[var(--color-primary)] bg-[var(--color-sage-soft)]"
+                                      : ehMinhaMsg
+                                      ? "border-[var(--border-strong)] bg-[var(--bg-surface)]"
+                                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-3 text-[11px] text-[var(--text-muted)]">
+                                    <span className="font-semibold text-[var(--text-primary)]">
+                                      {autorRotulo}
+                                      {msg.eh_proposta_oficial && (
+                                        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--color-primary)] text-[10px] font-semibold text-[var(--color-primary)]">
+                                          Proposta oficial
+                                        </span>
+                                      )}
+                                    </span>
+                                    <span className="font-mono tabular-nums shrink-0">
+                                      {formatarDataHoraBr(msg.criado_em)}
+                                    </span>
+                                  </div>
+                                  <p className="text-sm text-[var(--text-primary)] whitespace-pre-line">
+                                    {msg.conteudo}
+                                  </p>
+                                  {(msg.data_proposta_alternativa ||
+                                    msg.faixaHorarioPropostaCodigo) && (
+                                    <p className="text-xs font-mono tabular-nums text-[var(--color-primary)] font-semibold">
+                                      Contraproposta:{" "}
+                                      {msg.data_proposta_alternativa
+                                        ? formatarDataBr(msg.data_proposta_alternativa)
+                                        : ""}
+                                      {msg.faixaHorarioPropostaCodigo
+                                        ? ` · ${msg.faixaHorarioPropostaCodigo}`
+                                        : ""}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })
                           )}
-                          <span>Enviar</span>
-                        </button>
-                      </div>
-                    </form>
-                  )}
+                        </div>
+
+                        {/* Envio de nova mensagem / contraproposta */}
+                        {negAberta && (
+                          <form
+                            onSubmit={handleEnviarMensagem}
+                            noValidate
+                            className="p-4 bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] space-y-3"
+                          >
+                            <div>
+                              <label
+                                htmlFor="nova-mensagem-thread"
+                                className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
+                              >
+                                Nova mensagem ou contraproposta
+                              </label>
+                              <textarea
+                                id="nova-mensagem-thread"
+                                rows={2}
+                                value={conteudoMensagem}
+                                onChange={(e) => {
+                                  setConteudoMensagem(e.target.value);
+                                  if (errosCamposMensagem.conteudo) {
+                                    setErrosCamposMensagem({});
+                                  }
+                                }}
+                                placeholder="Escreva sua mensagem ou contraproposta de data/faixa..."
+                                className={`w-full rounded-lg border px-3 py-2 text-sm text-[var(--text-primary)] bg-[var(--bg-surface)] placeholder:text-[var(--text-muted)] ${
+                                  errosCamposMensagem.conteudo
+                                    ? "border-[var(--color-danger)]"
+                                    : "border-[var(--border-subtle)] focus:border-[var(--color-primary)]"
+                                }`}
+                              />
+                              {errosCamposMensagem.conteudo && (
+                                <p className="mt-1 text-xs font-medium text-[var(--color-danger)]">
+                                  {errosCamposMensagem.conteudo}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex flex-wrap items-center gap-2.5">
+                                <input
+                                  type="date"
+                                  min={hojeIso}
+                                  aria-label="Data alternativa proposta"
+                                  value={dataPropostaAlternativa}
+                                  onChange={(e) =>
+                                    setDataPropostaAlternativa(e.target.value)
+                                  }
+                                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono tabular-nums text-[var(--text-primary)]"
+                                />
+                                <select
+                                  aria-label="Faixa horária proposta na contraproposta"
+                                  value={faixaHorarioPropostaId}
+                                  onChange={(e) =>
+                                    setFaixaHorarioPropostaId(e.target.value)
+                                  }
+                                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+                                >
+                                  <option value="">Faixa (opcional)</option>
+                                  {faixasNoturnasOrdenadas.map((f) => {
+                                    const cod =
+                                      f.codigoSuap || f.codigo || `Faixa #${f.id}`;
+                                    const ini = formatarHoraCurta(f.horaInicio);
+                                    const fim = formatarHoraCurta(f.horaFim);
+                                    return (
+                                      <option key={f.id} value={f.id}>
+                                        {ini && fim ? `${cod} (${ini}–${fim})` : cod}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                                <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={ehPropostaOficial}
+                                    onChange={(e) =>
+                                      setEhPropostaOficial(e.target.checked)
+                                    }
+                                    className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--color-primary)]"
+                                  />
+                                  <span>Proposta oficial</span>
+                                </label>
+                              </div>
+
+                              <button
+                                type="submit"
+                                disabled={enviandoMensagem}
+                                className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 text-[var(--text-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                              >
+                                {enviandoMensagem ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                                )}
+                                <span>Enviar</span>
+                              </button>
+                            </div>
+                          </form>
+                        )}
+                      </>
+                    );
+                  })()}
                 </>
               )}
             </div>
@@ -1835,6 +2115,34 @@ export default function CentralMediacaoDocente({ token = null }) {
           )}
         </div>
       )}
+
+      <ModalNovaMediacaoDocente
+        aberto={modalNovaMediacaoAberto}
+        contextoInicial={contextoModalMediacao}
+        onFechar={() => {
+          setModalNovaMediacaoAberto(false);
+          setContextoModalMediacao(null);
+        }}
+        onMediacaoCriada={handleMediacaoCriadaPeloModal}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={modalCancelarMediacaoAberto}
+        title="Cancelar solicitação de mediação"
+        message="Tem certeza de que deseja cancelar esta solicitação de mediação? O colega docente será notificado do encerramento."
+        itemName={
+          negociacaoSelecionada
+            ? `${obterNomeColegaMediacao(negociacaoSelecionada)} (${
+                obterDisciplinasMediacao(negociacaoSelecionada) || "Mediação"
+              })`
+            : ""
+        }
+        confirmLabel="Sim, cancelar"
+        cancelLabel="Voltar"
+        loading={respondendoDecisao === "CANCELAR"}
+        onConfirm={() => handleResponderMediacao("CANCELAR")}
+        onCancel={() => setModalCancelarMediacaoAberto(false)}
+      />
     </section>
   );
 }

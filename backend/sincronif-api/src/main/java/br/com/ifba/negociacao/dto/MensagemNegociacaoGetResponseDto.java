@@ -38,4 +38,13 @@ public class MensagemNegociacaoGetResponseDto {
 
     @JsonProperty("criado_em")
     private OffsetDateTime criadoEm;
+
+    @JsonProperty("autorNome")
+    private String autorNome;
+
+    @JsonProperty("faixaHorarioPropostaId")
+    private Long faixaHorarioPropostaId;
+
+    @JsonProperty("faixaHorarioPropostaCodigo")
+    private String faixaHorarioPropostaCodigo;
 }

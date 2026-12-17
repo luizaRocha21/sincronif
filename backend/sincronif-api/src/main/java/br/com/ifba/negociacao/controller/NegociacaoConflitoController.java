@@ -2,7 +2,9 @@ package br.com.ifba.negociacao.controller;
 
 import br.com.ifba.infrastructure.enums.StatusNegociacaoConflitoEnum;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.infrastructure.security.AuthContextHolder;
 import br.com.ifba.infrastructure.security.JwtService;
+import br.com.ifba.negociacao.dto.AbrirMediacaoDocenteRequestDto;
 import br.com.ifba.negociacao.dto.ConcluirNegociacaoRequestDto;
 import br.com.ifba.negociacao.dto.ConcluirNegociacaoResponseDto;
 import br.com.ifba.negociacao.dto.MensagemNegociacaoGetResponseDto;
@@ -10,13 +12,15 @@ import br.com.ifba.negociacao.dto.MensagemNegociacaoPostRequestDto;
 import br.com.ifba.negociacao.dto.NegociacaoConflitoGetResponseDto;
 import br.com.ifba.negociacao.dto.NegociacaoConflitoPostRequestDto;
 import br.com.ifba.negociacao.dto.NegociacaoConflitoPutRequestDto;
-import br.com.ifba.negociacao.entity.MensagemNegociacao;
+import br.com.ifba.negociacao.dto.ResponderMediacaoDocenteRequestDto;
 import br.com.ifba.negociacao.entity.NegociacaoConflito;
 import br.com.ifba.negociacao.service.ConclusaoNegociacaoResultado;
+import br.com.ifba.negociacao.service.MediacaoDocenteIService;
 import br.com.ifba.negociacao.service.NegociacaoConflitoIService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -24,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -33,11 +38,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /**
  * Controlador REST para threads contextualizadas de negociação de conflitos
- * ({@code NegociacaoConflito} e {@code MensagemNegociacao}) quando um evento entra em
- * {@code EM_ALINHAMENTO}, com conclusão transacional atualizando status dos eventos
- * (padrão PRG04).
+ * ({@code NegociacaoConflito} e {@code MensagemNegociacao}), incluindo o fluxo completo
+ * de Mediação Professor → Professor (abertura, contrapropostas, aceite/recusa/cancelamento
+ * com atualização automática do calendário) (padrão PRG04).
  *
  * @author Equipe SincronIF
  */
@@ -47,26 +54,113 @@ import org.springframework.web.bind.annotation.RestController;
 public class NegociacaoConflitoController {
 
     private final NegociacaoConflitoIService negociacaoService;
+    private final MediacaoDocenteIService mediacaoDocenteService;
     private final ObjectMapperUtil objectMapperUtil;
     private final JwtService jwtService;
 
+    // ==================== Fluxo Professor → Professor ====================
+
     /**
-     * Lista threads de negociação de conflito de forma paginada, com filtros opcionais.
-     *
-     * @author Equipe SincronIF
-     * @apiNote Criado na versão 1.0 (paginado conforme padrão PRG04)
-     * @param cursoId Identificador opcional do curso.
-     * @param eventoPrincipalId Identificador opcional do evento principal.
-     * @param status Status opcional da negociação.
-     * @param pageable Parâmetros de paginação e ordenação.
-     * @return ResponseEntity contendo página de NegociacaoConflitoGetResponseDto (200 OK).
+     * Lista todas as negociações/mediações em que o docente autenticado é solicitante ou
+     * destinatário, enriquecidas com nomes reais, disciplinas, alunos em comum e mensagens.
+     */
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<NegociacaoConflitoGetResponseDto>> listarMediacoesDocente(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
+            @RequestParam(name = "status", required = false) String status) {
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
+        List<NegociacaoConflitoGetResponseDto> lista =
+                mediacaoDocenteService.listarMinhasMediacoes(usuarioAutenticadoId, status);
+        return ResponseEntity.status(HttpStatus.OK).body(lista);
+    }
+
+    /**
+     * Abre uma nova negociação de conflito professor → professor direcionada a um colega docente,
+     * registrando a mensagem inicial e colocando o evento em alinhamento.
+     */
+    @PostMapping(
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<NegociacaoConflitoGetResponseDto> abrirMediacaoDocente(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
+            @RequestBody @Valid AbrirMediacaoDocenteRequestDto dto) {
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
+        NegociacaoConflitoGetResponseDto criada =
+                mediacaoDocenteService.abrirMediacao(dto, usuarioAutenticadoId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(criada);
+    }
+
+    /**
+     * Permite ao destinatário (ou contraparte da última contraproposta) ACEITAR ou RECUSAR,
+     * ou ao solicitante CANCELAR a negociação. Ao ACEITAR, atualiza automaticamente o
+     * {@code EventoAcademico} no calendário e grava mensagem de sistema.
+     */
+    @PatchMapping(
+            path = "/{id}/responder",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<NegociacaoConflitoGetResponseDto> responderMediacao(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
+            @PathVariable Long id,
+            @RequestBody @Valid ResponderMediacaoDocenteRequestDto dto) {
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
+        NegociacaoConflitoGetResponseDto atualizada =
+                mediacaoDocenteService.responderMediacao(id, dto, usuarioAutenticadoId);
+        return ResponseEntity.status(HttpStatus.OK).body(atualizada);
+    }
+
+    @PostMapping(path = "/{id}/aceitar", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<NegociacaoConflitoGetResponseDto> aceitarMediacao(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
+            @PathVariable Long id,
+            @RequestBody(required = false) ResponderMediacaoDocenteRequestDto dto) {
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
+        ResponderMediacaoDocenteRequestDto efetivo = dto != null ? dto : new ResponderMediacaoDocenteRequestDto();
+        efetivo.setDecisao("ACEITAR");
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(mediacaoDocenteService.responderMediacao(id, efetivo, usuarioAutenticadoId));
+    }
+
+    @PostMapping(path = "/{id}/recusar", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<NegociacaoConflitoGetResponseDto> recusarMediacao(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
+            @PathVariable Long id,
+            @RequestBody(required = false) ResponderMediacaoDocenteRequestDto dto) {
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
+        ResponderMediacaoDocenteRequestDto efetivo = dto != null ? dto : new ResponderMediacaoDocenteRequestDto();
+        efetivo.setDecisao("RECUSAR");
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(mediacaoDocenteService.responderMediacao(id, efetivo, usuarioAutenticadoId));
+    }
+
+    @PostMapping(path = "/{id}/cancelar", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<NegociacaoConflitoGetResponseDto> cancelarMediacao(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
+            @PathVariable Long id,
+            @RequestBody(required = false) ResponderMediacaoDocenteRequestDto dto) {
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
+        ResponderMediacaoDocenteRequestDto efetivo = dto != null ? dto : new ResponderMediacaoDocenteRequestDto();
+        efetivo.setDecisao("CANCELAR");
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(mediacaoDocenteService.responderMediacao(id, efetivo, usuarioAutenticadoId));
+    }
+
+    // ==================== Endpoints Paginados e Legados (Compatibilidade 100%) ====================
+
+    /**
+     * Lista threads de negociação de conflito de forma paginada, com filtros opcionais e
+     * metadados enriquecidos (nomes reais, disciplinas, alunos em comum e mensagens).
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Page<NegociacaoConflitoGetResponseDto>> findAll(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
             @RequestParam(name = "cursoId", required = false) Long cursoId,
             @RequestParam(name = "eventoPrincipalId", required = false) Long eventoPrincipalId,
             @RequestParam(name = "status", required = false) StatusNegociacaoConflitoEnum status,
             Pageable pageable) {
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
         Page<NegociacaoConflito> pagina;
         if (eventoPrincipalId != null) {
             pagina = negociacaoService.findByEventoPrincipalId(eventoPrincipalId, pageable);
@@ -77,34 +171,27 @@ public class NegociacaoConflitoController {
         } else {
             pagina = negociacaoService.findAll(pageable);
         }
-        Page<NegociacaoConflitoGetResponseDto> page = pagina
-                .map(n -> objectMapperUtil.map(n, NegociacaoConflitoGetResponseDto.class));
+        List<NegociacaoConflitoGetResponseDto> enriquecidos =
+                mediacaoDocenteService.enriquecerNegociacoes(pagina.getContent(), usuarioAutenticadoId);
+        Page<NegociacaoConflitoGetResponseDto> page =
+                new PageImpl<>(enriquecidos, pageable, pagina.getTotalElements());
         return ResponseEntity.status(HttpStatus.OK).body(page);
     }
 
     /**
-     * Busca uma negociação de conflito pelo identificador único.
-     *
-     * @author Equipe SincronIF
-     * @apiNote Criado na versão 1.0
-     * @param id Identificador único da negociação.
-     * @return ResponseEntity contendo NegociacaoConflitoGetResponseDto (200 OK).
+     * Busca uma negociação de conflito enriquecida pelo identificador único.
      */
     @GetMapping(path = "/findbyid/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<NegociacaoConflitoGetResponseDto> findById(@PathVariable Long id) {
-        NegociacaoConflito negociacao = negociacaoService.findById(id);
+    public ResponseEntity<NegociacaoConflitoGetResponseDto> findById(
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
+            @PathVariable Long id) {
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
         return ResponseEntity.status(HttpStatus.OK)
-                .body(objectMapperUtil.map(negociacao, NegociacaoConflitoGetResponseDto.class));
+                .body(mediacaoDocenteService.buscarMediacaoEnriquecidaPorId(id, usuarioAutenticadoId));
     }
 
     /**
-     * Abre uma nova thread contextualizada de negociação e coloca o evento em {@code EM_ALINHAMENTO}.
-     *
-     * @author Equipe SincronIF
-     * @apiNote Criado na versão 1.0
-     * @param authorizationHeader Cabeçalho HTTP Authorization no padrão Bearer.
-     * @param dto Dados de abertura da negociação.
-     * @return ResponseEntity contendo a negociação criada (201 Created).
+     * Abre uma nova thread contextualizada de negociação (rota legada PRG04).
      */
     @PostMapping(
             path = "/save",
@@ -114,22 +201,17 @@ public class NegociacaoConflitoController {
     public ResponseEntity<NegociacaoConflitoGetResponseDto> save(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
             @RequestBody @Valid NegociacaoConflitoPostRequestDto dto) {
-        Long usuarioAutenticadoId = extrairUsuarioAutenticadoId(authorizationHeader);
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
         NegociacaoConflito salva = negociacaoService.save(
                 objectMapperUtil.map(dto, NegociacaoConflito.class),
                 usuarioAutenticadoId);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(objectMapperUtil.map(salva, NegociacaoConflitoGetResponseDto.class));
+        List<NegociacaoConflitoGetResponseDto> enriquecidos =
+                mediacaoDocenteService.enriquecerNegociacoes(List.of(salva), usuarioAutenticadoId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(enriquecidos.get(0));
     }
 
     /**
      * Atualiza uma negociação de conflito em aberto.
-     *
-     * @author Equipe SincronIF
-     * @apiNote Criado na versão 1.0
-     * @param authorizationHeader Cabeçalho HTTP Authorization no padrão Bearer.
-     * @param dto Dados atualizados da negociação.
-     * @return ResponseEntity vazio (204 No Content).
      */
     @PutMapping(
             path = "/update",
@@ -139,7 +221,7 @@ public class NegociacaoConflitoController {
     public ResponseEntity<Void> update(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
             @RequestBody @Valid NegociacaoConflitoPutRequestDto dto) {
-        Long usuarioAutenticadoId = extrairUsuarioAutenticadoId(authorizationHeader);
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
         negociacaoService.update(
                 objectMapperUtil.map(dto, NegociacaoConflito.class),
                 usuarioAutenticadoId);
@@ -148,53 +230,39 @@ public class NegociacaoConflitoController {
 
     /**
      * Remove uma negociação de conflito pelo identificador único.
-     *
-     * @author Equipe SincronIF
-     * @apiNote Criado na versão 1.0
-     * @param authorizationHeader Cabeçalho HTTP Authorization no padrão Bearer.
-     * @param id Identificador único da negociação.
-     * @return ResponseEntity vazio (204 No Content).
      */
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> delete(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
             @PathVariable Long id) {
-        Long usuarioAutenticadoId = extrairUsuarioAutenticadoId(authorizationHeader);
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
         negociacaoService.delete(id, usuarioAutenticadoId);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 
     /**
-     * Lista paginadamente as mensagens de uma thread de negociação de conflito.
-     *
-     * @author Equipe SincronIF
-     * @apiNote Criado na versão 1.0
-     * @param authorizationHeader Cabeçalho HTTP Authorization no padrão Bearer.
-     * @param id Identificador único da negociação.
-     * @param pageable Parâmetros de paginação.
-     * @return ResponseEntity contendo página de MensagemNegociacaoGetResponseDto (200 OK).
+     * Lista paginadamente as mensagens enriquecidas (com {@code autorNome} real) de uma thread.
      */
     @GetMapping(path = "/{id}/mensagens", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Page<MensagemNegociacaoGetResponseDto>> listarMensagens(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
             @PathVariable Long id,
             Pageable pageable) {
-        Long usuarioAutenticadoId = extrairUsuarioAutenticadoId(authorizationHeader);
-        Page<MensagemNegociacaoGetResponseDto> page = negociacaoService
-                .listarMensagens(id, pageable, usuarioAutenticadoId)
-                .map(m -> objectMapperUtil.map(m, MensagemNegociacaoGetResponseDto.class));
-        return ResponseEntity.status(HttpStatus.OK).body(page);
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
+        List<MensagemNegociacaoGetResponseDto> todas =
+                mediacaoDocenteService.listarMensagensEnriquecidas(id, usuarioAutenticadoId);
+        if (pageable == null || pageable.isUnpaged()) {
+            return ResponseEntity.status(HttpStatus.OK).body(new PageImpl<>(todas));
+        }
+        int inicio = (int) Math.min(pageable.getOffset(), todas.size());
+        int fim = Math.min(inicio + pageable.getPageSize(), todas.size());
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(new PageImpl<>(todas.subList(inicio, fim), pageable, todas.size()));
     }
 
     /**
-     * Registra uma nova mensagem ou contraproposta oficial na thread de negociação.
-     *
-     * @author Equipe SincronIF
-     * @apiNote Criado na versão 1.0
-     * @param authorizationHeader Cabeçalho HTTP Authorization no padrão Bearer.
-     * @param id Identificador único da negociação.
-     * @param dto Conteúdo da mensagem e data alternativa opcional.
-     * @return ResponseEntity contendo MensagemNegociacaoGetResponseDto (201 Created).
+     * Registra uma nova mensagem ou contraproposta na thread de negociação, atualizando o status
+     * para {@code EM_DIALOGO} e retornando a mensagem com {@code autorNome} real.
      */
     @PostMapping(
             path = "/{id}/mensagens",
@@ -205,25 +273,14 @@ public class NegociacaoConflitoController {
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
             @PathVariable Long id,
             @RequestBody @Valid MensagemNegociacaoPostRequestDto dto) {
-        Long usuarioAutenticadoId = extrairUsuarioAutenticadoId(authorizationHeader);
-        MensagemNegociacao salva = negociacaoService.adicionarMensagem(
-                id,
-                objectMapperUtil.map(dto, MensagemNegociacao.class),
-                usuarioAutenticadoId);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(objectMapperUtil.map(salva, MensagemNegociacaoGetResponseDto.class));
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
+        MensagemNegociacaoGetResponseDto salva =
+                mediacaoDocenteService.adicionarMensagem(id, dto, usuarioAutenticadoId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(salva);
     }
 
     /**
-     * Conclui transacionalmente a negociação de conflito, atualizando o status (e eventuais datas
-     * remarcadas) do evento principal e do evento conflitante na mesma transação.
-     *
-     * @author Equipe SincronIF
-     * @apiNote Criado na versão 1.0 (conclusão atômica da thread + atualização de EventoAcademico)
-     * @param authorizationHeader Cabeçalho HTTP Authorization no padrão Bearer.
-     * @param id Identificador único da negociação.
-     * @param dto Decisão final da negociação e novos status dos eventos.
-     * @return ResponseEntity contendo ConcluirNegociacaoResponseDto (200 OK).
+     * Conclui transacionalmente a negociação de conflito (rota legada PRG04).
      */
     @PostMapping(
             path = "/{id}/concluir",
@@ -234,11 +291,15 @@ public class NegociacaoConflitoController {
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
             @PathVariable Long id,
             @RequestBody @Valid ConcluirNegociacaoRequestDto dto) {
-        Long usuarioAutenticadoId = extrairUsuarioAutenticadoId(authorizationHeader);
+        Long usuarioAutenticadoId = resolverUsuarioAutenticadoId(authorizationHeader);
         ConclusaoNegociacaoResultado resultado = negociacaoService.concluir(id, dto, usuarioAutenticadoId);
 
+        NegociacaoConflitoGetResponseDto negDto = mediacaoDocenteService
+                .enriquecerNegociacoes(List.of(resultado.negociacaoAtualizada()), usuarioAutenticadoId)
+                .get(0);
+
         ConcluirNegociacaoResponseDto response = new ConcluirNegociacaoResponseDto(
-                objectMapperUtil.map(resultado.negociacaoAtualizada(), NegociacaoConflitoGetResponseDto.class),
+                negDto,
                 resultado.eventoPrincipalAtualizado().getId(),
                 resultado.eventoPrincipalAtualizado().getStatus(),
                 resultado.eventoPrincipalAtualizado().getDataEvento(),
@@ -259,7 +320,11 @@ public class NegociacaoConflitoController {
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
-    private Long extrairUsuarioAutenticadoId(String authorizationHeader) {
+    private Long resolverUsuarioAutenticadoId(String authorizationHeader) {
+        Long doContexto = AuthContextHolder.getUsuarioId();
+        if (doContexto != null) {
+            return doContexto;
+        }
         String token = jwtService.extrairTokenBearer(authorizationHeader);
         return jwtService.validarToken(token).usuarioId();
     }

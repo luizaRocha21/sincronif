@@ -6,15 +6,21 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Edit3,
   Eye,
   EyeOff,
   Lock,
+  MessageSquarePlus,
   Plus,
   RefreshCw,
+  Trash2,
   Users,
 } from "lucide-react";
+import ConfirmDeleteModal from "./ConfirmDeleteModal.jsx";
 import {
+  excluirProvaDocente,
   listarCalendarioTurmasDocente,
+  listarMinhasProvasDocente,
   obterTokenAutenticacao,
   sanitizarMensagemErro,
   verificarSessaoExpiradaResposta,
@@ -55,6 +61,15 @@ const ROTULOS_TIPO_EVENTO = {
   ATIVIDADE_EXTENSAO: "Atividade de extensão",
   OUTRO: "Evento acadêmico",
 };
+
+const TIPOS_AVALIACAO_DOCENTE = new Set([
+  "PROVA_PRESENCIAL",
+  "AVALIACAO",
+  "SEMINARIO",
+  "ENTREGA_TRABALHO",
+  "DEFESA_TCC",
+  "AULA_CAMPO",
+]);
 
 const ROTULOS_DIA_SEMANA = {
   SEGUNDA: "Segunda-feira",
@@ -516,6 +531,9 @@ export default function CalendarioQuatroCamadas({
   onSelecionarEvento,
   onNovoEvento,
   onAbrirVisibilidadeCruzada,
+  onEditarProvaDocente,
+  onExcluirProvaConcluida,
+  onSolicitarMediacaoDocente,
 }) {
   const hojeIso = useMemo(() => obterHojeIso(), []);
   const dataAtual = useMemo(() => new Date(), []);
@@ -547,6 +565,10 @@ export default function CalendarioQuatroCamadas({
   const [eventosCamada3, setEventosCamada3] = useState([]);
   const [itensDocenteApi, setItensDocenteApi] = useState([]);
   const [mapaEventosAcademicosDocente, setMapaEventosAcademicosDocente] = useState({});
+  const [mapaMinhasProvasDocente, setMapaMinhasProvasDocente] = useState({});
+  const [provaParaExcluir, setProvaParaExcluir] = useState(null);
+  const [excluindoProva, setExcluindoProva] = useState(false);
+  const [erroExclusaoProva, setErroExclusaoProva] = useState("");
   const [compromissosPessoais, setCompromissosPessoais] = useState(
     Array.isArray(compromissosPessoaisIniciais) ? compromissosPessoaisIniciais : []
   );
@@ -589,6 +611,7 @@ export default function CalendarioQuatroCamadas({
           cursoId: cursoSelecionadoId || undefined,
         }),
         buscarListaPaginada("/eventos-academicos/findall?size=200", token),
+        listarMinhasProvasDocente(),
       ]);
 
       const cursosLista =
@@ -624,6 +647,23 @@ export default function CalendarioQuatroCamadas({
         setMapaEventosAcademicosDocente(mapa);
       } else {
         setMapaEventosAcademicosDocente({});
+      }
+
+      if (resultadosDocente[3].status === "fulfilled") {
+        const listaProvas = Array.isArray(resultadosDocente[3].value)
+          ? resultadosDocente[3].value
+          : Array.isArray(resultadosDocente[3].value?.content)
+          ? resultadosDocente[3].value.content
+          : [];
+        const mapaProvas = {};
+        listaProvas.forEach((p) => {
+          if (p?.id != null) {
+            mapaProvas[String(p.id)] = p;
+          }
+        });
+        setMapaMinhasProvasDocente(mapaProvas);
+      } else {
+        setMapaMinhasProvasDocente({});
       }
 
       setCarregando(false);
@@ -932,12 +972,38 @@ export default function CalendarioQuatroCamadas({
           aulaImpactada === true || coincideComMinhaAula
         );
 
+        const dadosProvaCompleta =
+          idNumericoEvento && mapaMinhasProvasDocente[idNumericoEvento]
+            ? mapaMinhasProvasDocente[idNumericoEvento]
+            : null;
+        const tipoEventoNorm = String(
+          dadosProvaCompleta?.tipoEvento ||
+            ev?.tipoEvento ||
+            eventoCompleto?.tipo_evento ||
+            ""
+        ).toUpperCase();
+        const ehAvaliacaoEditavel =
+          ehEventoAcademico &&
+          ehMinhaDisciplina &&
+          (Boolean(dadosProvaCompleta) ||
+            TIPOS_AVALIACAO_DOCENTE.has(tipoEventoNorm));
+
         const origemCompat =
           origemBase && typeof origemBase === "object"
             ? {
                 ...origemBase,
                 ehMinhaDisciplina,
                 eh_minha_disciplina: ehMinhaDisciplina,
+                docenteNome: docenteNome || origemBase.docenteNome || "",
+                disciplinaCodigo:
+                  ev?.disciplinaCodigo || origemBase.disciplinaCodigo || "",
+                ofertaDisciplinaId:
+                  ev?.ofertaDisciplinaId ??
+                  origemBase.ofertaDisciplinaId ??
+                  origemBase.oferta_disciplina_id ??
+                  null,
+                faixaHorarioCodigo:
+                  ev?.faixaHorarioCodigo || origemBase.faixaHorarioCodigo || "",
                 qtd_alunos_impactados:
                   qtdAlunosImpactados ??
                   origemBase.qtd_alunos_impactados ??
@@ -965,10 +1031,22 @@ export default function CalendarioQuatroCamadas({
           subtitulo,
           status: statusNormalizado,
           horario,
-          propagado2b: Boolean(eventoCompleto?.propagado_camada_2b),
-          possuiConflito: Boolean(eventoCompleto?.possui_conflito_detectado),
-          minutosExtensao: eventoCompleto?.minutos_extensao_prova || 0,
+          propagado2b: Boolean(
+            dadosProvaCompleta?.propagadoCamada2b ??
+              eventoCompleto?.propagado_camada_2b
+          ),
+          possuiConflito: Boolean(
+            dadosProvaCompleta?.possuiConflitoDetectado ??
+              eventoCompleto?.possui_conflito_detectado
+          ),
+          minutosExtensao:
+            dadosProvaCompleta?.minutosExtensaoProva ??
+            eventoCompleto?.minutos_extensao_prova ??
+            0,
           origem: origemCompat,
+          idEventoNumerico: idNumericoEvento ? Number(idNumericoEvento) : null,
+          dadosProvaCompleta,
+          ehAvaliacaoEditavel,
           ehEventoAcademico,
           ehSessaoAula,
           ehMinhaDisciplina,
@@ -1226,6 +1304,7 @@ export default function CalendarioQuatroCamadas({
     itensDocenteApi,
     mapaEventosAcademicosDocente,
     mapaFaixas,
+    mapaMinhasProvasDocente,
     modoDocente,
     sabadosReferencia,
     sessoesAula,
@@ -1326,6 +1405,95 @@ export default function CalendarioQuatroCamadas({
     if (onSelecionarEvento && item.ehEventoAcademico) {
       onSelecionarEvento(item.origem);
     }
+  }
+
+  function handleEditarItemDocente(item) {
+    if (!onEditarProvaDocente) {
+      return;
+    }
+    if (item.dadosProvaCompleta) {
+      onEditarProvaDocente({ ...item.dadosProvaCompleta });
+      return;
+    }
+    const o = item.origem || {};
+    onEditarProvaDocente({
+      id: item.idEventoNumerico || o.id,
+      ofertaDisciplinaId: o.ofertaDisciplinaId ?? o.oferta_disciplina_id,
+      tipoEvento: o.tipoEvento ?? o.tipo_evento ?? "PROVA_PRESENCIAL",
+      titulo: o.titulo || item.titulo,
+      descricao: o.descricao || "",
+      dataEvento: o.dataEvento || o.data_evento || item.data,
+      faixaHorarioId: o.faixaHorarioId ?? o.faixa_horario_id,
+      localEvento: o.localEvento || o.local_evento || "",
+      impactaOutrosHorarios: Boolean(
+        o.impactaOutrosHorarios ?? o.impacta_outros_horarios
+      ),
+      minutosExtensaoProva:
+        o.minutosExtensaoProva ??
+        o.minutos_extensao_prova ??
+        item.minutosExtensao ??
+        0,
+    });
+  }
+
+  function handleSolicitarExclusaoItemDocente(item) {
+    const id = item.idEventoNumerico || item.origem?.id;
+    if (!id) {
+      return;
+    }
+    setErroExclusaoProva("");
+    setProvaParaExcluir({
+      id,
+      titulo: item.titulo,
+      disciplinaRotulo: item.disciplinaRotulo,
+    });
+  }
+
+  async function handleConfirmarExclusaoProva() {
+    if (!provaParaExcluir?.id) {
+      return;
+    }
+    setExcluindoProva(true);
+    setErroExclusaoProva("");
+    try {
+      await excluirProvaDocente(provaParaExcluir.id);
+      setProvaParaExcluir(null);
+      await carregarDadosCalendario();
+      if (onExcluirProvaConcluida) {
+        onExcluirProvaConcluida();
+      }
+    } catch (err) {
+      setErroExclusaoProva(
+        sanitizarMensagemErro(err?.message, err?.status) ||
+          "Não foi possível excluir esta avaliação agora."
+      );
+      setProvaParaExcluir(null);
+    } finally {
+      setExcluindoProva(false);
+    }
+  }
+
+  function handleAcionarMediacaoItem(item) {
+    if (!onSolicitarMediacaoDocente) {
+      return;
+    }
+    const origem = item.origem || {};
+    const dataBr = formatarDataBr(item.data);
+    const discNome =
+      item.disciplinaRotulo || origem.disciplinaCodigo || "sua disciplina";
+    onSolicitarMediacaoDocente({
+      docenteNome: origem.docenteNome || origem.docente_nome || "",
+      ofertaConflitanteId:
+        origem.ofertaDisciplinaId ?? origem.oferta_disciplina_id ?? "",
+      eventoConflitanteId: item.idEventoNumerico || origem.id || "",
+      disciplinaConflitoCodigo:
+        origem.disciplinaCodigo || origem.disciplina_codigo || "",
+      dataProposta: item.data,
+      faixaHorarioCodigo:
+        origem.faixaHorarioCodigo || origem.faixa_horario_codigo || "",
+      tipoSolicitacao: "CONFLITO_MESMO_DIA",
+      mensagemInicial: `Olá! Gostaria de alinhar o agendamento referente a "${item.titulo}" (${discNome}) em ${dataBr}${item.horario ? ` (${item.horario})` : ""}. Podemos conversar sobre uma alternativa para evitar sobrecarga aos estudantes?`,
+    });
   }
 
   function renderizarBadgeStatus(status) {
@@ -1522,6 +1690,25 @@ export default function CalendarioQuatroCamadas({
             className="text-xs font-semibold underline whitespace-nowrap shrink-0 cursor-pointer"
           >
             Tentar novamente
+          </button>
+        </div>
+      )}
+
+      {erroExclusaoProva && (
+        <div
+          role="alert"
+          className="rounded-xl border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--text-primary)] flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--color-danger)]" aria-hidden="true" />
+            <span>{erroExclusaoProva}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setErroExclusaoProva("")}
+            className="text-xs font-semibold underline whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Fechar
           </button>
         </div>
       )}
@@ -1945,72 +2132,118 @@ export default function CalendarioQuatroCamadas({
                       </div>
                     )}
 
-                    {item.ehEventoAcademico &&
-                      onAbrirVisibilidadeCruzada &&
-                      (item.camadaId === "CAMADA_2B" ||
-                        item.camadaId === "CAMADA_3" ||
-                        (modoDocente && item.todosAlunosImpactados)) && (
-                        <div className="pt-1">
-                          {modoDocente ? (
-                            item.ehMinhaDisciplina ? (
+                    {(item.ehEventoAcademico &&
+                      (onAbrirVisibilidadeCruzada ||
+                        (modoDocente &&
+                          ((item.ehAvaliacaoEditavel && onEditarProvaDocente) ||
+                            (!item.ehMinhaDisciplina &&
+                              !item.todosAlunosImpactados &&
+                              onSolicitarMediacaoDocente))))) && (
+                      <div className="pt-1 flex flex-wrap items-center gap-2">
+                        {onAbrirVisibilidadeCruzada &&
+                          (item.camadaId === "CAMADA_2B" ||
+                            item.camadaId === "CAMADA_3" ||
+                            (modoDocente && item.todosAlunosImpactados)) && (
+                            <>
+                              {modoDocente ? (
+                                item.ehMinhaDisciplina ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onAbrirVisibilidadeCruzada(item.origem)}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-primary)] bg-[var(--bg-surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-[var(--text-on-primary)] transition-colors cursor-pointer"
+                                  >
+                                    <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>
+                                      Ver alunos da turma
+                                      {typeof item.qtdAlunosImpactados === "number"
+                                        ? ` (${item.qtdAlunosImpactados})`
+                                        : ""}
+                                    </span>
+                                  </button>
+                                ) : typeof item.qtdAlunosImpactados === "number" &&
+                                  item.qtdAlunosImpactados === 0 ? (
+                                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                                    <CheckCircle2
+                                      className="w-3 h-3 shrink-0 text-[var(--text-muted)]"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Sem choque com suas turmas neste horário</span>
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => onAbrirVisibilidadeCruzada(item.origem)}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:opacity-90 transition-opacity cursor-pointer"
+                                  >
+                                    <Users
+                                      className="w-3.5 h-3.5 text-[var(--color-warning)]"
+                                      aria-hidden="true"
+                                    />
+                                    <span>
+                                      Ver alunos impactados
+                                      {typeof item.qtdAlunosImpactados === "number"
+                                        ? ` (${item.qtdAlunosImpactados})`
+                                        : ""}
+                                    </span>
+                                  </button>
+                                )
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => onAbrirVisibilidadeCruzada(item.origem)}
+                                  className="text-xs font-semibold text-[var(--color-primary)] hover:underline inline-flex items-center gap-1.5 cursor-pointer"
+                                >
+                                  <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>
+                                    Ver alunos impactados
+                                    {typeof item.qtdAlunosImpactados === "number" &&
+                                    !item.todosAlunosImpactados
+                                      ? ` (${item.qtdAlunosImpactados})`
+                                      : ""}
+                                  </span>
+                                </button>
+                              )}
+                            </>
+                          )}
+
+                        {modoDocente &&
+                          item.ehAvaliacaoEditavel &&
+                          onEditarProvaDocente && (
+                            <>
                               <button
                                 type="button"
-                                onClick={() => onAbrirVisibilidadeCruzada(item.origem)}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-primary)] bg-[var(--bg-surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-[var(--text-on-primary)] transition-colors cursor-pointer"
+                                onClick={() => handleEditarItemDocente(item)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] transition-colors cursor-pointer"
                               >
-                                <Users className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>
-                                  Ver alunos da turma
-                                  {typeof item.qtdAlunosImpactados === "number"
-                                    ? ` (${item.qtdAlunosImpactados})`
-                                    : ""}
-                                </span>
+                                <Edit3 className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+                                <span>Editar</span>
                               </button>
-                            ) : typeof item.qtdAlunosImpactados === "number" &&
-                              item.qtdAlunosImpactados === 0 ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                                <CheckCircle2
-                                  className="w-3 h-3 shrink-0 text-[var(--text-muted)]"
-                                  aria-hidden="true"
-                                />
-                                <span>Sem choque com suas turmas neste horário</span>
-                              </span>
-                            ) : (
                               <button
                                 type="button"
-                                onClick={() => onAbrirVisibilidadeCruzada(item.origem)}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:opacity-90 transition-opacity cursor-pointer"
+                                onClick={() => handleSolicitarExclusaoItemDocente(item)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-danger)] bg-[var(--bg-surface)] hover:bg-[var(--color-danger-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger)] transition-colors cursor-pointer"
                               >
-                                <Users
-                                  className="w-3.5 h-3.5 text-[var(--color-warning)]"
-                                  aria-hidden="true"
-                                />
-                                <span>
-                                  Ver alunos impactados
-                                  {typeof item.qtdAlunosImpactados === "number"
-                                    ? ` (${item.qtdAlunosImpactados})`
-                                    : ""}
-                                </span>
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Excluir</span>
                               </button>
-                            )
-                          ) : (
+                            </>
+                          )}
+
+                        {modoDocente &&
+                          !item.ehMinhaDisciplina &&
+                          !item.todosAlunosImpactados &&
+                          onSolicitarMediacaoDocente && (
                             <button
                               type="button"
-                              onClick={() => onAbrirVisibilidadeCruzada(item.origem)}
-                              className="text-xs font-semibold text-[var(--color-primary)] hover:underline inline-flex items-center gap-1.5 cursor-pointer"
+                              onClick={() => handleAcionarMediacaoItem(item)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] hover:bg-[var(--bg-surface-hover)] px-2.5 py-1 text-xs font-semibold text-[var(--color-primary)] transition-colors cursor-pointer"
                             >
-                              <Users className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>
-                                Ver alunos impactados
-                                {typeof item.qtdAlunosImpactados === "number" &&
-                                !item.todosAlunosImpactados
-                                  ? ` (${item.qtdAlunosImpactados})`
-                                  : ""}
-                              </span>
+                              <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Solicitar mediação</span>
                             </button>
                           )}
-                        </div>
-                      )}
+                      </div>
+                    )}
                   </li>
                   );
                 })}
@@ -2152,7 +2385,50 @@ export default function CalendarioQuatroCamadas({
                       {item.horario || "—"}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
-                      {renderizarBadgeStatus(item.status)}
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        {renderizarBadgeStatus(item.status)}
+                        {modoDocente &&
+                          item.ehEventoAcademico &&
+                          item.ehAvaliacaoEditavel &&
+                          onEditarProvaDocente && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleEditarItemDocente(item)}
+                                title="Editar avaliação"
+                                aria-label={`Editar ${item.titulo}`}
+                                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] px-2 py-1 text-[11px] font-semibold text-[var(--text-primary)] cursor-pointer"
+                              >
+                                <Edit3 className="w-3 h-3 text-[var(--color-primary)]" aria-hidden="true" />
+                                <span>Editar</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSolicitarExclusaoItemDocente(item)}
+                                title="Excluir avaliação"
+                                aria-label={`Excluir ${item.titulo}`}
+                                className="inline-flex items-center gap-1 rounded-md border border-[var(--color-danger)] bg-[var(--bg-surface)] hover:bg-[var(--color-danger-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--color-danger)] cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" aria-hidden="true" />
+                                <span>Excluir</span>
+                              </button>
+                            </>
+                          )}
+                        {modoDocente &&
+                          item.ehEventoAcademico &&
+                          !item.ehMinhaDisciplina &&
+                          !item.todosAlunosImpactados &&
+                          onSolicitarMediacaoDocente && (
+                            <button
+                              type="button"
+                              onClick={() => handleAcionarMediacaoItem(item)}
+                              className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] hover:bg-[var(--bg-surface-hover)] px-2 py-1 text-[11px] font-semibold text-[var(--color-primary)] cursor-pointer"
+                            >
+                              <MessageSquarePlus className="w-3 h-3" aria-hidden="true" />
+                              <span>Solicitar mediação</span>
+                            </button>
+                          )}
+                      </div>
                     </td>
                   </tr>
                   );
@@ -2162,6 +2438,28 @@ export default function CalendarioQuatroCamadas({
           )}
         </div>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(provaParaExcluir)}
+        title="Excluir avaliação do calendário"
+        message="Tem certeza de que deseja excluir esta avaliação? Ela será removida do calendário das turmas e dos estudantes."
+        itemName={
+          provaParaExcluir
+            ? [provaParaExcluir.titulo, provaParaExcluir.disciplinaRotulo]
+                .filter(Boolean)
+                .join(" · ")
+            : ""
+        }
+        confirmLabel="Sim, excluir"
+        cancelLabel="Cancelar"
+        loading={excluindoProva}
+        onConfirm={handleConfirmarExclusaoProva}
+        onCancel={() => {
+          if (!excluindoProva) {
+            setProvaParaExcluir(null);
+          }
+        }}
+      />
     </section>
   );
 }
