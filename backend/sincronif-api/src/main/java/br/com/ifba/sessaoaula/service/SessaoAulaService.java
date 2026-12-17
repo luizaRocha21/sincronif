@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -66,6 +67,22 @@ public class SessaoAulaService implements SessaoAulaIService {
             StatusSessaoAulaEnum.CANCELADA_DOCENTE
     );
 
+    private static final ZoneId ZONA_BAHIA = ZoneId.of("America/Bahia");
+
+    private static final EnumSet<StatusSessaoAulaEnum> STATUS_CANCELADOS_REPOSICAO = EnumSet.of(
+            StatusSessaoAulaEnum.NEGADA,
+            StatusSessaoAulaEnum.CANCELADA_DOCENTE,
+            StatusSessaoAulaEnum.CANCELADA_INSTITUCIONAL
+    );
+
+    private static final EnumSet<StatusSessaoAulaEnum> STATUS_FUTUROS_ELEGIVEIS_REPOSICAO = EnumSet.of(
+            StatusSessaoAulaEnum.NEGADA,
+            StatusSessaoAulaEnum.CANCELADA_DOCENTE,
+            StatusSessaoAulaEnum.CANCELADA_INSTITUCIONAL,
+            StatusSessaoAulaEnum.PENDENTE,
+            StatusSessaoAulaEnum.CONFIRMADA
+    );
+
     private static final EnumSet<PapelUsuarioEnum> PAPEIS_ESTUDANTIS = EnumSet.of(
             PapelUsuarioEnum.ESTUDANTE,
             PapelUsuarioEnum.REPRESENTANTE_TURMA,
@@ -90,8 +107,15 @@ public class SessaoAulaService implements SessaoAulaIService {
                 pageable.getPageNumber(), pageable.getPageSize());
         Optional<EscopoDocenteSessoes> escopoDocenteOpt = resolverEscopoDocenteAutenticado();
         if (escopoDocenteOpt.isPresent()) {
+            LocalDate hoje = LocalDate.now(ZONA_BAHIA);
+            EscopoDocenteSessoes escopoDocente = escopoDocenteOpt.get();
             List<SessaoAula> todas = sessaoAulaRepository.findByExcluidoEmIsNull(Pageable.unpaged()).getContent();
-            return filtrarEPaginar(todas, escopoDocenteOpt.get()::pertenceAoDocente, pageable);
+            return filtrarEPaginar(
+                    todas,
+                    sessao -> escopoDocente.pertenceAoDocente(sessao)
+                            && ehSessaoElegivelParaReposicao(sessao, hoje),
+                    pageable
+            );
         }
         Optional<EscopoEstudanteSessoes> escopoEstudanteOpt = resolverEscopoEstudanteAutenticado();
         if (escopoEstudanteOpt.isPresent()) {
@@ -423,6 +447,25 @@ public class SessaoAulaService implements SessaoAulaIService {
         int inicio = (int) Math.min(pageable.getOffset(), filtradas.size());
         int fim = Math.min(inicio + pageable.getPageSize(), filtradas.size());
         return new PageImpl<>(filtradas.subList(inicio, fim), pageable, filtradas.size());
+    }
+
+    /**
+     * Regra de elegibilidade para o seletor de "Reposições &amp; Acordos" do docente:
+     * <ul>
+     *     <li>Datas passadas ({@code dataAula < hoje}): somente sessões {@code NEGADA} ou {@code CANCELADA}.</li>
+     *     <li>Hoje e datas futuras ({@code dataAula >= hoje}): sessões {@code NEGADA}, {@code CANCELADA},
+     *         {@code PENDENTE} ou {@code CONFIRMADA} futura ainda passível de remarcação.</li>
+     * </ul>
+     */
+    public static boolean ehSessaoElegivelParaReposicao(SessaoAula sessao, LocalDate hoje) {
+        if (sessao == null || sessao.getDataAula() == null || sessao.getStatus() == null) {
+            return false;
+        }
+        LocalDate referencia = hoje != null ? hoje : LocalDate.now(ZONA_BAHIA);
+        if (sessao.getDataAula().isBefore(referencia)) {
+            return STATUS_CANCELADOS_REPOSICAO.contains(sessao.getStatus());
+        }
+        return STATUS_FUTUROS_ELEGIVEIS_REPOSICAO.contains(sessao.getStatus());
     }
 
     private record EscopoDocenteSessoes(Long perfilDocenteId, Set<Long> ofertasAtivasIds) {

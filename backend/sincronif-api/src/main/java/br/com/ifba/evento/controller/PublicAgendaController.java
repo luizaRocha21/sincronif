@@ -195,12 +195,11 @@ public class PublicAgendaController {
                 .filter(evento -> pertenceAoFiltroCursoEvento(evento, cursoFiltradoId))
                 .toList();
 
-        // Camada 2A: Sessões diárias de aula (não excluídas, não canceladas, não passadas)
+        // Camada 2A: Sessões diárias de aula (não excluídas, não passadas — preservando NEGADA/CANCELADA visíveis em vermelho)
         final List<SessaoAula> sessoesPublicas = sessaoAulaRepository
                 .findByDataAulaBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
                 .filter(sessao -> sessao.getExcluidoEm() == null)
                 .filter(sessao -> sessao.getDataAula() != null && !sessao.getDataAula().isBefore(hoje))
-                .filter(sessao -> sessao.getStatus() != null && !STATUS_SESSAO_CANCELADOS.contains(sessao.getStatus()))
                 .filter(sessao -> sessao.getCursoId() != null && cursosAtivosPorId.containsKey(sessao.getCursoId()))
                 .filter(sessao -> cursoFiltradoId == null || cursoFiltradoId.equals(sessao.getCursoId()))
                 .toList();
@@ -419,6 +418,10 @@ public class PublicAgendaController {
                 ? disciplina.getNome().trim()
                 : null;
 
+        final boolean ehCancelada = sessao.getStatus() != null
+                && STATUS_SESSAO_CANCELADOS.contains(sessao.getStatus());
+        final String categoriaSessao = ehCancelada ? "AULA_CANCELADA" : "AULA";
+
         return new PublicAgendaEventoDto(
                 "sessao-" + sessao.getId(),
                 tituloAula,
@@ -434,7 +437,10 @@ public class PublicAgendaController {
                 Boolean.FALSE,
                 null,
                 disciplinaCodigo,
-                disciplinaNome
+                disciplinaNome,
+                categoriaSessao,
+                sessao.getComentarioDocente(),
+                sessao.getComentarioDocente()
         );
     }
 

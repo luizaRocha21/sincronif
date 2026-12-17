@@ -23,6 +23,7 @@ import br.com.ifba.infrastructure.enums.StatusEventoAcademicoEnum;
 import br.com.ifba.infrastructure.enums.StatusMatriculaEnum;
 import br.com.ifba.infrastructure.enums.StatusSessaoAulaEnum;
 import br.com.ifba.infrastructure.enums.TipoEventoAcademicoEnum;
+import br.com.ifba.infrastructure.enums.TurnoEnum;
 import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.security.ScopedRbacService;
 import br.com.ifba.matricula.entity.Matricula;
@@ -62,8 +63,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -74,10 +77,14 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -97,7 +104,11 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
     private static final int LIMITE_MAXIMO_SUGESTOES = 50;
     private static final int JANELA_PADRAO_DIAS = 30;
     private static final int SCORE_CORTE_VERDE = 75;
+    private static final long DURACAO_MAXIMA_FAIXA_SIMPLES_MIN = 120L;
+    private static final ZoneId ZONA_BAHIA = ZoneId.of("America/Bahia");
     private static final DateTimeFormatter HORA_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+    private static final Set<String> FAIXAS_NOTURNAS_OFICIAIS = Set.of("N12", "N34", "N56");
+    private static final Pattern PADRAO_FAIXA_DOIS_DIGITOS = Pattern.compile("^([MNV])(\\d)(\\d)(?:_.*)?$");
 
     private static final EnumSet<StatusSessaoAulaEnum> STATUS_SESSAO_INATIVOS = EnumSet.of(
             StatusSessaoAulaEnum.NEGADA,
@@ -835,7 +846,7 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
 
         LocalDate inicioPadrao = dataInicio != null
                 ? dataInicio
-                : maxData(LocalDate.now(), sessaoOrigem.getDataAula().plusDays(1));
+                : maxData(LocalDate.now(ZONA_BAHIA), sessaoOrigem.getDataAula().plusDays(1));
 
         return calcularSlotsRanqueados(
                 "OPCOES_REPOSICAO",
@@ -868,7 +879,7 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
 
         IRegraModalidadeStrategy strategy = regraModalidadeFactory.obterPorModalidadeId(curso.getModalidadeId());
 
-        LocalDate hoje = LocalDate.now();
+        LocalDate hoje = LocalDate.now(ZONA_BAHIA);
         LocalDate inicioJanela = dataInicioParam != null
                 ? dataInicioParam
                 : maxData(hoje, periodo.getDataInicio());
@@ -890,25 +901,18 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                 ? LIMITE_PADRAO_SUGESTOES
                 : Math.max(1, Math.min(LIMITE_MAXIMO_SUGESTOES, limiteParam));
 
-        // Carregamento em lote de dados da janela (evita N+1 e garante determinismo)
+        // 1. Apenas faixas simples oficiais do turno da turma (ex.: N12, N34, N56; descarta faixas compostas como N36)
         Map<Long, FaixaHorarioCampus> todasFaixasPorId = carregarFaixasPorId();
-        List<FaixaHorarioCampus> faixasCandidatas = todasFaixasPorId.values().stream()
-                .filter(f -> Boolean.TRUE.equals(f.getAtiva()))
-                .filter(f -> curso.getTurnoPadrao() == null || curso.getTurnoPadrao() == f.getTurno())
-                .sorted(Comparator.comparing(FaixaHorarioCampus::getOrdem)
-                        .thenComparing(FaixaHorarioCampus::getHoraInicio))
-                .toList();
-        if (faixasCandidatas.isEmpty()) {
-            faixasCandidatas = todasFaixasPorId.values().stream()
-                    .filter(f -> Boolean.TRUE.equals(f.getAtiva()))
-                    .sorted(Comparator.comparing(FaixaHorarioCampus::getOrdem)
-                            .thenComparing(FaixaHorarioCampus::getHoraInicio))
-                    .toList();
-        }
+        List<FaixaHorarioCampus> faixasCandidatas = filtrarFaixasCandidatasSimples(
+                todasFaixasPorId, curso.getTurnoPadrao());
 
         List<HorarioOferta> horariosRegulares = horarioOfertaRepository
                 .findByOfertaDisciplinaIdAndAtivoTrue(oferta.getId());
+        if (horariosRegulares == null) {
+            horariosRegulares = List.of();
+        }
         Set<String> chavesHorariosRegulares = horariosRegulares.stream()
+                .filter(h -> h != null && h.getDiaSemana() != null && h.getFaixaHorarioId() != null)
                 .map(h -> h.getDiaSemana().name() + "#" + h.getFaixaHorarioId())
                 .collect(Collectors.toSet());
 
@@ -924,45 +928,135 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                 .collect(Collectors.toMap(
                         SabadoReferencia::getDataSabado, Function.identity(), (a, b) -> a));
 
+        // 2. Estudantes com matrícula ATIVA (CURSANDO) na oferta alvo e TODAS as demais disciplinas em que estão matriculados
         Set<Long> estudantesDaOferta = matriculaRepository
                 .findByOfertaDisciplinaIdAndStatus(oferta.getId(), StatusMatriculaEnum.CURSANDO)
                 .stream()
                 .map(Matricula::getPerfilEstudanteId)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
 
         Map<Long, PerfilEstudante> perfisEstudantesOferta = estudantesDaOferta.isEmpty()
                 ? Map.of()
                 : perfilEstudanteRepository.findAllById(estudantesDaOferta).stream()
-                        .filter(p -> Boolean.TRUE.equals(p.getAtivo()))
-                        .collect(Collectors.toMap(PerfilEstudante::getId, Function.identity()));
+                        .filter(p -> p != null && p.getId() != null && Boolean.TRUE.equals(p.getAtivo()))
+                        .collect(Collectors.toMap(PerfilEstudante::getId, Function.identity(), (a, b) -> a));
 
-        List<SessaoAula> sessoesAtivasJanela = sessaoAulaRepository
-                .findByDataAulaBetweenAndExcluidoEmIsNull(inicioJanela, fimJanela)
-                .stream()
-                .filter(s -> !STATUS_SESSAO_INATIVOS.contains(s.getStatus()))
+        Map<Long, Set<Long>> ofertasPorEstudante = new HashMap<>();
+        Set<Long> todasOfertasDosEstudantes = new HashSet<>();
+        todasOfertasDosEstudantes.add(oferta.getId());
+        if (!estudantesDaOferta.isEmpty()) {
+            List<Matricula> matriculasEstudantes = matriculaRepository
+                    .findByPerfilEstudanteIdInAndStatus(estudantesDaOferta, StatusMatriculaEnum.CURSANDO);
+            if (matriculasEstudantes != null) {
+                for (Matricula m : matriculasEstudantes) {
+                    if (m != null && m.getPerfilEstudanteId() != null && m.getOfertaDisciplinaId() != null) {
+                        ofertasPorEstudante
+                                .computeIfAbsent(m.getPerfilEstudanteId(), k -> new HashSet<>())
+                                .add(m.getOfertaDisciplinaId());
+                        todasOfertasDosEstudantes.add(m.getOfertaDisciplinaId());
+                    }
+                }
+            }
+        }
+
+        // 3. Todas as ofertas ativas do docente alvo (para detectar choques de grade regular, ex.: POO vs PRG04)
+        Set<Long> ofertasAtivasDocenteIds = new HashSet<>();
+        ofertasAtivasDocenteIds.add(oferta.getId());
+        if (docenteAlvoId != null) {
+            List<OfertaDisciplina> ofertasDoc = ofertaDisciplinaRepository.findAtivasPorDocente(docenteAlvoId);
+            if (ofertasDoc == null || ofertasDoc.isEmpty()) {
+                List<OfertaDisciplina> ofertasDocFallback = ofertaDisciplinaRepository
+                        .findByDocenteResponsavelIdOrDocenteApoioId(docenteAlvoId, docenteAlvoId);
+                if (ofertasDocFallback != null) {
+                    ofertasDoc = ofertasDocFallback.stream()
+                            .filter(o -> o != null && Boolean.TRUE.equals(o.getAtiva()))
+                            .toList();
+                }
+            }
+            if (ofertasDoc != null) {
+                ofertasDoc.stream()
+                        .map(OfertaDisciplina::getId)
+                        .filter(Objects::nonNull)
+                        .forEach(ofertasAtivasDocenteIds::add);
+            }
+        }
+
+        // 4. Sessões de aula na janela (ativas e canceladas, para respeitar cancelamentos pontuais na grade regular)
+        List<SessaoAula> todasSessoesJanela = sessaoAulaRepository
+                .findByDataAulaBetweenAndExcluidoEmIsNull(inicioJanela, fimJanela);
+        if (todasSessoesJanela == null) {
+            todasSessoesJanela = List.of();
+        }
+        List<SessaoAula> sessoesAtivasJanela = todasSessoesJanela.stream()
+                .filter(s -> s != null && s.getDataAula() != null && !STATUS_SESSAO_INATIVOS.contains(s.getStatus()))
+                .toList();
+        List<SessaoAula> sessoesInativasJanela = todasSessoesJanela.stream()
+                .filter(s -> s != null && s.getDataAula() != null && STATUS_SESSAO_INATIVOS.contains(s.getStatus()))
                 .toList();
 
         Map<LocalDate, List<SessaoAula>> sessoesPorData = sessoesAtivasJanela.stream()
                 .collect(Collectors.groupingBy(SessaoAula::getDataAula));
+        Map<LocalDate, List<SessaoAula>> sessoesInativasPorData = sessoesInativasJanela.stream()
+                .collect(Collectors.groupingBy(SessaoAula::getDataAula));
 
-        Set<Long> ofertasNaJanela = sessoesAtivasJanela.stream()
-                .map(SessaoAula::getOfertaDisciplinaId)
-                .collect(Collectors.toSet());
-        ofertasNaJanela.add(oferta.getId());
-
+        // 5. Eventos acadêmicos ativos na janela (provas, entregas, seminários, eventos de curso/campus)
         List<EventoAcademico> eventosJanela = eventoAcademicoRepository
                 .findByDataEventoBetweenAndExcluidoEmIsNull(inicioJanela, fimJanela)
                 .stream()
-                .filter(e -> e.getStatus() != StatusEventoAcademicoEnum.CANCELADO)
+                .filter(e -> e != null && e.getDataEvento() != null
+                        && e.getStatus() != StatusEventoAcademicoEnum.CANCELADO)
                 .toList();
-        eventosJanela.stream()
-                .map(EventoAcademico::getOfertaDisciplinaId)
-                .filter(id -> id != null)
-                .forEach(ofertasNaJanela::add);
-
-        Map<Long, Set<Long>> estudantesPorOferta = mapearEstudantesCursandoPorOferta(ofertasNaJanela);
         Map<LocalDate, List<EventoAcademico>> eventosPorData = eventosJanela.stream()
                 .collect(Collectors.groupingBy(EventoAcademico::getDataEvento));
+
+        // 6. Consolidação de ofertas relevantes, matrículas por oferta, horários regulares e rótulos de disciplinas
+        Set<Long> ofertasNaJanela = new HashSet<>(todasOfertasDosEstudantes);
+        ofertasNaJanela.addAll(ofertasAtivasDocenteIds);
+        sessoesAtivasJanela.stream()
+                .map(SessaoAula::getOfertaDisciplinaId)
+                .filter(Objects::nonNull)
+                .forEach(ofertasNaJanela::add);
+        eventosJanela.stream()
+                .map(EventoAcademico::getOfertaDisciplinaId)
+                .filter(Objects::nonNull)
+                .forEach(ofertasNaJanela::add);
+
+        Map<Long, Set<Long>> estudantesPorOferta = new HashMap<>(mapearEstudantesCursandoPorOferta(ofertasNaJanela));
+        for (Map.Entry<Long, Set<Long>> entry : ofertasPorEstudante.entrySet()) {
+            Long estId = entry.getKey();
+            for (Long ofId : entry.getValue()) {
+                estudantesPorOferta.computeIfAbsent(ofId, k -> new HashSet<>()).add(estId);
+            }
+        }
+        // Garante mapa reverso estudante -> ofertas a partir de estudantesPorOferta (mesmo se mock não stubbar findByPerfilEstudanteIdIn)
+        for (Map.Entry<Long, Set<Long>> entry : estudantesPorOferta.entrySet()) {
+            Long ofId = entry.getKey();
+            for (Long estId : entry.getValue()) {
+                if (estudantesDaOferta.contains(estId)) {
+                    ofertasPorEstudante.computeIfAbsent(estId, k -> new HashSet<>()).add(ofId);
+                }
+            }
+        }
+
+        Map<Long, List<HorarioOferta>> horariosRegularesPorOferta = new HashMap<>();
+        List<HorarioOferta> horariosTodasOfertas = ofertasNaJanela.isEmpty()
+                ? List.of()
+                : horarioOfertaRepository.findByOfertaDisciplinaIdInAndAtivoTrue(ofertasNaJanela);
+        if (horariosTodasOfertas != null) {
+            for (HorarioOferta h : horariosTodasOfertas) {
+                if (h != null && h.getOfertaDisciplinaId() != null && !Boolean.FALSE.equals(h.getAtivo())) {
+                    horariosRegularesPorOferta
+                            .computeIfAbsent(h.getOfertaDisciplinaId(), k -> new ArrayList<>())
+                            .add(h);
+                }
+            }
+        }
+        if (!horariosRegulares.isEmpty() && !horariosRegularesPorOferta.containsKey(oferta.getId())) {
+            horariosRegularesPorOferta.put(oferta.getId(), horariosRegulares);
+        }
+
+        Map<Long, String> rotuloDisciplinaPorOfertaId = carregarRotulosDisciplinaPorOferta(ofertasNaJanela);
 
         List<EventoAcademico> provasExistentesDaOferta = modoProva
                 ? eventoAcademicoRepository
@@ -973,13 +1067,14 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                         .toList()
                 : List.of();
 
-        // Disponibilidade do docente alvo (multi-curso + Camada 4) em toda a janela
+        // 7. Disponibilidade do docente alvo (sessões multi-curso + Camada 4) em toda a janela
         List<SessaoAula> sessoesDocenteJanela = docenteAlvoId != null
                 ? sessaoAulaRepository
                         .findByDocenteEfetivoIdAndDataAulaBetweenAndExcluidoEmIsNull(
                                 docenteAlvoId, inicioJanela, fimJanela)
                         .stream()
-                        .filter(s -> !STATUS_SESSAO_INATIVOS.contains(s.getStatus()))
+                        .filter(s -> s != null && s.getDataAula() != null
+                                && !STATUS_SESSAO_INATIVOS.contains(s.getStatus()))
                         .toList()
                 : List.of();
         Map<LocalDate, List<SessaoAula>> sessoesDocentePorData = sessoesDocenteJanela.stream()
@@ -999,6 +1094,7 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
 
         List<OpcaoSlotRanqueadoDto> opcoesViaveis = new ArrayList<>();
         long minDiasEntreProvas = strategy.getMinHorasDevolucaoAntesProximaProva() / 24L;
+        int totalEstudantesTurma = estudantesDaOferta.size();
 
         for (LocalDate data = inicioJanela; !data.isAfter(fimJanela); data = data.plusDays(1)) {
             final LocalDate dataAtual = data;
@@ -1027,16 +1123,39 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                     : diaSemanaCalendario;
 
             List<SessaoAula> sessoesDoDia = sessoesPorData.getOrDefault(data, List.of());
+            List<SessaoAula> sessoesInativasDoDia = sessoesInativasPorData.getOrDefault(data, List.of());
             List<SessaoAula> sessoesDocenteDoDia = sessoesDocentePorData.getOrDefault(data, List.of());
             List<EventoPessoal> camada4DoDia = camada4DocentePorData.getOrDefault(data, List.of());
             List<EventoAcademico> eventosDoDia = eventosPorData.getOrDefault(data, List.of());
 
             for (FaixaHorarioCampus faixa : faixasCandidatas) {
-                // Hard check 1: disponibilidade multi-curso do docente (exceto a própria oferta quando modoProva)
-                boolean docenteOcupadoMultiCurso = sessoesDocenteDoDia.stream()
+                // Hard check 1a: disponibilidade multi-curso do docente por sessões materializadas
+                boolean docenteOcupadoSessao = sessoesDocenteDoDia.stream()
                         .filter(s -> !modoProva || !oferta.getId().equals(s.getOfertaDisciplinaId()))
                         .anyMatch(s -> faixasSobrepoem(faixa, todasFaixasPorId.get(s.getFaixaHorarioId())));
-                if (docenteOcupadoMultiCurso) {
+                if (docenteOcupadoSessao) {
+                    continue;
+                }
+
+                // Hard check 1b: disponibilidade do docente pela grade semanal regular (horarios_oferta)
+                boolean docenteOcupadoGradeRegular = false;
+                for (Long ofertaDocId : ofertasAtivasDocenteIds) {
+                    if (modoProva && oferta.getId().equals(ofertaDocId)) {
+                        continue;
+                    }
+                    if (ofertaOcupaFaixaNaData(
+                            ofertaDocId,
+                            faixa,
+                            diaSemanaEfetivo,
+                            sessoesDoDia,
+                            sessoesInativasDoDia,
+                            horariosRegularesPorOferta,
+                            todasFaixasPorId)) {
+                        docenteOcupadoGradeRegular = true;
+                        break;
+                    }
+                }
+                if (docenteOcupadoGradeRegular) {
                     continue;
                 }
 
@@ -1047,12 +1166,17 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                     continue;
                 }
 
-                // Hard check 3 (Reposição): oferta não pode já ter sessão ativa neste mesmo dia e faixa
+                // Hard check 3 (Reposição): oferta alvo não pode já ter aula ativa (sessão ou grade regular não cancelada) no mesmo dia/faixa
                 if (!modoProva) {
-                    boolean ofertaJaTemSessaoNoSlot = sessoesDoDia.stream()
-                            .anyMatch(s -> oferta.getId().equals(s.getOfertaDisciplinaId())
-                                    && faixa.getId().equals(s.getFaixaHorarioId()));
-                    if (ofertaJaTemSessaoNoSlot) {
+                    boolean ofertaJaTemAulaNoSlot = ofertaOcupaFaixaNaData(
+                            oferta.getId(),
+                            faixa,
+                            diaSemanaEfetivo,
+                            sessoesDoDia,
+                            sessoesInativasDoDia,
+                            horariosRegularesPorOferta,
+                            todasFaixasPorId);
+                    if (ofertaJaTemAulaNoSlot) {
                         continue;
                     }
                 }
@@ -1091,14 +1215,42 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                     motivos.add("Horário regular semanal da disciplina (+0).");
                 } else {
                     origemSlot = "FORA_DIA_REGULAR";
-                    score -= 10;
-                    motivos.add("Slot disponível fora do dia regular da disciplina (-10).");
+                    int penalidadeFora = modoProva ? 10 : 6;
+                    score -= penalidadeFora;
+                    motivos.add(modoProva
+                            ? "Slot disponível fora do dia regular da disciplina (-10)."
+                            : "Horário livre fora do dia regular da disciplina (-6).");
                 }
 
-                // Avalia conflito simultâneo de horário dos estudantes em outras ofertas no mesmo slot
+                // Fonte (a): Conflito direto de horário dos estudantes em TODAS as demais disciplinas (horarios_oferta + sessoes_aula) e eventos no mesmo slot
                 Set<Long> estudantesConflitoSlot = new HashSet<>();
+                Set<String> disciplinasConflitantesSet = new LinkedHashSet<>();
+
+                // a1) Aulas de outras ofertas (sessões ativas ou grade regular não cancelada)
+                for (Long estId : estudantesDaOferta) {
+                    Set<Long> ofertasDoEstudante = ofertasPorEstudante.getOrDefault(estId, Set.of());
+                    for (Long outraOfertaId : ofertasDoEstudante) {
+                        if (outraOfertaId == null || oferta.getId().equals(outraOfertaId)) {
+                            continue;
+                        }
+                        if (ofertaOcupaFaixaNaData(
+                                outraOfertaId,
+                                faixa,
+                                diaSemanaEfetivo,
+                                sessoesDoDia,
+                                sessoesInativasDoDia,
+                                horariosRegularesPorOferta,
+                                todasFaixasPorId)) {
+                            estudantesConflitoSlot.add(estId);
+                            disciplinasConflitantesSet.add(
+                                    rotuloDisciplinaPorOfertaId.getOrDefault(outraOfertaId, "Oferta #" + outraOfertaId));
+                        }
+                    }
+                }
+
+                // a2) Sessões ativas do dia cujas ofertas possam não estar em ofertasPorEstudante
                 for (SessaoAula sessao : sessoesDoDia) {
-                    if (oferta.getId().equals(sessao.getOfertaDisciplinaId())) {
+                    if (sessao.getOfertaDisciplinaId() == null || oferta.getId().equals(sessao.getOfertaDisciplinaId())) {
                         continue;
                     }
                     if (!faixasSobrepoem(faixa, todasFaixasPorId.get(sessao.getFaixaHorarioId()))) {
@@ -1106,32 +1258,75 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                     }
                     Set<Long> inscritosOutra = estudantesPorOferta
                             .getOrDefault(sessao.getOfertaDisciplinaId(), Set.of());
+                    boolean algumEmComum = false;
                     for (Long estId : estudantesDaOferta) {
                         if (inscritosOutra.contains(estId)) {
                             estudantesConflitoSlot.add(estId);
+                            algumEmComum = true;
                         }
+                    }
+                    if (algumEmComum) {
+                        disciplinasConflitantesSet.add(rotuloDisciplinaPorOfertaId.getOrDefault(
+                                sessao.getOfertaDisciplinaId(), "Oferta #" + sessao.getOfertaDisciplinaId()));
+                    }
+                }
+
+                // a3) Fonte (b1): Eventos acadêmicos/provas/entregas no MESMO SLOT (choque direto)
+                for (EventoAcademico ev : eventosDoDia) {
+                    if (ev.getOfertaDisciplinaId() != null && oferta.getId().equals(ev.getOfertaDisciplinaId())) {
+                        continue;
+                    }
+                    if (ev.getFaixaHorarioId() == null) {
+                        continue;
+                    }
+                    FaixaHorarioCampus faixaEv = todasFaixasPorId.get(ev.getFaixaHorarioId());
+                    if (!faixasSobrepoem(faixa, faixaEv)) {
+                        continue;
+                    }
+                    Set<Long> estEv = obterEstudantesDeEventoExistente(ev, estudantesPorOferta);
+                    boolean algumEmComum = false;
+                    for (Long estId : estudantesDaOferta) {
+                        if (estEv.contains(estId)) {
+                            estudantesConflitoSlot.add(estId);
+                            algumEmComum = true;
+                        }
+                    }
+                    if (algumEmComum) {
+                        disciplinasConflitantesSet.add(rotuloEventoParaMotivo(ev, rotuloDisciplinaPorOfertaId));
                     }
                 }
 
                 int qtdAlunosConflitoSlot = estudantesConflitoSlot.size();
-                if (qtdAlunosConflitoSlot > 0 && !estudantesDaOferta.isEmpty()) {
-                    // Se 100% da turma está em outra aula simultânea, descarta slot inviável
-                    if (qtdAlunosConflitoSlot >= estudantesDaOferta.size()) {
+                int qtdAlunosLivres = Math.max(0, totalEstudantesTurma - qtdAlunosConflitoSlot);
+                List<String> disciplinasConflitantes = new ArrayList<>(disciplinasConflitantesSet);
+
+                if (qtdAlunosConflitoSlot > 0 && totalEstudantesTurma > 0) {
+                    // Se 100% da turma está em outra aula/evento simultâneo, descarta slot inviável
+                    if (qtdAlunosConflitoSlot >= totalEstudantesTurma) {
                         continue;
                     }
-                    double proporcao = (double) qtdAlunosConflitoSlot / estudantesDaOferta.size();
-                    int penalidade = Math.max(15, (int) Math.round(45.0 * proporcao));
+                    double proporcao = (double) qtdAlunosConflitoSlot / totalEstudantesTurma;
+                    int penalidade = Math.max(35, (int) Math.round(65.0 * proporcao));
                     score -= penalidade;
                     temFriccaoCritica = true;
+                    String resumoConflitos = disciplinasConflitantes.isEmpty()
+                            ? "outra disciplina"
+                            : String.join(", ", disciplinasConflitantes);
                     motivos.add(String.format(
-                            "%d de %d estudante(s) possuem aula simultânea em outra disciplina neste slot (-%d).",
-                            qtdAlunosConflitoSlot, estudantesDaOferta.size(), penalidade
+                            "Conflito de horário para %d de %d estudante(s) (%s) (-%d).",
+                            qtdAlunosConflitoSlot, totalEstudantesTurma, resumoConflitos, penalidade
+                    ));
+                } else if (totalEstudantesTurma > 0) {
+                    motivos.add(String.format(
+                            "100%% da turma livre neste horário (%d/%d estudantes sem choque).",
+                            qtdAlunosLivres, totalEstudantesTurma
                     ));
                 }
 
-                // Avalia provas de outras disciplinas no mesmo dia para estudantes em comum
+                // Fonte (b2): Outras provas/avaliações no MESMO DIA para estudantes em comum
                 int qtdProvasConfirmadasMesmoDia = 0;
                 int qtdProvasPrevistasMesmoDia = 0;
+                List<String> detalhesProvasMesmoDia = new ArrayList<>();
                 for (EventoAcademico ev : eventosDoDia) {
                     if (!ev.ehProva()) {
                         continue;
@@ -1140,12 +1335,18 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                         continue;
                     }
                     Set<Long> estEv = obterEstudantesDeEventoExistente(ev, estudantesPorOferta);
-                    if (contarIntersecao(estudantesDaOferta, estEv) > 0) {
+                    int qtdEmComum = contarIntersecao(estudantesDaOferta, estEv);
+                    if (qtdEmComum > 0) {
                         if (ev.getStatus() == StatusEventoAcademicoEnum.CONFIRMADO) {
                             qtdProvasConfirmadasMesmoDia++;
                         } else {
                             qtdProvasPrevistasMesmoDia++;
                         }
+                        String rotuloEv = rotuloEventoParaMotivo(ev, rotuloDisciplinaPorOfertaId);
+                        detalhesProvasMesmoDia.add(String.format(
+                                "%d aluno(s) já têm prova de %s neste dia",
+                                qtdEmComum, rotuloEv
+                        ));
                     }
                 }
 
@@ -1154,18 +1355,16 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                     int penalidade = Math.min(45, qtdProvasConfirmadasMesmoDia * 30);
                     score -= penalidade;
                     temFriccaoCritica = true;
-                    motivos.add(String.format(
-                            "%d prova(s) CONFIRMADA(s) no mesmo dia para estudantes em comum (-%d).",
-                            qtdProvasConfirmadasMesmoDia, penalidade
-                    ));
                 }
                 if (qtdProvasPrevistasMesmoDia > 0) {
                     int penalidade = Math.min(30, qtdProvasPrevistasMesmoDia * 15);
                     score -= penalidade;
-                    motivos.add(String.format(
-                            "%d prova(s) PREVISTA(s) no mesmo dia para estudantes em comum (-%d).",
-                            qtdProvasPrevistasMesmoDia, penalidade
-                    ));
+                    if (modoProva) {
+                        temFriccaoCritica = true;
+                    }
+                }
+                if (!detalhesProvasMesmoDia.isEmpty()) {
+                    motivos.add(String.join("; ", detalhesProvasMesmoDia) + ".");
                 }
 
                 // Res. 23/2019: devolução 48h antes da próxima prova da mesma oferta
@@ -1180,39 +1379,87 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                     }
                 }
 
-                // Res. 23/2019: limite máximo de 7 horas-aula por dia por estudante
+                // Fonte (c): Carga horária máxima (7h/dia) e rotinas de deslocamento intermunicipal (horarios_oferta + sessoes_aula + perfis_estudante)
                 int temposSlot = faixa.getQuantidadeTempos() != null ? faixa.getQuantidadeTempos() : 2;
-                boolean ofertaJaComputadaNoDia = sessoesDoDia.stream()
-                        .anyMatch(s -> oferta.getId().equals(s.getOfertaDisciplinaId())
-                                && faixa.getId().equals(s.getFaixaHorarioId()));
+                boolean ofertaJaComputadaNoDia = modoProva && ofertaOcupaFaixaNaData(
+                        oferta.getId(),
+                        faixa,
+                        diaSemanaEfetivo,
+                        sessoesDoDia,
+                        sessoesInativasDoDia,
+                        horariosRegularesPorOferta,
+                        todasFaixasPorId);
 
                 int qtdExcedendo7h = 0;
-                int qtdIntermunicipaisSemOutraAula = 0;
+                int qtdAlunosJaNoCampus = 0;
+                int qtdIntermunicipaisDeslocamentoExtra = 0;
+                int qtdIntermunicipaisJaNoCampus = 0;
+                LocalTime menorHorarioSaida = null;
+
                 for (Long estId : estudantesDaOferta) {
                     int temposEstudante = ofertaJaComputadaNoDia ? 0 : temposSlot;
                     int outrasAulasNoDia = 0;
+                    Set<String> slotsComputadosEstudante = new HashSet<>();
+
+                    // Sessões ativas materializadas no dia
                     for (SessaoAula sessao : sessoesDoDia) {
                         Set<Long> inscritos = estudantesPorOferta
                                 .getOrDefault(sessao.getOfertaDisciplinaId(), Set.of());
                         if (inscritos.contains(estId)) {
-                            FaixaHorarioCampus fSessao = todasFaixasPorId.get(sessao.getFaixaHorarioId());
-                            temposEstudante += (fSessao != null && fSessao.getQuantidadeTempos() != null)
-                                    ? fSessao.getQuantidadeTempos()
-                                    : 2;
-                            if (!oferta.getId().equals(sessao.getOfertaDisciplinaId())) {
-                                outrasAulasNoDia++;
+                            String chave = sessao.getOfertaDisciplinaId() + "#" + sessao.getFaixaHorarioId();
+                            if (slotsComputadosEstudante.add(chave)) {
+                                FaixaHorarioCampus fSessao = todasFaixasPorId.get(sessao.getFaixaHorarioId());
+                                temposEstudante += (fSessao != null && fSessao.getQuantidadeTempos() != null)
+                                        ? fSessao.getQuantidadeTempos()
+                                        : 2;
+                                if (!oferta.getId().equals(sessao.getOfertaDisciplinaId())) {
+                                    outrasAulasNoDia++;
+                                }
                             }
                         }
                     }
+
+                    // Grade semanal regular (horarios_oferta) de todas as ofertas do estudante nesse dia efetivo (se não cancelada)
+                    if (diaSemanaEfetivo != null) {
+                        Set<Long> ofertasEst = ofertasPorEstudante.getOrDefault(estId, Set.of());
+                        for (Long ofEstId : ofertasEst) {
+                            List<HorarioOferta> hs = horariosRegularesPorOferta.getOrDefault(ofEstId, List.of());
+                            for (HorarioOferta h : hs) {
+                                if (h == null || h.getDiaSemana() != diaSemanaEfetivo || h.getFaixaHorarioId() == null) {
+                                    continue;
+                                }
+                                FaixaHorarioCampus fHorario = todasFaixasPorId.get(h.getFaixaHorarioId());
+                                if (sessaoFoiCanceladaNoSlot(ofEstId, fHorario, h.getFaixaHorarioId(), sessoesInativasDoDia, todasFaixasPorId)) {
+                                    continue;
+                                }
+                                String chave = ofEstId + "#" + h.getFaixaHorarioId();
+                                if (slotsComputadosEstudante.add(chave)) {
+                                    temposEstudante += (fHorario != null && fHorario.getQuantidadeTempos() != null)
+                                            ? fHorario.getQuantidadeTempos()
+                                            : 2;
+                                    if (!oferta.getId().equals(ofEstId)) {
+                                        outrasAulasNoDia++;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if (temposEstudante > strategy.getMaxHorasAulaPorDia()) {
                         qtdExcedendo7h++;
                     }
+                    if (outrasAulasNoDia > 0) {
+                        qtdAlunosJaNoCampus++;
+                    }
+
                     PerfilEstudante perfil = perfisEstudantesOferta.get(estId);
-                    if (!ehHorarioRegular
-                            && outrasAulasNoDia == 0
-                            && perfil != null
-                            && Boolean.TRUE.equals(perfil.getUtilizaTransporteIntermunicipal())) {
-                        qtdIntermunicipaisSemOutraAula++;
+                    if (perfil != null && Boolean.TRUE.equals(perfil.getUtilizaTransporteIntermunicipal())) {
+                        if (outrasAulasNoDia > 0) {
+                            qtdIntermunicipaisJaNoCampus++;
+                        } else if (!modoProva || !ehHorarioRegular) {
+                            qtdIntermunicipaisDeslocamentoExtra++;
+                            menorHorarioSaida = minimoHorario(menorHorarioSaida, perfil.getHorarioSaidaCasa());
+                        }
                     }
                 }
 
@@ -1226,16 +1473,35 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                     ));
                 }
 
-                if (qtdIntermunicipaisSemOutraAula > 0) {
-                    score -= 10;
+                if (qtdIntermunicipaisDeslocamentoExtra > 0) {
+                    int penalidadeDeslocamento = modoProva ? 10 : 15;
+                    score -= penalidadeDeslocamento;
+                    String textoSaida = menorHorarioSaida != null
+                            ? " · saída mais cedo às " + menorHorarioSaida.format(HORA_FORMATTER)
+                            : "";
                     motivos.add(String.format(
-                            "Geraria deslocamento exclusivo (aula única) para %d estudante(s) intermunicipal(is) (-10).",
-                            qtdIntermunicipaisSemOutraAula
+                            "Geraria deslocamento exclusivo (aula única) para %d estudante(s) intermunicipal(is)%s (-%d).",
+                            qtdIntermunicipaisDeslocamentoExtra, textoSaida, penalidadeDeslocamento
                     ));
+                } else if (qtdIntermunicipaisJaNoCampus > 0) {
+                    if (!modoProva) {
+                        score += 6;
+                    } else if (!ehHorarioRegular) {
+                        score += 4;
+                    }
+                    motivos.add(String.format(
+                            "%d estudante(s) intermunicipal(is) já estarão no campus neste dia (sem deslocamento extra).",
+                            qtdIntermunicipaisJaNoCampus
+                    ));
+                } else if (!modoProva && qtdAlunosJaNoCampus > 0 && qtdAlunosConflitoSlot == 0) {
+                    score += 4;
+                    motivos.add("Slot adjacente a dia em que os estudantes já estão no campus (+4).");
                 }
 
                 int scoreFinal = Math.max(0, Math.min(100, score));
-                ClassificacaoSlotEnum classificacao = (scoreFinal >= SCORE_CORTE_VERDE && !temFriccaoCritica)
+                ClassificacaoSlotEnum classificacao = (scoreFinal >= SCORE_CORTE_VERDE
+                        && !temFriccaoCritica
+                        && qtdAlunosConflitoSlot == 0)
                         ? ClassificacaoSlotEnum.VERDE
                         : ClassificacaoSlotEnum.AMARELO;
 
@@ -1254,13 +1520,24 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                         qtdAlunosConflitoSlot,
                         qtdProvasMesmoDia,
                         excedeLimiteHorasDia,
-                        motivos
+                        motivos,
+                        qtdAlunosLivres,
+                        qtdAlunosConflitoSlot,
+                        disciplinasConflitantes,
+                        qtdIntermunicipaisDeslocamentoExtra,
+                        qtdIntermunicipaisJaNoCampus,
+                        menorHorarioSaida
                 ));
             }
         }
 
         List<OpcaoSlotRanqueadoDto> ranqueadas = opcoesViaveis.stream()
-                .sorted(Comparator.comparingInt(OpcaoSlotRanqueadoDto::getScore).reversed()
+                .sorted(Comparator
+                        .comparingInt((OpcaoSlotRanqueadoDto o) -> (o.getQtdAlunosComConflito() != null && o.getQtdAlunosComConflito() > 0) ? 1 : 0)
+                        .thenComparing(Comparator.comparingInt(OpcaoSlotRanqueadoDto::getScore).reversed())
+                        .thenComparingInt(o -> o.getQtdIntermunicipaisDeslocamentoExtra() != null
+                                ? o.getQtdIntermunicipaisDeslocamentoExtra()
+                                : 0)
                         .thenComparing(OpcaoSlotRanqueadoDto::getData)
                         .thenComparing(OpcaoSlotRanqueadoDto::getHoraInicio))
                 .limit(limite)
@@ -1289,6 +1566,188 @@ public class MotorConflitoEReposicaoService implements MotorConflitoEReposicaoIS
                 totalAmarelo,
                 ranqueadas
         );
+    }
+
+    private List<FaixaHorarioCampus> filtrarFaixasCandidatasSimples(
+            Map<Long, FaixaHorarioCampus> todasFaixasPorId, TurnoEnum turnoCurso) {
+        List<FaixaHorarioCampus> simplesDoTurno = todasFaixasPorId.values().stream()
+                .filter(this::ehFaixaSimplesOficial)
+                .filter(f -> turnoCurso == null || turnoCurso == f.getTurno())
+                .sorted(Comparator.comparing(FaixaHorarioCampus::getOrdem, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(FaixaHorarioCampus::getHoraInicio, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+
+        if (turnoCurso == TurnoEnum.NOTURNO) {
+            List<FaixaHorarioCampus> noturnasOficiais = simplesDoTurno.stream()
+                    .filter(f -> f.getCodigo() != null
+                            && FAIXAS_NOTURNAS_OFICIAIS.contains(f.getCodigo().trim().toUpperCase(Locale.ROOT)))
+                    .toList();
+            if (!noturnasOficiais.isEmpty()) {
+                return noturnasOficiais;
+            }
+        }
+
+        if (!simplesDoTurno.isEmpty()) {
+            return simplesDoTurno;
+        }
+
+        return todasFaixasPorId.values().stream()
+                .filter(this::ehFaixaSimplesOficial)
+                .sorted(Comparator.comparing(FaixaHorarioCampus::getOrdem, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(FaixaHorarioCampus::getHoraInicio, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    private boolean ehFaixaSimplesOficial(FaixaHorarioCampus faixa) {
+        if (faixa == null || !Boolean.TRUE.equals(faixa.getAtiva())) {
+            return false;
+        }
+        if (faixa.getQuantidadeTempos() != null && faixa.getQuantidadeTempos() > 2) {
+            return false;
+        }
+        if (faixa.getHoraInicio() != null && faixa.getHoraFim() != null) {
+            long duracaoMin = Duration.between(faixa.getHoraInicio(), faixa.getHoraFim()).toMinutes();
+            if (duracaoMin <= 0 || duracaoMin > DURACAO_MAXIMA_FAIXA_SIMPLES_MIN) {
+                return false;
+            }
+        }
+        if (faixa.getCodigo() != null) {
+            String codigoLimpo = faixa.getCodigo().trim().toUpperCase(Locale.ROOT);
+            Matcher matcher = PADRAO_FAIXA_DOIS_DIGITOS.matcher(codigoLimpo);
+            if (matcher.matches()) {
+                int inicio = Integer.parseInt(matcher.group(2));
+                int fim = Integer.parseInt(matcher.group(3));
+                if (fim - inicio != 1) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private boolean ofertaOcupaFaixaNaData(
+            Long ofertaId,
+            FaixaHorarioCampus faixaCandidata,
+            DiaSemanaEnum diaSemanaEfetivo,
+            List<SessaoAula> sessoesAtivasDoDia,
+            List<SessaoAula> sessoesInativasDoDia,
+            Map<Long, List<HorarioOferta>> horariosRegularesPorOferta,
+            Map<Long, FaixaHorarioCampus> todasFaixasPorId) {
+        if (ofertaId == null || faixaCandidata == null) {
+            return false;
+        }
+        for (SessaoAula sessao : sessoesAtivasDoDia) {
+            if (ofertaId.equals(sessao.getOfertaDisciplinaId())
+                    && faixasSobrepoem(faixaCandidata, todasFaixasPorId.get(sessao.getFaixaHorarioId()))) {
+                return true;
+            }
+        }
+        if (diaSemanaEfetivo == null) {
+            return false;
+        }
+        List<HorarioOferta> horariosOferta = horariosRegularesPorOferta.getOrDefault(ofertaId, List.of());
+        for (HorarioOferta h : horariosOferta) {
+            if (h == null || h.getDiaSemana() != diaSemanaEfetivo || Boolean.FALSE.equals(h.getAtivo())) {
+                continue;
+            }
+            FaixaHorarioCampus faixaHorario = h.getFaixaHorarioId() != null
+                    ? todasFaixasPorId.get(h.getFaixaHorarioId())
+                    : null;
+            boolean sobrepoe = (faixaHorario != null)
+                    ? faixasSobrepoem(faixaCandidata, faixaHorario)
+                    : Objects.equals(faixaCandidata.getId(), h.getFaixaHorarioId());
+            if (sobrepoe && !sessaoFoiCanceladaNoSlot(
+                    ofertaId, faixaHorario, h.getFaixaHorarioId(), sessoesInativasDoDia, todasFaixasPorId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean sessaoFoiCanceladaNoSlot(
+            Long ofertaId,
+            FaixaHorarioCampus faixaReferencia,
+            Long faixaReferenciaId,
+            List<SessaoAula> sessoesInativasDoDia,
+            Map<Long, FaixaHorarioCampus> todasFaixasPorId) {
+        if (ofertaId == null || sessoesInativasDoDia == null || sessoesInativasDoDia.isEmpty()) {
+            return false;
+        }
+        for (SessaoAula inativa : sessoesInativasDoDia) {
+            if (!ofertaId.equals(inativa.getOfertaDisciplinaId())) {
+                continue;
+            }
+            if (faixaReferenciaId != null && faixaReferenciaId.equals(inativa.getFaixaHorarioId())) {
+                return true;
+            }
+            if (faixaReferencia != null
+                    && faixasSobrepoem(faixaReferencia, todasFaixasPorId.get(inativa.getFaixaHorarioId()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Map<Long, String> carregarRotulosDisciplinaPorOferta(Set<Long> ofertaIds) {
+        if (ofertaIds == null || ofertaIds.isEmpty()) {
+            return Map.of();
+        }
+        List<OfertaDisciplina> ofertas = ofertaDisciplinaRepository.findAllById(ofertaIds);
+        if (ofertas == null || ofertas.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> disciplinaIds = ofertas.stream()
+                .map(OfertaDisciplina::getDisciplinaId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, Disciplina> disciplinasPorId = disciplinaIds.isEmpty()
+                ? Map.of()
+                : disciplinaRepository.findAllById(disciplinaIds).stream()
+                        .filter(d -> d != null && d.getId() != null)
+                        .collect(Collectors.toMap(Disciplina::getId, Function.identity(), (a, b) -> a));
+
+        Map<Long, String> rotulos = new HashMap<>();
+        for (OfertaDisciplina of : ofertas) {
+            if (of == null || of.getId() == null) {
+                continue;
+            }
+            Disciplina disc = of.getDisciplinaId() != null ? disciplinasPorId.get(of.getDisciplinaId()) : null;
+            String codigo = extrairCodigoDisciplina(disc, of);
+            if (codigo != null && !codigo.isBlank()) {
+                rotulos.put(of.getId(), codigo);
+            } else if (disc != null && disc.getNome() != null && !disc.getNome().isBlank()) {
+                rotulos.put(of.getId(), disc.getNome().trim());
+            } else {
+                rotulos.put(of.getId(), "Oferta #" + of.getId());
+            }
+        }
+        return rotulos;
+    }
+
+    private String rotuloEventoParaMotivo(EventoAcademico evento, Map<Long, String> rotuloDisciplinaPorOfertaId) {
+        if (evento == null) {
+            return "outra disciplina";
+        }
+        if (evento.getOfertaDisciplinaId() != null) {
+            String rotulo = rotuloDisciplinaPorOfertaId.get(evento.getOfertaDisciplinaId());
+            if (rotulo != null && !rotulo.isBlank()) {
+                return rotulo;
+            }
+        }
+        if (evento.getTitulo() != null && !evento.getTitulo().isBlank()) {
+            return evento.getTitulo().trim();
+        }
+        return "outra disciplina";
+    }
+
+    private LocalTime minimoHorario(LocalTime atual, LocalTime candidato) {
+        if (candidato == null) {
+            return atual;
+        }
+        if (atual == null || candidato.isBefore(atual)) {
+            return candidato;
+        }
+        return atual;
     }
 
     private SeveridadeConflitoEnum resolverSeveridadePorStatus(

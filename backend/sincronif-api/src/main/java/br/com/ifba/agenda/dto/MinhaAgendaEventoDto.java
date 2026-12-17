@@ -181,4 +181,9 @@ public record MinhaAgendaEventoDto(
                 null
         );
     }
+
+    @JsonProperty("comentarioDocente")
+    public String comentarioDocente() {
+        return "AULA".equalsIgnoreCase(this.origem) ? this.descricao : null;
+    }
 }

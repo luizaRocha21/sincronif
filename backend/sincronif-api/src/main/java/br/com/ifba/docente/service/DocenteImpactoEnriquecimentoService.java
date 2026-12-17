@@ -256,6 +256,12 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                     ? sessao.getDocenteEfetivoId()
                     : (oferta != null ? oferta.getDocenteResponsavelId() : null);
 
+            FaixaHorarioCampus faixa = sessao.getFaixaHorarioId() != null
+                    ? faixasPorId.get(sessao.getFaixaHorarioId())
+                    : null;
+
+            dto.setFaixaHorarioCodigo(faixa != null ? faixa.getCodigo() : null);
+            dto.setFaixaHorario(formatarFaixaHorarioCompleta(faixa));
             dto.setDocenteNome(resolverNomeDocente(docenteId, perfisDocentesPorId, usuariosPorId));
             dto.setDisciplinaCodigo(extrairCodigoDisciplina(disciplina, oferta));
             dto.setDisciplinaNome(disciplina != null ? disciplina.getNome() : null);
@@ -983,6 +989,9 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
         if (sessao == null || sessao.getDataAula() == null) {
             return ImpactoSessaoResultado.SEM_IMPACTO;
         }
+        if (sessao.getStatus() != null && STATUS_SESSAO_INATIVOS_IMPACTO.contains(sessao.getStatus())) {
+            return ImpactoSessaoResultado.SEM_IMPACTO;
+        }
 
         LocalDate dataAula = sessao.getDataAula();
         FaixaHorarioCampus faixaSessao = sessao.getFaixaHorarioId() != null
@@ -1518,6 +1527,23 @@ public class DocenteImpactoEnriquecimentoService implements DocenteImpactoEnriqu
                     inicio.getHour(), inicio.getMinute(), fim.getHour(), fim.getMinute());
         }
         return faixa.getCodigo();
+    }
+
+    public static String formatarFaixaHorarioCompleta(FaixaHorarioCampus faixa) {
+        if (faixa == null) {
+            return null;
+        }
+        String codigo = (faixa.getCodigo() != null && !faixa.getCodigo().isBlank())
+                ? faixa.getCodigo().trim()
+                : null;
+        LocalTime inicio = faixa.getHoraInicio();
+        LocalTime fim = faixa.getHoraFim();
+        if (inicio != null && fim != null) {
+            String intervalo = String.format("%02d:%02d-%02d:%02d",
+                    inicio.getHour(), inicio.getMinute(), fim.getHour(), fim.getMinute());
+            return codigo != null ? codigo + " · " + intervalo : intervalo;
+        }
+        return codigo;
     }
 
     private static String formatarRotuloTipoDia(TipoDiaCalendarioEnum tipoDia) {

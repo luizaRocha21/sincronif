@@ -123,7 +123,7 @@ export default function LoginForm({ onLoginSucesso }) {
             autoComplete="username"
             value={login}
             onChange={handleAlterarLogin}
-            placeholder="matricula ou nome@ifba.edu.br"
+            placeholder="Digite seu login ou e-mail institucional"
             aria-invalid={Boolean(errosCampos.login)}
             aria-describedby={errosCampos.login ? "erro-login" : undefined}
             className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] bg-[var(--bg-surface)] transition-colors focus:outline-none ${

@@ -395,8 +395,6 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 final List<SessaoAula> sessoesFiltradas = sessoesDocenteUnicas.values().stream()
                         .filter(sessao -> sessao.getExcluidoEm() == null)
                         .filter(sessao -> sessao.getDataAula() != null && !sessao.getDataAula().isBefore(hoje))
-                        .filter(sessao -> sessao.getStatus() != null
-                                && !STATUS_SESSAO_CANCELADOS.contains(sessao.getStatus()))
                         .filter(sessao -> cursoFiltradoId == null
                                 || cursoFiltradoId.equals(sessao.getCursoId()))
                         .toList();
@@ -716,7 +714,6 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                     .findByDataAulaBetweenAndExcluidoEmIsNull(dataInicio, dataFim).stream()
                     .filter(sessao -> sessao.getExcluidoEm() == null)
                     .filter(sessao -> sessao.getDataAula() != null && !sessao.getDataAula().isBefore(hoje))
-                    .filter(sessao -> sessao.getStatus() != null && !STATUS_SESSAO_CANCELADOS.contains(sessao.getStatus()))
                     .filter(sessao -> sessao.getCursoId() != null && cursosAtivosPorId.containsKey(sessao.getCursoId()))
                     .filter(sessao -> cursoFiltradoId == null || cursoFiltradoId.equals(sessao.getCursoId()))
                     .toList();
@@ -1152,6 +1149,10 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 ? faixasPorId.get(sessao.getFaixaHorarioId())
                 : null;
 
+        final boolean ehCancelada = sessao.getStatus() != null
+                && STATUS_SESSAO_CANCELADOS.contains(sessao.getStatus());
+        final String categoriaSessao = ehCancelada ? "AULA_CANCELADA" : "AULA";
+
         return new MinhaAgendaEventoDto(
                 "sessao-" + sessao.getId(),
                 tituloAula,
@@ -1164,7 +1165,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 curso != null ? curso.getNome() : null,
                 faixa != null ? faixa.getCodigo() : null,
                 ORIGEM_AULA,
-                "AULA",
+                categoriaSessao,
                 sessao.getOfertaDisciplinaId(),
                 disciplinaNome,
                 sessao.getComentarioDocente(),
@@ -1388,8 +1389,13 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 ? estudantesPorOferta.getOrDefault(sessao.getOfertaDisciplinaId(), Set.of()).size()
                 : 0;
 
-        final DocenteImpactoEnriquecimentoService.ImpactoSessaoResultado impacto =
-                DocenteImpactoEnriquecimentoService.avaliarImpactoSessao(
+        final boolean ehCancelada = sessao.getStatus() != null
+                && STATUS_SESSAO_CANCELADOS.contains(sessao.getStatus());
+        final String categoriaSessao = ehCancelada ? "AULA_CANCELADA" : "AULA";
+
+        final DocenteImpactoEnriquecimentoService.ImpactoSessaoResultado impacto = ehCancelada
+                ? DocenteImpactoEnriquecimentoService.ImpactoSessaoResultado.SEM_IMPACTO
+                : DocenteImpactoEnriquecimentoService.avaliarImpactoSessao(
                         sessao,
                         curso,
                         faixasPorId,
@@ -1419,7 +1425,7 @@ public class MinhaAgendaService implements MinhaAgendaIService {
                 curso != null ? curso.getNome() : null,
                 faixa != null ? faixa.getCodigo() : null,
                 ORIGEM_AULA,
-                "AULA",
+                categoriaSessao,
                 sessao.getOfertaDisciplinaId(),
                 disciplinaNome,
                 sessao.getComentarioDocente(),

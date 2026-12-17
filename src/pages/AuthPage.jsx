@@ -468,7 +468,7 @@ export default function AuthPage({
                     autoComplete="username"
                     value={loginIdentificador}
                     onChange={(e) => setLoginIdentificador(e.target.value)}
-                    placeholder="gabriel.santos ou seu.email@ifba.edu.br"
+                    placeholder="Digite seu login ou e-mail institucional"
                     disabled={ocupandoRequisicao}
                     aria-invalid={Boolean(errosCampos.login)}
                     className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-2.5 pl-10 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
@@ -597,7 +597,7 @@ export default function AuthPage({
                     autoComplete="email"
                     value={emailCadastro}
                     onChange={(e) => setEmailCadastro(e.target.value)}
-                    placeholder="seu.email@ifba.edu.br"
+                    placeholder="Digite seu e-mail institucional"
                     disabled={ocupandoRequisicao}
                     aria-invalid={Boolean(errosCampos.email)}
                     className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-2.5 pl-10 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"

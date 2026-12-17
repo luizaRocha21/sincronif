@@ -37,6 +37,12 @@ public class SessaoAulaGetResponseDto {
     @JsonProperty("faixa_horario_id")
     private Long faixaHorarioId;
 
+    @JsonProperty("faixa_horario_codigo")
+    private String faixaHorarioCodigo;
+
+    @JsonProperty("faixa_horario")
+    private String faixaHorario;
+
     @JsonProperty("docente_efetivo_id")
     private Long docenteEfetivoId;
 
@@ -191,5 +197,25 @@ public class SessaoAulaGetResponseDto {
     @JsonProperty("motivoImpacto")
     public String getMotivoImpactoCamel() {
         return this.motivoImpacto;
+    }
+
+    @JsonProperty("faixaHorarioCodigo")
+    public String getFaixaHorarioCodigoCamel() {
+        return this.faixaHorarioCodigo;
+    }
+
+    @JsonProperty("faixaHorario")
+    public String getFaixaHorarioCamel() {
+        return this.faixaHorario;
+    }
+
+    @JsonProperty("dataAula")
+    public LocalDate getDataAulaCamel() {
+        return this.dataAula;
+    }
+
+    @JsonProperty("comentarioDocente")
+    public String getComentarioDocenteCamel() {
+        return this.comentarioDocente;
     }
 }

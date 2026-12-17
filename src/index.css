@@ -71,7 +71,8 @@
   --agenda-cat-aula-pendente-text: #334155;
   --agenda-cat-aula-cancelada: #DC2626;
   --agenda-cat-aula-cancelada-soft: #FEE2E2;
-  --agenda-cat-aula-cancelada-text: #B91C1C;
+  --agenda-cat-aula-cancelada-border: #FCA5A5;
+  --agenda-cat-aula-cancelada-text: #991B1B;
   --agenda-cat-aula-assincrona: #4F46E5;
   --agenda-cat-aula-assincrona-soft: #E0E7FF;
   --agenda-cat-aula-assincrona-text: #4338CA;
@@ -179,8 +180,9 @@
   --agenda-cat-aula-pendente: #94A3B8;
   --agenda-cat-aula-pendente-soft: rgba(148, 163, 184, 0.22);
   --agenda-cat-aula-pendente-text: #CBD5E1;
-  --agenda-cat-aula-cancelada: #F87171;
-  --agenda-cat-aula-cancelada-soft: rgba(220, 38, 38, 0.22);
+  --agenda-cat-aula-cancelada: #EF4444;
+  --agenda-cat-aula-cancelada-soft: rgba(220, 38, 38, 0.24);
+  --agenda-cat-aula-cancelada-border: rgba(248, 113, 113, 0.55);
   --agenda-cat-aula-cancelada-text: #FCA5A5;
   --agenda-cat-aula-assincrona: #818CF8;
   --agenda-cat-aula-assincrona-soft: rgba(79, 70, 229, 0.24);
@@ -291,6 +293,7 @@
   --agenda-cat-aula-pendente-text: #FFFFFF;
   --agenda-cat-aula-cancelada: #FF4D4D;
   --agenda-cat-aula-cancelada-soft: #0A0A0A;
+  --agenda-cat-aula-cancelada-border: #FF4D4D;
   --agenda-cat-aula-cancelada-text: #FF6B6B;
   --agenda-cat-aula-assincrona: #A5B4FC;
   --agenda-cat-aula-assincrona-soft: #0A0A0A;

@@ -67,4 +67,93 @@ public class OpcaoSlotRanqueadoDto {
 
     @JsonProperty("motivos")
     private List<String> motivos;
+
+    @JsonProperty("qtd_alunos_livres")
+    private Integer qtdAlunosLivres;
+
+    @JsonProperty("qtd_alunos_com_conflito")
+    private Integer qtdAlunosComConflito;
+
+    @JsonProperty("disciplinas_conflitantes")
+    private List<String> disciplinasConflitantes;
+
+    @JsonProperty("qtd_intermunicipais_deslocamento_extra")
+    private Integer qtdIntermunicipaisDeslocamentoExtra;
+
+    @JsonProperty("qtd_intermunicipais_ja_no_campus")
+    private Integer qtdIntermunicipaisJaNoCampus;
+
+    @JsonProperty("menor_horario_saida")
+    private LocalTime menorHorarioSaida;
+
+    public OpcaoSlotRanqueadoDto(
+            LocalDate data,
+            DiaSemanaEnum diaSemana,
+            Long faixaHorarioId,
+            String faixaHorarioCodigo,
+            LocalTime horaInicio,
+            LocalTime horaFim,
+            Integer score,
+            ClassificacaoSlotEnum classificacao,
+            String origemSlot,
+            Boolean ehSabadoReferencia,
+            DiaSemanaEnum diaSemanaReferenciaSabado,
+            Integer qtdAlunosConflitoHorario,
+            Integer qtdProvasNoMesmoDia,
+            Boolean excedeLimiteHorasDia,
+            List<String> motivos) {
+        this(
+                data,
+                diaSemana,
+                faixaHorarioId,
+                faixaHorarioCodigo,
+                horaInicio,
+                horaFim,
+                score,
+                classificacao,
+                origemSlot,
+                ehSabadoReferencia,
+                diaSemanaReferenciaSabado,
+                qtdAlunosConflitoHorario,
+                qtdProvasNoMesmoDia,
+                excedeLimiteHorasDia,
+                motivos,
+                null,
+                qtdAlunosConflitoHorario,
+                List.of(),
+                0,
+                0,
+                null
+        );
+    }
+
+    @JsonProperty("qtdAlunosLivres")
+    public Integer getQtdAlunosLivresCamel() {
+        return this.qtdAlunosLivres;
+    }
+
+    @JsonProperty("qtdAlunosComConflito")
+    public Integer getQtdAlunosComConflitoCamel() {
+        return this.qtdAlunosComConflito;
+    }
+
+    @JsonProperty("disciplinasConflitantes")
+    public List<String> getDisciplinasConflitantesCamel() {
+        return this.disciplinasConflitantes;
+    }
+
+    @JsonProperty("qtdIntermunicipaisDeslocamentoExtra")
+    public Integer getQtdIntermunicipaisDeslocamentoExtraCamel() {
+        return this.qtdIntermunicipaisDeslocamentoExtra;
+    }
+
+    @JsonProperty("qtdIntermunicipaisJaNoCampus")
+    public Integer getQtdIntermunicipaisJaNoCampusCamel() {
+        return this.qtdIntermunicipaisJaNoCampus;
+    }
+
+    @JsonProperty("menorHorarioSaida")
+    public LocalTime getMenorHorarioSaidaCamel() {
+        return this.menorHorarioSaida;
+    }
 }

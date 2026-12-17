@@ -294,8 +294,9 @@ const BADGES_STATUS = {
   },
   NEGADA: {
     texto: "Aula · Cancelada",
+    indicadorVermelho: true,
     classe:
-      "bg-[var(--agenda-cat-aula-cancelada-soft)] text-[var(--agenda-cat-aula-cancelada-text)] border-[var(--agenda-cat-aula-cancelada)]",
+      "bg-[var(--agenda-cat-aula-cancelada-soft)] text-[var(--agenda-cat-aula-cancelada-text)] border-[var(--agenda-cat-aula-cancelada-border)]",
   },
   ASSINCRONA: {
     texto: "Aula · Assíncrona",
@@ -317,15 +318,23 @@ const BADGES_STATUS = {
     classe:
       "bg-[var(--agenda-cat-aula-pendente-soft)] text-[var(--agenda-cat-aula-pendente-text)] border-[var(--agenda-cat-aula-pendente)]",
   },
+  CANCELADA: {
+    texto: "Aula · Cancelada",
+    indicadorVermelho: true,
+    classe:
+      "bg-[var(--agenda-cat-aula-cancelada-soft)] text-[var(--agenda-cat-aula-cancelada-text)] border-[var(--agenda-cat-aula-cancelada-border)]",
+  },
   CANCELADA_DOCENTE: {
     texto: "Aula · Cancelada",
+    indicadorVermelho: true,
     classe:
-      "bg-[var(--agenda-cat-aula-cancelada-soft)] text-[var(--agenda-cat-aula-cancelada-text)] border-[var(--agenda-cat-aula-cancelada)]",
+      "bg-[var(--agenda-cat-aula-cancelada-soft)] text-[var(--agenda-cat-aula-cancelada-text)] border-[var(--agenda-cat-aula-cancelada-border)]",
   },
   CANCELADA_INSTITUCIONAL: {
     texto: "Aula · Cancelada",
+    indicadorVermelho: true,
     classe:
-      "bg-[var(--agenda-cat-aula-cancelada-soft)] text-[var(--agenda-cat-aula-cancelada-text)] border-[var(--agenda-cat-aula-cancelada)]",
+      "bg-[var(--agenda-cat-aula-cancelada-soft)] text-[var(--agenda-cat-aula-cancelada-text)] border-[var(--agenda-cat-aula-cancelada-border)]",
   },
   // Camada 1 / Camada 4
   FERIADO: {
@@ -354,6 +363,18 @@ const BADGES_STATUS = {
       "bg-[var(--color-sage-soft)] text-[var(--text-primary)] border-[var(--border-strong)]",
   },
 };
+
+function ehStatusAulaCancelada(status) {
+  const s = String(status || "").toUpperCase();
+  return s === "NEGADA" || s.startsWith("CANCELADA");
+}
+
+function ehAulaCanceladaItem(item) {
+  return (
+    Boolean(item?.ehSessaoAula || item?.camadaId === "CAMADA_2A") &&
+    ehStatusAulaCancelada(item?.status)
+  );
+}
 
 function formatarDataIso(ano, mesZeroBase, dia) {
   const mes = String(mesZeroBase + 1).padStart(2, "0");
@@ -838,6 +859,16 @@ export default function CalendarioQuatroCamadas({
             ? "SABADO_REFERENCIA"
             : ev?.status || "PREVISTO";
 
+        const ehCanceladaSessao =
+          ehSessaoAula && ehStatusAulaCancelada(statusNormalizado);
+
+        const comentarioDocente = String(
+          ev?.comentarioDocente ||
+            ev?.comentario_docente ||
+            (ehCanceladaSessao ? ev?.descricao : "") ||
+            ""
+        ).trim();
+
         const tituloExibicao = ehEventoDeOutroDocente
           ? formatarTituloObjetivoOutroDocente({
               ev,
@@ -848,12 +879,19 @@ export default function CalendarioQuatroCamadas({
             })
           : ev.titulo || "Evento acadêmico";
 
-        const subtitulo = ehEventoDeOutroDocente
+        const subtituloBruto = ehEventoDeOutroDocente
           ? ""
           : ev?.descricao ||
             disciplinaRotulo ||
             (ev?.tipoEvento ? formatarTipoEvento(ev.tipoEvento) : "") ||
             (ev?.cursoNome || "");
+
+        const subtitulo =
+          ehCanceladaSessao &&
+          comentarioDocente &&
+          subtituloBruto.trim() === comentarioDocente
+            ? disciplinaRotulo || ""
+            : subtituloBruto;
 
         const origemBase =
           eventoCompleto ||
@@ -942,6 +980,7 @@ export default function CalendarioQuatroCamadas({
           aulaImpactada,
           eventoImpactaMinhaAula,
           motivoImpacto,
+          comentarioDocente,
         });
       });
 
@@ -949,6 +988,9 @@ export default function CalendarioQuatroCamadas({
         .filter((item) => {
           if (filtroStatus === "TODOS") {
             return true;
+          }
+          if (filtroStatus === "CANCELADO") {
+            return item.status === "CANCELADO" || ehStatusAulaCancelada(item.status);
           }
           return item.status === filtroStatus;
         })
@@ -1039,6 +1081,12 @@ export default function CalendarioQuatroCamadas({
           return;
         }
         const faixa = mapaFaixas.get(sessao.faixa_horario_id);
+        const comentarioDocente = String(
+          sessao?.comentario_docente ||
+            sessao?.comentarioDocente ||
+            sessao?.motivo_alteracao ||
+            ""
+        ).trim();
         lista.push({
           chave: `c2a-sessao-${sessao.id}`,
           camadaId: "CAMADA_2A",
@@ -1057,6 +1105,8 @@ export default function CalendarioQuatroCamadas({
           possuiConflito: false,
           minutosExtensao: 0,
           origem: sessao,
+          ehSessaoAula: true,
+          comentarioDocente,
         });
       });
     }
@@ -1151,6 +1201,9 @@ export default function CalendarioQuatroCamadas({
         }
         if (filtroStatus === "TODOS") {
           return true;
+        }
+        if (filtroStatus === "CANCELADO") {
+          return item.status === "CANCELADO" || ehStatusAulaCancelada(item.status);
         }
         return item.status === filtroStatus;
       })
@@ -1283,8 +1336,14 @@ export default function CalendarioQuatroCamadas({
     };
     return (
       <span
-        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium whitespace-nowrap ${config.classe}`}
+        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap ${config.classe}`}
       >
+        {config.indicadorVermelho && (
+          <span
+            className="h-2 w-2 shrink-0 rounded-full bg-[var(--agenda-cat-aula-cancelada)]"
+            aria-hidden="true"
+          />
+        )}
         {config.iconeRelogio && (
           <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
         )}
@@ -1568,6 +1627,31 @@ export default function CalendarioQuatroCamadas({
                           const cfgCamada = CONFIG_CAMADAS.find(
                             (c) => c.id === item.camadaId
                           );
+                          const cancelada = ehAulaCanceladaItem(item);
+                          if (cancelada) {
+                            return (
+                              <div
+                                key={item.chave}
+                                className="flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] bg-[var(--agenda-cat-aula-cancelada-soft)] border-[var(--agenda-cat-aula-cancelada-border)] text-[var(--agenda-cat-aula-cancelada-text)]"
+                                title={`Aula cancelada: ${item.titulo}${
+                                  item.comentarioDocente
+                                    ? ` — ${item.comentarioDocente}`
+                                    : ""
+                                }`}
+                              >
+                                <span
+                                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--agenda-cat-aula-cancelada)]"
+                                  aria-hidden="true"
+                                />
+                                <span className="font-semibold shrink-0">
+                                  Cancelada
+                                </span>
+                                <span className="truncate line-through decoration-[var(--agenda-cat-aula-cancelada)]/70">
+                                  {item.titulo}
+                                </span>
+                              </div>
+                            );
+                          }
                           return (
                             <div
                               key={item.chave}
@@ -1703,9 +1787,18 @@ export default function CalendarioQuatroCamadas({
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-[var(--border-subtle)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl">
-                {itensDiaSelecionado.map((item) => (
-                  <li key={item.chave} className="p-3.5 space-y-2">
+              <ul className="divide-y divide-[var(--border-subtle)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl overflow-hidden">
+                {itensDiaSelecionado.map((item) => {
+                  const cancelada = ehAulaCanceladaItem(item);
+                  return (
+                  <li
+                    key={item.chave}
+                    className={`p-3.5 space-y-2 ${
+                      cancelada
+                        ? "border-l-4 border-l-[var(--agenda-cat-aula-cancelada)] bg-[var(--agenda-cat-aula-cancelada-soft)]/45"
+                        : ""
+                    }`}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
@@ -1745,7 +1838,11 @@ export default function CalendarioQuatroCamadas({
                         <button
                           type="button"
                           onClick={() => handleCliqueItem(item)}
-                          className="mt-1 text-left text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--color-primary)] cursor-pointer transition-colors"
+                          className={`mt-1 text-left text-sm font-semibold cursor-pointer transition-colors ${
+                            cancelada
+                              ? "text-[var(--agenda-cat-aula-cancelada-text)] line-through decoration-[var(--agenda-cat-aula-cancelada)]/65"
+                              : "text-[var(--text-primary)] hover:text-[var(--color-primary)]"
+                          }`}
                         >
                           {item.titulo}
                         </button>
@@ -1768,7 +1865,15 @@ export default function CalendarioQuatroCamadas({
                       {renderizarBadgeStatus(item.status)}
                     </div>
 
-                    {modoDocente &&
+                    {cancelada && item.comentarioDocente && (
+                      <p className="rounded-lg border border-[var(--agenda-cat-aula-cancelada-border)] bg-[var(--agenda-cat-aula-cancelada-soft)]/70 px-2.5 py-1.5 text-xs text-[var(--agenda-cat-aula-cancelada-text)]">
+                        <span className="font-semibold">Motivo do docente:</span>{" "}
+                        {item.comentarioDocente}
+                      </p>
+                    )}
+
+                    {!cancelada &&
+                      modoDocente &&
                       item.ehMinhaDisciplina &&
                       item.ehSessaoAula &&
                       item.aulaImpactada !== null && (
@@ -1907,7 +2012,8 @@ export default function CalendarioQuatroCamadas({
                         </div>
                       )}
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </aside>
@@ -1931,10 +2037,16 @@ export default function CalendarioQuatroCamadas({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
-                {itensDoMes.map((item) => (
+                {itensDoMes.map((item) => {
+                  const cancelada = ehAulaCanceladaItem(item);
+                  return (
                   <tr
                     key={item.chave}
-                    className="hover:bg-[var(--bg-surface-hover)] transition-colors"
+                    className={`transition-colors ${
+                      cancelada
+                        ? "border-l-4 border-l-[var(--agenda-cat-aula-cancelada)] bg-[var(--agenda-cat-aula-cancelada-soft)]/35 hover:bg-[var(--agenda-cat-aula-cancelada-soft)]/55"
+                        : "hover:bg-[var(--bg-surface-hover)]"
+                    }`}
                   >
                     <td className="py-3 px-4 font-mono tabular-nums text-xs text-[var(--text-secondary)] whitespace-nowrap">
                       {formatarDataBr(item.data)}
@@ -1947,7 +2059,11 @@ export default function CalendarioQuatroCamadas({
                         <button
                           type="button"
                           onClick={() => handleCliqueItem(item)}
-                          className="font-medium text-[var(--text-primary)] hover:text-[var(--color-primary)] text-left cursor-pointer transition-colors"
+                          className={`font-medium text-left cursor-pointer transition-colors ${
+                            cancelada
+                              ? "text-[var(--agenda-cat-aula-cancelada-text)] line-through decoration-[var(--agenda-cat-aula-cancelada)]/65"
+                              : "text-[var(--text-primary)] hover:text-[var(--color-primary)]"
+                          }`}
                         >
                           {item.titulo}
                         </button>
@@ -1984,7 +2100,8 @@ export default function CalendarioQuatroCamadas({
                               choque com suas aulas)
                             </span>
                           ))}
-                        {modoDocente &&
+                        {!cancelada &&
+                          modoDocente &&
                           item.ehMinhaDisciplina &&
                           item.ehSessaoAula &&
                           item.aulaImpactada !== null &&
@@ -2014,7 +2131,14 @@ export default function CalendarioQuatroCamadas({
                             {item.subtitulo}
                           </p>
                         )}
-                      {modoDocente &&
+                      {cancelada && item.comentarioDocente && (
+                        <p className="mt-1 text-xs text-[var(--agenda-cat-aula-cancelada-text)]">
+                          <span className="font-semibold">Motivo do docente:</span>{" "}
+                          {item.comentarioDocente}
+                        </p>
+                      )}
+                      {!cancelada &&
+                        modoDocente &&
                         item.ehMinhaDisciplina &&
                         item.ehSessaoAula &&
                         item.aulaImpactada &&
@@ -2031,7 +2155,8 @@ export default function CalendarioQuatroCamadas({
                       {renderizarBadgeStatus(item.status)}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           )}

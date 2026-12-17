@@ -26,6 +26,9 @@ public interface MatriculaRepository extends JpaRepository<Matricula, Long> {
 
     List<Matricula> findByPerfilEstudanteIdAndStatus(Long perfilEstudanteId, StatusMatriculaEnum status);
 
+    List<Matricula> findByPerfilEstudanteIdInAndStatus(
+            Collection<Long> perfilEstudanteIds, StatusMatriculaEnum status);
+
     List<Matricula> findByOfertaDisciplinaIdAndStatus(Long ofertaDisciplinaId, StatusMatriculaEnum status);
 
     List<Matricula> findByOfertaDisciplinaIdInAndStatus(

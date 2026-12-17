@@ -598,7 +598,6 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
 
         List<SessaoAula> sessoesCursos = sessoesPeriodoBrutas.stream()
                 .filter(s -> s.getDataAula() != null && !s.getDataAula().isBefore(hojeReferencia))
-                .filter(s -> s.getStatus() != null && !STATUS_SESSAO_CANCELADOS.contains(s.getStatus()))
                 .filter(s -> s.getCursoId() != null && cursosConsultaIds.contains(s.getCursoId()))
                 .toList();
 
@@ -783,7 +782,10 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
         if (!sessoesCursos.isEmpty()) {
             Long perfilDocenteId = perfilDocente != null ? perfilDocente.getId() : null;
             for (SessaoAula sessao : sessoesCursos) {
-                if (sessao.getOfertaDisciplinaId() != null
+                boolean ehCancelada = sessao.getStatus() != null
+                        && STATUS_SESSAO_CANCELADOS.contains(sessao.getStatus());
+                if (!ehCancelada
+                        && sessao.getOfertaDisciplinaId() != null
                         && sessao.getDataAula() != null
                         && sessao.getFaixaHorarioId() != null) {
                     String chaveSlot = sessao.getOfertaDisciplinaId()
@@ -824,7 +826,7 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                         ? estudantesPorOferta.getOrDefault(sessao.getOfertaDisciplinaId(), Set.of()).size()
                         : 0;
 
-                DocenteImpactoEnriquecimentoService.ImpactoSessaoResultado impacto = ehMinha
+                DocenteImpactoEnriquecimentoService.ImpactoSessaoResultado impacto = (ehMinha && !ehCancelada)
                         ? DocenteImpactoEnriquecimentoService.avaliarImpactoSessao(
                                 sessao,
                                 curso,
@@ -843,6 +845,8 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                                 minhasOfertasIds)
                         : DocenteImpactoEnriquecimentoService.ImpactoSessaoResultado.SEM_IMPACTO;
 
+                String categoriaSessao = ehCancelada ? "AULA_CANCELADA" : "AULA";
+
                 itens.add(new MinhaAgendaEventoDto(
                         "sessao-" + sessao.getId(),
                         formatarTituloDisciplina(disciplina),
@@ -855,7 +859,7 @@ public class DocenteOperacionalService implements DocenteOperacionalIService {
                         curso != null ? curso.getNome() : null,
                         faixa != null ? faixa.getCodigo() : null,
                         "AULA",
-                        "AULA",
+                        categoriaSessao,
                         sessao.getOfertaDisciplinaId(),
                         disciplinaNome,
                         sessao.getComentarioDocente(),

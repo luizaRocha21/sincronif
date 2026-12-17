@@ -1748,17 +1748,23 @@ export default function MinhaAgendaPage({ onNavegar }) {
                               const ehAvaliacaoDocente = Boolean(
                                 cat.ehAvaliacaoDocente
                               );
+                              const ehAulaCancelada =
+                                cat.chave === "aula_cancelada";
                               return (
                                 <span
                                   key={evento.id}
                                   title={`${atrasada ? "[Atrasada] " : ""}${cat.rotulo} — ${evento.titulo}`}
-                                  className={`flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] font-medium text-[var(--text-primary)] ${cat.classeFundo} ${
-                                    ehDaConjunto
-                                      ? "border-[1.5px] border-[var(--da-conjunto-borda-grade)]"
-                                      : ehAvaliacaoDocente
-                                      ? "border border-[var(--agenda-cat-alerta)]"
-                                      : ""
-                                  }`}
+                                  className={`flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] font-medium ${
+                                    ehAulaCancelada
+                                      ? `${cat.classeTexto} border border-[var(--agenda-cat-aula-cancelada-border)]`
+                                      : `text-[var(--text-primary)] ${
+                                          ehDaConjunto
+                                            ? "border-[1.5px] border-[var(--da-conjunto-borda-grade)]"
+                                            : ehAvaliacaoDocente
+                                            ? "border border-[var(--agenda-cat-alerta)]"
+                                            : ""
+                                        }`
+                                  } ${cat.classeFundo}`}
                                 >
                                   {ehAvaliacaoDocente ? (
                                     <FileText
@@ -1776,6 +1782,11 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                       className={`h-2 w-2 shrink-0 rounded-xs ${cat.classeMarcador}`}
                                     />
                                   )}
+                                  {ehAulaCancelada && (
+                                    <span className="shrink-0 text-[9.5px] font-bold">
+                                      Cancelada
+                                    </span>
+                                  )}
                                   {ehAvaliacaoDocente && cat.tagAvaliacao && (
                                     <span
                                       className={`shrink-0 text-[9.5px] font-bold ${cat.classeTexto}`}
@@ -1791,7 +1802,13 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                         {cat.rotuloBloquinho}
                                       </span>
                                     )}
-                                  <span className="truncate">
+                                  <span
+                                    className={`truncate ${
+                                      ehAulaCancelada
+                                        ? "line-through decoration-[var(--agenda-cat-aula-cancelada)]/65"
+                                        : ""
+                                    }`}
+                                  >
                                     {evento.titulo}
                                   </span>
                                   {atrasada && (
@@ -1895,17 +1912,23 @@ export default function MinhaAgendaPage({ onNavegar }) {
                           const ehAvaliacaoDocente = Boolean(
                             cat.ehAvaliacaoDocente
                           );
+                          const ehAulaCancelada =
+                            cat.chave === "aula_cancelada";
                           return (
                             <span
                               key={evento.id}
                               title={`${atrasada ? "[Atrasada] " : ""}${cat.rotulo} — ${evento.titulo}`}
-                              className={`flex items-center gap-1.5 truncate rounded px-1.5 py-1 text-[11px] font-medium text-[var(--text-primary)] ${cat.classeFundo} ${
-                                ehDaConjunto
-                                  ? "border-[1.5px] border-[var(--da-conjunto-borda-grade)]"
-                                  : ehAvaliacaoDocente
-                                  ? "border border-[var(--agenda-cat-alerta)]"
-                                  : ""
-                              }`}
+                              className={`flex items-center gap-1.5 truncate rounded px-1.5 py-1 text-[11px] font-medium ${
+                                ehAulaCancelada
+                                  ? `${cat.classeTexto} border border-[var(--agenda-cat-aula-cancelada-border)]`
+                                  : `text-[var(--text-primary)] ${
+                                      ehDaConjunto
+                                        ? "border-[1.5px] border-[var(--da-conjunto-borda-grade)]"
+                                        : ehAvaliacaoDocente
+                                        ? "border border-[var(--agenda-cat-alerta)]"
+                                        : ""
+                                    }`
+                              } ${cat.classeFundo}`}
                             >
                               {ehAvaliacaoDocente ? (
                                 <FileText
@@ -1923,6 +1946,11 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                   className={`h-2 w-2 shrink-0 rounded-xs ${cat.classeMarcador}`}
                                 />
                               )}
+                              {ehAulaCancelada && (
+                                <span className="shrink-0 text-[9.5px] font-bold">
+                                  Cancelada
+                                </span>
+                              )}
                               {ehAvaliacaoDocente && cat.tagAvaliacao && (
                                 <span
                                   className={`shrink-0 text-[9.5px] font-bold ${cat.classeTexto}`}
@@ -1938,7 +1966,15 @@ export default function MinhaAgendaPage({ onNavegar }) {
                                     {cat.rotuloBloquinho}
                                   </span>
                                 )}
-                              <span className="truncate">{evento.titulo}</span>
+                              <span
+                                className={`truncate ${
+                                  ehAulaCancelada
+                                    ? "line-through decoration-[var(--agenda-cat-aula-cancelada)]/65"
+                                    : ""
+                                }`}
+                              >
+                                {evento.titulo}
+                              </span>
                               {atrasada && (
                                 <span
                                   aria-label="Atrasada"
@@ -2092,11 +2128,22 @@ export default function MinhaAgendaPage({ onNavegar }) {
                 const rotuloOrigemCard = ehAvaliacaoOuAlerta
                   ? "Avaliação"
                   : rotuloOrigem;
+                const ehAulaCancelada = cat.chave === "aula_cancelada";
+                const comentarioDocenteCancelamento = ehAulaCancelada
+                  ? String(
+                      evento.comentarioDocente ||
+                        evento.comentario_docente ||
+                        evento.descricao ||
+                        ""
+                    ).trim()
+                  : "";
                 const ehAulaDocente = ehDocente && ehSessaoAulaAgenda(evento);
                 const aulaImpactadaRaw =
                   evento.aulaImpactada ?? evento.aula_impactada;
                 const aulaImpactadaDocente =
-                  ehAulaDocente && typeof aulaImpactadaRaw === "boolean"
+                  ehAulaDocente &&
+                  !ehAulaCancelada &&
+                  typeof aulaImpactadaRaw === "boolean"
                     ? aulaImpactadaRaw
                     : null;
                 const motivoImpactoDocente =
@@ -2106,7 +2153,9 @@ export default function MinhaAgendaPage({ onNavegar }) {
                   <li
                     key={evento.id}
                     className={`rounded-xl p-3.5 transition-colors duration-150 ${
-                      ehDaConjunto
+                      ehAulaCancelada
+                        ? "border border-[var(--agenda-cat-aula-cancelada-border)] border-l-4 border-l-[var(--agenda-cat-aula-cancelada)] bg-[var(--agenda-cat-aula-cancelada-soft)]/45"
+                        : ehDaConjunto
                         ? "bg-[var(--bg-surface)] border-[1.5px] border-[var(--da-conjunto-borda-suave)] border-l-4 border-l-[var(--da-conjunto-borda-forte)]"
                         : ehAvaliacaoOuAlerta
                         ? "border border-[var(--agenda-cat-alerta)] bg-[var(--agenda-cat-alerta-soft)]/55"
@@ -2184,6 +2233,13 @@ export default function MinhaAgendaPage({ onNavegar }) {
                         </>
                       )}
                     </div>
+
+                    {comentarioDocenteCancelamento && (
+                      <p className="mt-2 rounded-lg border border-[var(--agenda-cat-aula-cancelada-border)] bg-[var(--agenda-cat-aula-cancelada-soft)]/70 px-2.5 py-1.5 text-xs text-[var(--agenda-cat-aula-cancelada-text)]">
+                        <span className="font-semibold">Motivo do docente:</span>{" "}
+                        {comentarioDocenteCancelamento}
+                      </p>
+                    )}
 
                     {aulaImpactadaDocente !== null && (
                       <div className="mt-2 space-y-1">

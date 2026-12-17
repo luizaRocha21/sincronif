@@ -335,6 +335,15 @@ function resolverRotuloAlertaAcademico(tipo, tituloNorm) {
 
 function classificarBordaCurso(evento, categoria = null) {
   const cat = categoria || classificarCategoriaVisual(evento);
+  if (cat?.chave === "aula_cancelada") {
+    return {
+      chave: "AULA_CANCELADA",
+      classeCard:
+        "border border-[var(--agenda-cat-aula-cancelada-border)] border-l-4 border-l-[var(--agenda-cat-aula-cancelada)] bg-[var(--agenda-cat-aula-cancelada-soft)]/45",
+      classeBloquinho:
+        "border border-[var(--agenda-cat-aula-cancelada-border)]",
+    };
+  }
   if (cat?.chave === "evento_da" && cat.escopoDa === "CONJUNTO") {
     return {
       chave: "DA_CONJUNTO",
@@ -985,9 +994,13 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                   }
 
                   const listaDia = eventosPorDia.get(celula.iso) || [];
-                  const listaDiaGrade = listaDia.filter(
-                    (evento) => !ehSessaoAulaIndividual(evento)
-                  );
+                  const listaDiaGrade = listaDia.filter((evento) => {
+                    if (!ehSessaoAulaIndividual(evento)) {
+                      return true;
+                    }
+                    const catSessao = classificarCategoriaVisual(evento);
+                    return catSessao.chave === "aula_cancelada";
+                  });
                   const selecionado = celula.iso === diaSelecionado;
                   const ehHoje = celula.iso === hojeIso;
 
@@ -1047,16 +1060,27 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                               evento,
                               categoria
                             );
+                            const ehAulaCancelada =
+                              categoria.chave === "aula_cancelada";
                             return (
                               <span
                                 key={evento.id}
                                 title={`${categoria.rotulo} — ${evento.titulo}`}
-                                className={`flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] font-medium text-[var(--text-primary)] ${categoria.classeFundo} ${bordaCurso.classeBloquinho}`}
+                                className={`flex items-center gap-1.5 truncate rounded px-1 py-0.5 text-[11px] font-medium ${
+                                  ehAulaCancelada
+                                    ? `${categoria.classeTexto}`
+                                    : "text-[var(--text-primary)]"
+                                } ${categoria.classeFundo} ${bordaCurso.classeBloquinho}`}
                               >
                                 <span
                                   aria-hidden="true"
                                   className={`h-2 w-2 shrink-0 rounded-xs ${categoria.classeMarcador}`}
                                 />
+                                {ehAulaCancelada && (
+                                  <span className="shrink-0 text-[9.5px] font-bold">
+                                    Cancelada
+                                  </span>
+                                )}
                                 {categoria.chave === "evento_da" &&
                                   categoria.rotuloBloquinho && (
                                     <span
@@ -1065,7 +1089,15 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                                       {categoria.rotuloBloquinho}
                                     </span>
                                   )}
-                                <span className="truncate">{evento.titulo}</span>
+                                <span
+                                  className={`truncate ${
+                                    ehAulaCancelada
+                                      ? "line-through decoration-[var(--agenda-cat-aula-cancelada)]/65"
+                                      : ""
+                                  }`}
+                                >
+                                  {evento.titulo}
+                                </span>
                               </span>
                             );
                           })}
@@ -1230,6 +1262,18 @@ export default function AgendaPublicaPage({ onIrInicio, onIrEntrar }) {
                           {evento.cursoNome}
                         </p>
                       )}
+
+                      {categoria.chave === "aula_cancelada" &&
+                        (evento.comentarioDocente ||
+                          evento.comentario_docente ||
+                          evento.descricao) && (
+                          <p className="mt-2 rounded-lg border border-[var(--agenda-cat-aula-cancelada-border)] bg-[var(--agenda-cat-aula-cancelada-soft)]/70 px-2.5 py-1.5 text-xs text-[var(--agenda-cat-aula-cancelada-text)]">
+                            <span className="font-semibold">Motivo:</span>{" "}
+                            {evento.comentarioDocente ||
+                              evento.comentario_docente ||
+                              evento.descricao}
+                          </p>
+                        )}
                     </li>
                   );
                 })}

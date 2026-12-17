@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
+  Bus,
   CalendarClock,
   Check,
   CheckCircle2,
+  Clock,
   Loader2,
   MessageSquare,
   RefreshCw,
   Send,
   Sparkles,
+  Users,
   X,
   XCircle,
 } from "lucide-react";
@@ -100,6 +104,7 @@ const ROTULOS_STATUS_SESSAO = {
   REPOSICAO: "Reposição",
   ANTECIPACAO: "Antecipação",
   LIBERADA_ACORDO: "Liberada por acordo",
+  CANCELADA: "Cancelada",
   CANCELADA_DOCENTE: "Cancelada pelo docente",
   CANCELADA_INSTITUCIONAL: "Cancelada pelo campus",
 };
@@ -146,6 +151,61 @@ function formatarDataBr(dataIso) {
     return String(dataIso);
   }
   return `${partes[2]}/${partes[1]}/${partes[0]}`;
+}
+
+function obterHojeIsoLocal() {
+  const agora = new Date();
+  const ano = agora.getFullYear();
+  const mes = String(agora.getMonth() + 1).padStart(2, "0");
+  const dia = String(agora.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+}
+
+function ehSessaoCanceladaReposicao(status) {
+  const s = String(status || "").toUpperCase();
+  return s === "NEGADA" || s.startsWith("CANCELADA");
+}
+
+function ehSessaoElegivelReposicao(sessao, hojeIso) {
+  const dataAula = String(sessao?.data_aula || sessao?.dataAula || "").slice(
+    0,
+    10
+  );
+  if (!dataAula) {
+    return false;
+  }
+  const status = String(sessao?.status || "").toUpperCase();
+  if (dataAula < hojeIso) {
+    return ehSessaoCanceladaReposicao(status);
+  }
+  return status !== "ASSINCRONA";
+}
+
+function formatarRotuloSessaoReposicao(sessao) {
+  const codigoDisc = String(
+    sessao?.disciplina_codigo || sessao?.disciplinaCodigo || ""
+  ).trim();
+  const nomeDisc = String(
+    sessao?.disciplina_nome || sessao?.disciplinaNome || ""
+  ).trim();
+  const disciplina =
+    codigoDisc ||
+    nomeDisc ||
+    (sessao?.oferta_disciplina_id
+      ? `Oferta #${sessao.oferta_disciplina_id}`
+      : "Aula");
+
+  const dataBr = formatarDataBr(sessao?.data_aula || sessao?.dataAula);
+  const faixa = String(
+    sessao?.faixa_horario_codigo ||
+      sessao?.faixaHorarioCodigo ||
+      sessao?.faixa_horario ||
+      sessao?.faixaHorario ||
+      ""
+  ).trim();
+  const statusTexto = ROTULOS_STATUS_SESSAO[sessao?.status] || "Agendada";
+
+  return `${[disciplina, dataBr, faixa].filter(Boolean).join(" · ")} (${statusTexto})`;
 }
 
 function formatarHoraCurta(valor) {
@@ -233,6 +293,33 @@ export default function CentralMediacaoDocente({ token = null }) {
   const [parecerAceite, setParecerAceite] = useState("");
   const [acordoEmRecusaId, setAcordoEmRecusaId] = useState(null);
   const [processandoAcordoId, setProcessandoAcordoId] = useState(null);
+
+  const hojeIso = useMemo(() => obterHojeIsoLocal(), []);
+
+  const sessoesOrigemElegiveis = useMemo(() => {
+    return sessoesOrigem
+      .filter((sessao) => ehSessaoElegivelReposicao(sessao, hojeIso))
+      .sort((a, b) => {
+        const canceladaA = ehSessaoCanceladaReposicao(a?.status) ? 0 : 1;
+        const canceladaB = ehSessaoCanceladaReposicao(b?.status) ? 0 : 1;
+        if (canceladaA !== canceladaB) {
+          return canceladaA - canceladaB;
+        }
+        const dataA = String(a?.data_aula || a?.dataAula || "");
+        const dataB = String(b?.data_aula || b?.dataAula || "");
+        const cmpData = dataA.localeCompare(dataB);
+        if (cmpData !== 0) {
+          return cmpData;
+        }
+        const faixaA = String(
+          a?.faixa_horario_codigo || a?.faixaHorarioCodigo || ""
+        );
+        const faixaB = String(
+          b?.faixa_horario_codigo || b?.faixaHorarioCodigo || ""
+        );
+        return faixaA.localeCompare(faixaB);
+      });
+  }, [hojeIso, sessoesOrigem]);
 
   const negociacaoSelecionada = useMemo(() => {
     return (
@@ -360,13 +447,16 @@ export default function CentralMediacaoDocente({ token = null }) {
 
     if (sessoesRes.status === "fulfilled") {
       setSessoesOrigem(sessoesRes.value);
-      setSessaoOrigemId((atual) =>
-        atual
-          ? atual
-          : sessoesRes.value.length > 0
-          ? String(sessoesRes.value[0].id)
-          : ""
+      const hojeAtual = obterHojeIsoLocal();
+      const elegiveis = sessoesRes.value.filter((s) =>
+        ehSessaoElegivelReposicao(s, hojeAtual)
       );
+      setSessaoOrigemId((atual) => {
+        if (atual && elegiveis.some((s) => String(s.id) === String(atual))) {
+          return atual;
+        }
+        return elegiveis.length > 0 ? String(elegiveis[0].id) : "";
+      });
     }
     if (solicitacoesRes.status === "fulfilled") {
       setSolicitacoes(solicitacoesRes.value);
@@ -1204,10 +1294,9 @@ export default function CentralMediacaoDocente({ token = null }) {
                   className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)]"
                 >
                   <option value="">Selecione a aula a repor</option>
-                  {sessoesOrigem.map((sessao) => (
+                  {sessoesOrigemElegiveis.map((sessao) => (
                     <option key={sessao.id} value={sessao.id}>
-                      Aula de {formatarDataBr(sessao.data_aula)} (
-                      {ROTULOS_STATUS_SESSAO[sessao.status] || "Agendada"})
+                      {formatarRotuloSessaoReposicao(sessao)}
                     </option>
                   ))}
                 </select>
@@ -1250,48 +1339,236 @@ export default function CentralMediacaoDocente({ token = null }) {
                 {Array.isArray(opcoesReposicao.opcoes) &&
                 opcoesReposicao.opcoes.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {opcoesReposicao.opcoes.map((opcao, idx) => (
-                      <div
-                        key={`${opcao.data}-${opcao.faixa_horario_id}-${idx}`}
-                        className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-mono tabular-nums font-semibold text-[var(--text-primary)]">
-                            {formatarDataBr(opcao.data)} (
-                            {ROTULOS_DIA_SEMANA[opcao.dia_semana] || opcao.dia_semana})
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold font-mono tabular-nums text-[var(--text-primary)] ${
-                              opcao.classificacao === "VERDE"
-                                ? "bg-[var(--color-success-soft)] border-[var(--color-success)]"
-                                : "bg-[var(--color-warning-soft)] border-[var(--color-warning)]"
-                            }`}
-                          >
-                            {ROTULOS_CLASSIFICACAO[opcao.classificacao] || "Disponível"} ·{" "}
-                            {opcao.score}/100
-                          </span>
+                    {opcoesReposicao.opcoes.map((opcao, idx) => {
+                      const qtdLivresRaw =
+                        opcao.qtd_alunos_livres ?? opcao.qtdAlunosLivres;
+                      const qtdLivres =
+                        typeof qtdLivresRaw === "number" ? qtdLivresRaw : null;
+                      const qtdConflito = Number(
+                        opcao.qtd_alunos_com_conflito ??
+                          opcao.qtdAlunosComConflito ??
+                          opcao.qtd_alunos_conflito_horario ??
+                          0
+                      );
+                      const totalAlunos =
+                        qtdLivres !== null ? qtdLivres + qtdConflito : null;
+                      const disciplinasConflitantes = Array.isArray(
+                        opcao.disciplinas_conflitantes
+                      )
+                        ? opcao.disciplinas_conflitantes
+                        : Array.isArray(opcao.disciplinasConflitantes)
+                        ? opcao.disciplinasConflitantes
+                        : [];
+                      const qtdProvasDia = Number(
+                        opcao.qtd_provas_no_mesmo_dia ??
+                          opcao.qtdProvasNoMesmoDia ??
+                          0
+                      );
+                      const qtdInterJaCampus = Number(
+                        opcao.qtd_intermunicipais_ja_no_campus ??
+                          opcao.qtdIntermunicipaisJaNoCampus ??
+                          0
+                      );
+                      const qtdInterExtra = Number(
+                        opcao.qtd_intermunicipais_deslocamento_extra ??
+                          opcao.qtdIntermunicipaisDeslocamentoExtra ??
+                          0
+                      );
+                      const menorSaida = formatarHoraCurta(
+                        opcao.menor_horario_saida || opcao.menorHorarioSaida
+                      );
+                      const excedeLimiteHoras = Boolean(
+                        opcao.excede_limite_horas_dia ??
+                          opcao.excedeLimiteHorasDia
+                      );
+                      const bordaLateral =
+                        qtdConflito > 0
+                          ? "border-l-4 border-l-[var(--agenda-cat-aula-cancelada)]"
+                          : qtdProvasDia > 0 ||
+                            qtdInterExtra > 0 ||
+                            opcao.classificacao !== "VERDE"
+                          ? "border-l-4 border-l-[var(--color-warning)]"
+                          : "border-l-4 border-l-[var(--color-success)]";
+
+                      return (
+                        <div
+                          key={`${opcao.data}-${opcao.faixa_horario_id}-${idx}`}
+                          className={`p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-2.5 ${bordaLateral}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="space-y-0.5">
+                              <p className="text-xs font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                                {formatarDataBr(opcao.data)} (
+                                {ROTULOS_DIA_SEMANA[opcao.dia_semana] ||
+                                  opcao.dia_semana}
+                                )
+                              </p>
+                              <p className="text-xs text-[var(--text-secondary)] font-mono tabular-nums">
+                                {opcao.faixa_horario_codigo}{" "}
+                                {opcao.hora_inicio
+                                  ? `(${formatarHoraCurta(
+                                      opcao.hora_inicio
+                                    )}–${formatarHoraCurta(opcao.hora_fim)})`
+                                  : ""}
+                                {opcao.eh_sabado_referencia
+                                  ? " · Sábado letivo"
+                                  : ""}
+                              </p>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold font-mono tabular-nums whitespace-nowrap ${
+                                qtdConflito > 0
+                                  ? "bg-[var(--agenda-cat-aula-cancelada-soft)] border-[var(--agenda-cat-aula-cancelada-border)] text-[var(--agenda-cat-aula-cancelada-text)]"
+                                  : opcao.classificacao === "VERDE"
+                                  ? "bg-[var(--color-success-soft)] border-[var(--color-success)] text-[var(--text-primary)]"
+                                  : "bg-[var(--color-warning-soft)] border-[var(--color-warning)] text-[var(--text-primary)]"
+                              }`}
+                            >
+                              {qtdConflito > 0
+                                ? "Com conflito"
+                                : ROTULOS_CLASSIFICACAO[opcao.classificacao] ||
+                                  "Disponível"}{" "}
+                              · {opcao.score}/100
+                            </span>
+                          </div>
+
+                          <div className="space-y-1.5 text-xs">
+                            {totalAlunos !== null ? (
+                              qtdConflito > 0 ? (
+                                <div className="flex items-start gap-1.5 rounded-lg border border-[var(--agenda-cat-aula-cancelada-border)] bg-[var(--agenda-cat-aula-cancelada-soft)] px-2.5 py-1.5 text-[var(--agenda-cat-aula-cancelada-text)]">
+                                  <AlertTriangle
+                                    className="w-3.5 h-3.5 shrink-0 mt-0.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    <strong className="font-mono tabular-nums">
+                                      {qtdLivres}/{totalAlunos}
+                                    </strong>{" "}
+                                    alunos livres ·{" "}
+                                    <strong>
+                                      {qtdConflito} com conflito de disciplina
+                                    </strong>
+                                    {disciplinasConflitantes.length > 0
+                                      ? ` (${disciplinasConflitantes.join(", ")})`
+                                      : ""}
+                                  </span>
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-1.5 rounded-lg border border-[var(--color-success)] bg-[var(--color-success-soft)] px-2.5 py-1.5 text-[var(--text-primary)]">
+                                  <Users
+                                    className="w-3.5 h-3.5 shrink-0 text-[var(--color-success)]"
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    <strong className="font-mono tabular-nums">
+                                      {qtdLivres}/{totalAlunos}
+                                    </strong>{" "}
+                                    alunos livres · Sem choque de horário
+                                  </span>
+                                </div>
+                              )
+                            ) : (
+                              qtdConflito > 0 && (
+                                <div className="flex items-start gap-1.5 rounded-lg border border-[var(--agenda-cat-aula-cancelada-border)] bg-[var(--agenda-cat-aula-cancelada-soft)] px-2.5 py-1.5 text-[var(--agenda-cat-aula-cancelada-text)]">
+                                  <AlertTriangle
+                                    className="w-3.5 h-3.5 shrink-0 mt-0.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    <strong>
+                                      {qtdConflito} aluno(s) com conflito de
+                                      disciplina
+                                    </strong>
+                                    {disciplinasConflitantes.length > 0
+                                      ? ` (${disciplinasConflitantes.join(", ")})`
+                                      : ""}
+                                  </span>
+                                </div>
+                              )
+                            )}
+
+                            {qtdInterExtra > 0 ? (
+                              <div className="flex items-start gap-1.5 rounded-lg border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-2.5 py-1.5 text-[var(--text-primary)]">
+                                <Bus
+                                  className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--color-warning)]"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  Cria deslocamento exclusivo para{" "}
+                                  <strong className="font-mono tabular-nums">
+                                    {qtdInterExtra}
+                                  </strong>{" "}
+                                  estudante(s) intermunicipal(is)
+                                  {menorSaida ? (
+                                    <>
+                                      {" "}
+                                      · saída mais cedo às{" "}
+                                      <strong className="font-mono tabular-nums">
+                                        {menorSaida}
+                                      </strong>
+                                    </>
+                                  ) : (
+                                    ""
+                                  )}
+                                </span>
+                              </div>
+                            ) : (
+                              qtdInterJaCampus > 0 && (
+                                <div className="flex items-start gap-1.5 rounded-lg border border-[var(--color-success)] bg-[var(--color-success-soft)] px-2.5 py-1.5 text-[var(--text-primary)]">
+                                  <Bus
+                                    className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--color-success)]"
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    Aproveita dia no campus:{" "}
+                                    <strong className="font-mono tabular-nums">
+                                      {qtdInterJaCampus}
+                                    </strong>{" "}
+                                    intermunicipal(is) já estarão presentes
+                                  </span>
+                                </div>
+                              )
+                            )}
+
+                            {qtdProvasDia > 0 && (
+                              <div className="flex items-start gap-1.5 rounded-lg border border-[var(--agenda-cat-alerta)] bg-[var(--agenda-cat-alerta-soft)] px-2.5 py-1.5 text-[var(--agenda-cat-alerta-text)]">
+                                <AlertTriangle
+                                  className="w-3.5 h-3.5 shrink-0 mt-0.5"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  Atenção:{" "}
+                                  <strong className="font-mono tabular-nums">
+                                    {qtdProvasDia}
+                                  </strong>{" "}
+                                  prova(s) de outra disciplina neste mesmo dia
+                                </span>
+                              </div>
+                            )}
+
+                            {excedeLimiteHoras && (
+                              <div className="flex items-center gap-1.5 rounded-lg border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-2.5 py-1.5 text-[var(--text-primary)]">
+                                <Clock
+                                  className="w-3.5 h-3.5 shrink-0 text-[var(--color-warning)]"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  Excede o limite diário de horas-aula para
+                                  parte da turma
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          {Array.isArray(opcao.motivos) &&
+                            opcao.motivos.length > 0 && (
+                              <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                                {opcao.motivos.join(" · ")}
+                              </p>
+                            )}
                         </div>
-
-                        <p className="text-xs text-[var(--text-secondary)] font-mono tabular-nums">
-                          {opcao.faixa_horario_codigo}{" "}
-                          {opcao.hora_inicio
-                            ? `(${formatarHoraCurta(opcao.hora_inicio)}–${formatarHoraCurta(
-                                opcao.hora_fim
-                              )})`
-                            : ""}
-                          {opcao.eh_sabado_referencia
-                            ? " · Sábado letivo"
-                            : ""}
-                        </p>
-
-                        {Array.isArray(opcao.motivos) &&
-                          opcao.motivos.length > 0 && (
-                            <p className="text-xs text-[var(--text-muted)]">
-                              {opcao.motivos.join(" · ")}
-                            </p>
-                          )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="text-xs text-[var(--text-muted)]">
