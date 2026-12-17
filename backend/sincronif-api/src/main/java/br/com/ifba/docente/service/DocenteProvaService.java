@@ -581,8 +581,9 @@ public class DocenteProvaService implements DocenteProvaIService {
         for (PerfilDocente colega : perfisColegas) {
             List<OfertaDisciplina> ativas = ofertaDisciplinaRepository.findAtivasPorDocente(colega.getId());
             if (ativas != null) {
+                final Set<Long> cursosPermitidosIds = meusCursosIds;
                 List<OfertaDisciplina> filtradas = ativas.stream()
-                        .filter(o -> o.getCursoId() == null || meusCursosIds.contains(o.getCursoId()))
+                        .filter(o -> o.getCursoId() == null || cursosPermitidosIds.contains(o.getCursoId()))
                         .toList();
                 ofertasPorColegaId.put(colega.getId(), filtradas);
                 filtradas.stream().map(OfertaDisciplina::getDisciplinaId)
