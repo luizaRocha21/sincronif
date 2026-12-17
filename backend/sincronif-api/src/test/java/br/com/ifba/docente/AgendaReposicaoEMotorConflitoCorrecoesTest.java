@@ -281,7 +281,7 @@ class AgendaReposicaoEMotorConflitoCorrecoesTest {
 
         CalendarioTurmasDocenteResponseDto calTurmas = docenteOpService.consultarCalendarioTurmas(
                 10L, mesFuturo.getYear(), mesFuturo.getMonthValue(), null);
-        MinhaAgendaEventoDto itemMediacao = calTurmas.eventos().stream()
+        MinhaAgendaEventoDto itemMediacao = calTurmas.getEventos().stream()
                 .filter(e -> "sessao-901".equals(e.id()))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Sessão NEGADA futura deve aparecer em Mediação & Provas"));
